@@ -1,0 +1,859 @@
+{
+ "inicio_jugador": {
+  "px": [
+   1034.3,
+   1171.1
+  ],
+  "rel_cm": [
+   2007562.7,
+   2273024.5
+  ],
+  "suelo_m": 8.7,
+  "yaw": -28.5
+ },
+ "version": 1,
+ "landscape": {
+  "vertices": [
+   6351,
+   4827
+  ],
+  "componentes": [
+   25,
+   19
+  ],
+  "quads_seccion": 127,
+  "secciones_componente": 2,
+  "escala": [
+   787.402,
+   787.402,
+   570.0
+  ],
+  "posicion_cm": [
+   0,
+   0,
+   115920.0
+  ],
+  "esquina_cm_si_centrado": [
+   -2500000.0,
+   -1900000.0
+  ],
+  "tamano_cm": [
+   5000002.7,
+   3800002.052
+  ]
+ },
+ "asentamientos": [
+  {
+   "id": "N1",
+   "nombre": "Fortaleza de los caballeros",
+   "region": "Norte",
+   "origen": "biblia",
+   "px": [
+    2070,
+    215
+   ],
+   "radio_px": 40,
+   "radio_m": 776.4,
+   "rel_cm": [
+    4017859.3,
+    417313.9
+   ],
+   "suelo_m": 2012.6,
+   "suelo_v1_m": 2018,
+   "tamano_m": [
+    900,
+    700
+   ],
+   "nota": "Gran fortaleza en las montañas, llena de caballeros (biblia)."
+  },
+  {
+   "id": "N2",
+   "nombre": "Aldea élfica de las runas",
+   "region": "Norte",
+   "origen": "biblia",
+   "px": [
+    1440,
+    640
+   ],
+   "radio_px": 60,
+   "radio_m": 1164.6,
+   "rel_cm": [
+    2795032.6,
+    1242236.7
+   ],
+   "suelo_m": 165.6,
+   "suelo_v1_m": 165,
+   "tamano_m": [
+    1300,
+    1100
+   ],
+   "nota": "Bosque con una aldea de elfos centrada en las runas mágicas."
+  },
+  {
+   "id": "N3",
+   "nombre": "Campamento nómada del hielo",
+   "region": "Norte",
+   "origen": "biblia",
+   "px": [
+    820,
+    268
+   ],
+   "radio_px": 45,
+   "radio_m": 873.4,
+   "rel_cm": [
+    1591615.8,
+    520186.6
+   ],
+   "suelo_m": 293.9,
+   "suelo_v1_m": 294,
+   "tamano_m": [
+    700,
+    600
+   ],
+   "nota": "Asentamiento de nómadas esquimales en la región helada (sobre el glaciar)."
+  },
+  {
+   "id": "N4",
+   "nombre": "Forja del volcán",
+   "region": "Norte",
+   "origen": "biblia",
+   "px": [
+    910,
+    565
+   ],
+   "radio_px": 70,
+   "radio_m": 1358.7,
+   "rel_cm": [
+    1766305.3,
+    1096662.1
+   ],
+   "suelo_m": 455.8,
+   "suelo_v1_m": 458,
+   "tamano_m": [
+    2000,
+    1600
+   ],
+   "nota": "A los pies de la cordillera volcánica: extraen materiales y forjan armas y tecnología mágica."
+  },
+  {
+   "id": "N5",
+   "nombre": "Refugio de viajeros y perros",
+   "region": "Norte",
+   "origen": "biblia",
+   "px": [
+    1420,
+    310
+   ],
+   "radio_px": 40,
+   "radio_m": 776.4,
+   "rel_cm": [
+    2756212.7,
+    601708.4
+   ],
+   "suelo_m": 347.6,
+   "suelo_v1_m": 347,
+   "tamano_m": [
+    600,
+    400
+   ],
+   "nota": "Zona de descanso para viajeros y sus perros que rodean el bosque de este a oeste."
+  },
+  {
+   "id": "N6",
+   "nombre": "Coto de caza (franja de tormentas)",
+   "region": "Norte",
+   "origen": "biblia",
+   "px": [
+    1860,
+    535
+   ],
+   "radio_px": 120,
+   "radio_m": 2329.2,
+   "rel_cm": [
+    3610250.4,
+    1038432.2
+   ],
+   "suelo_m": 185.3,
+   "suelo_v1_m": 185,
+   "tamano_m": [
+    5000,
+    4500
+   ],
+   "nota": "Franja de tormentas de nieve con valla para trineos y zona de caza de animales peligrosos."
+  },
+  {
+   "id": "O1",
+   "nombre": "Ciudad de las brujas",
+   "region": "Oeste",
+   "origen": "biblia",
+   "px": [
+    330,
+    690
+   ],
+   "radio_px": 55,
+   "radio_m": 1067.5,
+   "rel_cm": [
+    640528.3,
+    1339286.4
+   ],
+   "suelo_m": 790.7,
+   "suelo_v1_m": 788,
+   "tamano_m": [
+    1600,
+    1100
+   ],
+   "nota": "En lo más profundo del bosque, en la montaña."
+  },
+  {
+   "id": "O2",
+   "nombre": "Ciudad colgante de los árboles",
+   "region": "Oeste",
+   "origen": "biblia",
+   "px": [
+    830,
+    960
+   ],
+   "radio_px": 90,
+   "radio_m": 1746.9,
+   "rel_cm": [
+    1611025.7,
+    1863355.0
+   ],
+   "suelo_m": 156.6,
+   "suelo_v1_m": 156,
+   "tamano_m": [
+    3500,
+    3500
+   ],
+   "nota": "Bosque con casas en los árboles y una ciudad colgante."
+  },
+  {
+   "id": "O3",
+   "nombre": "Aldea de los cazadores de dragones",
+   "region": "Oeste",
+   "origen": "biblia",
+   "px": [
+    925,
+    785
+   ],
+   "radio_px": 50,
+   "radio_m": 970.5,
+   "rel_cm": [
+    1795420.2,
+    1523680.9
+   ],
+   "suelo_m": 443.4,
+   "suelo_v1_m": 508,
+   "tamano_m": [
+    1500,
+    900
+   ],
+   "nota": "A los pies de un volcán, para luchar contra los dragones que lo habitan."
+  },
+  {
+   "id": "O4",
+   "nombre": "Aldea del pantano",
+   "region": "Oeste",
+   "origen": "biblia",
+   "px": [
+    640,
+    1215
+   ],
+   "radio_px": 70,
+   "radio_m": 1358.7,
+   "rel_cm": [
+    1242236.7,
+    2358308.7
+   ],
+   "suelo_m": -1.8,
+   "suelo_v1_m": 2,
+   "tamano_m": [
+    3200,
+    2200
+   ],
+   "nota": "Gran pantano con casas sobre el agua."
+  },
+  {
+   "id": "O5",
+   "nombre": "Templo de la selva",
+   "region": "Oeste",
+   "origen": "dibujo",
+   "px": [
+    540,
+    862
+   ],
+   "radio_px": 25,
+   "radio_m": 485.2,
+   "rel_cm": [
+    1048137.2,
+    1673137.5
+   ],
+   "suelo_m": 576.7,
+   "suelo_v1_m": 380,
+   "tamano_m": [
+    350,
+    350
+   ],
+   "nota": "Templo dibujado en la selva; uso sin decidir."
+  },
+  {
+   "id": "O6",
+   "nombre": "Granja y posada del lago",
+   "region": "Oeste",
+   "origen": "dibujo",
+   "px": [
+    935,
+    1225
+   ],
+   "radio_px": 60,
+   "radio_m": 1164.6,
+   "rel_cm": [
+    1814830.2,
+    2377718.7
+   ],
+   "suelo_m": 32.9,
+   "suelo_v1_m": 33,
+   "tamano_m": [
+    2500,
+    1600
+   ],
+   "nota": "Granja y molino junto al lago. Posible candidato al hueco sin decidir del oeste."
+  },
+  {
+   "id": "S1",
+   "nombre": "Fuerte de la sabana",
+   "region": "Sur",
+   "origen": "dibujo",
+   "px": [
+    975,
+    1530
+   ],
+   "radio_px": 45,
+   "radio_m": 873.4,
+   "rel_cm": [
+    1892470.0,
+    2969722.1
+   ],
+   "suelo_m": 74.5,
+   "suelo_v1_m": 74,
+   "tamano_m": [
+    1100,
+    900
+   ],
+   "nota": ""
+  },
+  {
+   "id": "S2",
+   "nombre": "Poblado del cañón",
+   "region": "Sur",
+   "origen": "dibujo",
+   "px": [
+    1405,
+    1418
+   ],
+   "radio_px": 50,
+   "radio_m": 970.5,
+   "rel_cm": [
+    2727097.7,
+    2752330.7
+   ],
+   "suelo_m": 323.4,
+   "suelo_v1_m": 319,
+   "tamano_m": [
+    1400,
+    600
+   ],
+   "nota": "Poblado dentro del cañón rojo."
+  },
+  {
+   "id": "S3",
+   "nombre": "Ciudad del oasis",
+   "region": "Sur",
+   "origen": "dibujo",
+   "px": [
+    1450,
+    1665
+   ],
+   "radio_px": 75,
+   "radio_m": 1455.7,
+   "rel_cm": [
+    2814442.5,
+    3231756.4
+   ],
+   "suelo_m": 26.0,
+   "suelo_v1_m": 6,
+   "tamano_m": [
+    3000,
+    2400
+   ],
+   "nota": "Ciudad amurallada en una isla dentro del oasis, rodeada de casas en la orilla."
+  },
+  {
+   "id": "S4",
+   "nombre": "Gran pirámide",
+   "region": "Sur",
+   "origen": "dibujo",
+   "px": [
+    1882,
+    1712
+   ],
+   "radio_px": 40,
+   "radio_m": 776.4,
+   "rel_cm": [
+    3652952.3,
+    3322983.2
+   ],
+   "suelo_m": 100.9,
+   "suelo_v1_m": 101,
+   "tamano_m": [
+    500,
+    500
+   ],
+   "nota": ""
+  },
+  {
+   "id": "S5",
+   "nombre": "Barrio portuario del sur",
+   "region": "Sur",
+   "origen": "dibujo",
+   "px": [
+    1090,
+    1800
+   ],
+   "radio_px": 65,
+   "radio_m": 1261.6,
+   "rel_cm": [
+    2115684.4,
+    3493790.7
+   ],
+   "suelo_m": 44.7,
+   "suelo_v1_m": 45,
+   "tamano_m": [
+    2800,
+    1800
+   ],
+   "nota": "Ciudad costera de casas apiñadas."
+  },
+  {
+   "id": "S6",
+   "nombre": "Embarcadero del desierto",
+   "region": "Sur",
+   "origen": "dibujo",
+   "px": [
+    1325,
+    1835
+   ],
+   "radio_px": 30,
+   "radio_m": 582.3,
+   "rel_cm": [
+    2571818.2,
+    3561725.5
+   ],
+   "suelo_m": 49.6,
+   "suelo_v1_m": 50,
+   "tamano_m": [
+    600,
+    900
+   ],
+   "nota": ""
+  },
+  {
+   "id": "E1",
+   "nombre": "Ciudad de la pagoda",
+   "region": "Este",
+   "origen": "dibujo",
+   "px": [
+    1785,
+    830
+   ],
+   "radio_px": 65,
+   "radio_m": 1261.6,
+   "rel_cm": [
+    3464675.8,
+    1611025.7
+   ],
+   "suelo_m": 250.6,
+   "suelo_v1_m": 250,
+   "tamano_m": [
+    2600,
+    1400
+   ],
+   "nota": "Ciudad con pagoda en el bosque de cerezos."
+  },
+  {
+   "id": "E2",
+   "nombre": "Aldea de la garganta de la cascada",
+   "region": "Este",
+   "origen": "dibujo",
+   "px": [
+    2200,
+    905
+   ],
+   "radio_px": 22,
+   "radio_m": 427.0,
+   "rel_cm": [
+    4270188.6,
+    1756600.3
+   ],
+   "suelo_m": 187.1,
+   "suelo_v1_m": 192,
+   "tamano_m": [
+    800,
+    500
+   ],
+   "nota": "Aldea entre torres de roca, sobre una poza que cae en cascada a la bahía."
+  },
+  {
+   "id": "E3",
+   "nombre": "Ciudad gemela norte",
+   "region": "Este",
+   "origen": "biblia",
+   "px": [
+    2455,
+    1105
+   ],
+   "radio_px": 70,
+   "radio_m": 1358.7,
+   "rel_cm": [
+    4765142.3,
+    2144799.3
+   ],
+   "suelo_m": 71.5,
+   "suelo_v1_m": 71,
+   "tamano_m": [
+    3000,
+    2300
+   ],
+   "nota": "Antes una sola ciudad con la del sur; se separaron por ideologías. Unidas por un puente."
+  },
+  {
+   "id": "E4",
+   "nombre": "Ciudad gemela sur",
+   "region": "Este",
+   "origen": "biblia",
+   "px": [
+    2465,
+    1290
+   ],
+   "radio_px": 70,
+   "radio_m": 1358.7,
+   "rel_cm": [
+    4784552.3,
+    2503883.3
+   ],
+   "suelo_m": 66.8,
+   "suelo_v1_m": 66,
+   "tamano_m": [
+    3000,
+    2200
+   ],
+   "nota": "Mitad sur del asentamiento dividido de la costa este."
+  },
+  {
+   "id": "E5",
+   "nombre": "Aldea agrícola del bosque",
+   "region": "Este",
+   "origen": "dibujo",
+   "px": [
+    1720,
+    1305
+   ],
+   "radio_px": 85,
+   "radio_m": 1649.8,
+   "rel_cm": [
+    3338511.1,
+    2532998.3
+   ],
+   "suelo_m": 126.1,
+   "suelo_v1_m": 127,
+   "tamano_m": [
+    4200,
+    3500
+   ],
+   "nota": ""
+  },
+  {
+   "id": "E6",
+   "nombre": "Campamento del bosque",
+   "region": "Este",
+   "origen": "dibujo",
+   "px": [
+    2210,
+    1275
+   ],
+   "radio_px": 35,
+   "radio_m": 679.3,
+   "rel_cm": [
+    4289598.6,
+    2474768.4
+   ],
+   "suelo_m": 109.2,
+   "suelo_v1_m": 109,
+   "tamano_m": [
+    1200,
+    700
+   ],
+   "nota": ""
+  },
+  {
+   "id": "E7",
+   "nombre": "Faro de la bahía",
+   "region": "Este",
+   "origen": "dibujo",
+   "px": [
+    2212,
+    1122
+   ],
+   "radio_px": 6,
+   "radio_m": 116.5,
+   "rel_cm": [
+    4293480.6,
+    2177796.2
+   ],
+   "suelo_m": 24.0,
+   "suelo_v1_m": 24,
+   "tamano_m": [
+    60,
+    60
+   ],
+   "nota": ""
+  },
+  {
+   "id": "E8",
+   "nombre": "Casa de la pradera",
+   "region": "Este",
+   "origen": "dibujo",
+   "px": [
+    2440,
+    935
+   ],
+   "radio_px": 12,
+   "radio_m": 232.9,
+   "rel_cm": [
+    4736027.4,
+    1814830.2
+   ],
+   "suelo_m": 75.0,
+   "suelo_v1_m": 75,
+   "tamano_m": [
+    120,
+    80
+   ],
+   "nota": ""
+  },
+  {
+   "id": "P1",
+   "nombre": "Cueva helada",
+   "region": "Norte",
+   "origen": "dibujo",
+   "px": [
+    1020,
+    215
+   ],
+   "radio_px": 0,
+   "radio_m": 0.0,
+   "rel_cm": [
+    1979814.7,
+    417313.9
+   ],
+   "suelo_m": 859.3,
+   "suelo_v1_m": 1230,
+   "tamano_m": [
+    200,
+    200
+   ],
+   "nota": ""
+  },
+  {
+   "id": "P2",
+   "nombre": "Islas Cardinales (barrera)",
+   "region": "Centro",
+   "origen": "biblia",
+   "px": [
+    1340,
+    1005
+   ],
+   "radio_px": 0,
+   "radio_m": 0.0,
+   "rel_cm": [
+    2600933.1,
+    1950699.8
+   ],
+   "suelo_m": 12.7,
+   "suelo_v1_m": 16,
+   "tamano_m": [
+    5800,
+    5800
+   ],
+   "nota": "Se detallan en un mapa aparte. Aquí solo de referencia."
+  }
+ ],
+ "camaras": [
+  {
+   "nombre": "Cam_VistaGeneral",
+   "focal_mm": 24,
+   "desde_rel_cm": [
+    2503883.3,
+    5628885.0,
+    2400000.0
+   ],
+   "hacia_rel_cm": [
+    2503883.3,
+    1746895.4,
+    0.0
+   ]
+  },
+  {
+   "nombre": "Cam_VolcanesDesdeLago",
+   "focal_mm": 35,
+   "desde_rel_cm": [
+    2096274.4,
+    1863355.0,
+    35000.0
+   ],
+   "hacia_rel_cm": [
+    1319876.5,
+    1086957.1,
+    120000.0
+   ]
+  },
+  {
+   "nombre": "Cam_CordilleraNorte",
+   "focal_mm": 28,
+   "desde_rel_cm": [
+    3008542.0,
+    1164596.9,
+    45000.0
+   ],
+   "hacia_rel_cm": [
+    3105591.7,
+    291149.2,
+    160000.0
+   ]
+  },
+  {
+   "nombre": "Cam_Fortaleza",
+   "focal_mm": 50,
+   "desde_rel_cm": [
+    3687890.2,
+    1009317.3,
+    90000.0
+   ],
+   "hacia_rel_cm": [
+    4017859.3,
+    417313.9,
+    200000.0
+   ]
+  },
+  {
+   "nombre": "Cam_CanonRojo",
+   "focal_mm": 24,
+   "desde_rel_cm": [
+    2678572.9,
+    3105591.7,
+    42000.0
+   ],
+   "hacia_rel_cm": [
+    2678572.9,
+    2678572.9,
+    25000.0
+   ]
+  },
+  {
+   "nombre": "Cam_Oasis",
+   "focal_mm": 35,
+   "desde_rel_cm": [
+    2426243.5,
+    3493790.7,
+    30000.0
+   ],
+   "hacia_rel_cm": [
+    2814442.5,
+    3231756.4,
+    8000.0
+   ]
+  },
+  {
+   "nombre": "Cam_Cascada",
+   "focal_mm": 28,
+   "desde_rel_cm": [
+    4328418.5,
+    2173914.2,
+    8000.0
+   ],
+   "hacia_rel_cm": [
+    4270188.6,
+    1921584.9,
+    6000.0
+   ]
+  },
+  {
+   "nombre": "Cam_CiudadesGemelas",
+   "focal_mm": 35,
+   "desde_rel_cm": [
+    4367238.4,
+    2329193.8,
+    25000.0
+   ],
+   "hacia_rel_cm": [
+    4774847.3,
+    2329193.8,
+    5000.0
+   ]
+  },
+  {
+   "nombre": "Cam_BarreraIslas",
+   "focal_mm": 28,
+   "desde_rel_cm": [
+    2290373.9,
+    2232144.1,
+    25000.0
+   ],
+   "hacia_rel_cm": [
+    2600933.1,
+    1950699.8,
+    0.0
+   ]
+  },
+  {
+   "nombre": "Cam_PantanoYSelva",
+   "focal_mm": 24,
+   "desde_rel_cm": [
+    1475156.1,
+    2581523.1,
+    12000.0
+   ],
+   "hacia_rel_cm": [
+    1086957.1,
+    2251554.0,
+    3000.0
+   ]
+  }
+ ],
+ "poza": {
+  "centro_rel_cm": [
+   4270188.6,
+   1873060.0
+  ],
+  "agua_m": 55.0,
+  "diametros_m": [
+   792.3140924456522,
+   670.4196166847827
+  ]
+ },
+ "cascada": {
+  "centro_rel_cm": [
+   4279893.6,
+   1931289.9
+  ],
+  "ancho_m": 300.0,
+  "caida_m": 55.0
+ },
+ "barrera": {
+  "centro_rel_cm": [
+   2600933.1,
+   1950699.8
+  ],
+  "radio_m": 2911.4922554347827
+ }
+}

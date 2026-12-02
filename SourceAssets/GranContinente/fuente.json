@@ -1,0 +1,9 @@
+{
+  "nombre": "Mapa del gran continente",
+  "origen": "Obra original del autor (Eric), dibujo 2D del mundo de HISTORIA",
+  "licencia": "Propia del proyecto (todos los derechos del autor)",
+  "archivos": {
+    "Mapa_Gran_Continente.jpg": "Mapa 2D original (2000 x 1500)",
+    "generado/": "Datos generados con Tools/generador_mapa/generar_todo.py a partir del mapa"
+  }
+}
