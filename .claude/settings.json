@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "extraKnownMarketplaces": {
+    "meshy-3d-agent": {
+      "source": {
+        "source": "github",
+        "repo": "meshy-dev/meshy-3d-agent"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "unreal-engine-skills-for-claude-code@claude-plugins-official": true,
+    "meshy-3d-generation@meshy-3d-agent": true
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if command -v powershell.exe >/dev/null 2>&1; then powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/ComprobarPC.ps1 -Hook; else echo 'HISTORIA: esta sesion no corre en Windows; aqui no se puede compilar ni abrir Unreal.'; fi",
+            "timeout": 90
+          }
+        ]
+      }
+    ]
+  }
+}

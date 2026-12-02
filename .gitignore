@@ -1,0 +1,39 @@
+# --- Carpetas que Unreal regenera: NUNCA se suben ---
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Build/
+Builds/
+Platforms/
+
+# --- IDE ---
+.vs/
+.vscode/
+.idea/
+*.sln
+*.slnx
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+*.xcworkspace
+*.code-workspace
+
+# --- Plugins: binarios compilados ---
+Plugins/**/Binaries/
+Plugins/**/Intermediate/
+
+# --- Descargas temporales de assets (se guardan en SourceAssets/ solo si se usan) ---
+Descargas/
+
+# --- Claude Code: ajustes personales de cada usuario ---
+.claude/settings.local.json
+
+# --- Python / sistema ---
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,56 @@
+# Git LFS para binarios. "lockable" = se pueden bloquear para que nadie mas los edite a la vez
+# (los binarios de Unreal no se pueden fusionar).
+# Por defecto, texto con finales de linea normalizados.
+* text=auto
+
+# --- Unreal ---
+*.uasset filter=lfs diff=lfs merge=lfs -text lockable
+*.umap   filter=lfs diff=lfs merge=lfs -text lockable
+
+# --- Texturas e imagenes ---
+*.png  filter=lfs diff=lfs merge=lfs -text lockable
+*.jpg  filter=lfs diff=lfs merge=lfs -text lockable
+*.jpeg filter=lfs diff=lfs merge=lfs -text lockable
+*.tga  filter=lfs diff=lfs merge=lfs -text lockable
+*.exr  filter=lfs diff=lfs merge=lfs -text lockable
+*.hdr  filter=lfs diff=lfs merge=lfs -text lockable
+*.psd  filter=lfs diff=lfs merge=lfs -text lockable
+*.tif  filter=lfs diff=lfs merge=lfs -text lockable
+*.tiff filter=lfs diff=lfs merge=lfs -text lockable
+*.bmp  filter=lfs diff=lfs merge=lfs -text lockable
+*.dds  filter=lfs diff=lfs merge=lfs -text lockable
+
+# --- Modelos 3D ---
+*.fbx   filter=lfs diff=lfs merge=lfs -text lockable
+*.obj   filter=lfs diff=lfs merge=lfs -text lockable
+*.glb   filter=lfs diff=lfs merge=lfs -text lockable
+*.gltf  filter=lfs diff=lfs merge=lfs -text lockable
+*.bin   filter=lfs diff=lfs merge=lfs -text lockable
+*.blend filter=lfs diff=lfs merge=lfs -text lockable
+*.usd   filter=lfs diff=lfs merge=lfs -text lockable
+*.usdz  filter=lfs diff=lfs merge=lfs -text lockable
+*.abc   filter=lfs diff=lfs merge=lfs -text lockable
+
+# --- Audio y video ---
+*.wav  filter=lfs diff=lfs merge=lfs -text lockable
+*.mp3  filter=lfs diff=lfs merge=lfs -text lockable
+*.ogg  filter=lfs diff=lfs merge=lfs -text lockable
+*.flac filter=lfs diff=lfs merge=lfs -text lockable
+*.mp4  filter=lfs diff=lfs merge=lfs -text lockable
+*.mov  filter=lfs diff=lfs merge=lfs -text lockable
+
+# --- Comprimidos ---
+*.zip filter=lfs diff=lfs merge=lfs -text lockable
+*.7z  filter=lfs diff=lfs merge=lfs -text lockable
+
+# --- Codigo y texto (se fusionan normalmente) ---
+*.cpp      text
+*.h        text
+*.cs       text
+*.py       text eol=lf
+*.ini      text
+*.json     text
+*.md       text
+*.uproject text
+*.ps1      text eol=crlf
+*.bat      text eol=crlf
