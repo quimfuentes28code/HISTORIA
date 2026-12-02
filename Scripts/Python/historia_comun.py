@@ -8,6 +8,7 @@ Todos se pueden repetir: borran lo que crearon la vez anterior (por etiqueta) an
 """
 
 import json
+import math
 import os
 import random
 
@@ -59,8 +60,10 @@ def terminar(esperar_fotogramas=30, esperar_archivo=None):
             with open(ruta, "w", encoding="utf-8") as f:
                 f.write("\n".join(_lineas_resultado) + "\n")
 
+    # En UE 5.8 el editor lanzado con -ExecutePythonScript se cierra solo un fotograma
+    # despues de acabar el script: escribimos ya el resultado por si no llega el tick.
+    _escribir()
     if not cerrar:
-        _escribir()
         return
 
     estado = {"fotogramas": 0, "handle": None}
@@ -97,12 +100,29 @@ def nivel_actual():
 
 
 def abrir_mapa(ruta=RUTA_MAPA):
-    if nivel_actual() == ruta:
+    if nivel_actual() != ruta:
+        if not unreal.EditorAssetLibrary.does_asset_exist(ruta):
+            error("No existe el mapa %s. Ejecuta antes crear_mapa_inicial.py" % ruta)
+            return False
+        if not unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level(ruta):
+            return False
+    cargar_todo_el_mapa()
+    return True
+
+
+def cargar_todo_el_mapa():
+    """Con World Partition, al abrir un mapa desde un script no se carga ningun actor "espacial"
+    (suelo, colinas, plantas...). Sin esto no hay suelo para los rayos y borrar_por_etiqueta
+    no ve los actores viejos (quedarian duplicados). Para mapas grandes habra que cargar solo una zona."""
+    try:
+        wp = unreal.WorldPartitionBlueprintLibrary
+        guids = [d.get_editor_property("guid") for d in wp.get_actor_descs()]
+        if guids:
+            wp.load_actors(guids)
         return True
-    if not unreal.EditorAssetLibrary.does_asset_exist(ruta):
-        error("No existe el mapa %s. Ejecuta antes crear_mapa_inicial.py" % ruta)
+    except Exception as e:  # noqa: BLE001
+        error("No se pudieron cargar los actores de World Partition: %s" % e)
         return False
-    return unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level(ruta)
 
 
 def guardar_todo():
@@ -175,13 +195,16 @@ def rotacion_natural(normal, inclinacion=0.6, giro=None):
     """Rotacion con giro aleatorio, inclinada parcialmente segun la pendiente (0 = recto, 1 = perpendicular al suelo)."""
     giro = random.uniform(0.0, 360.0) if giro is None else giro
     arriba = unreal.Vector(0.0, 0.0, 1.0)
-    eje_z = unreal.MathLibrary.vector_normal(arriba * (1.0 - inclinacion) + normal * inclinacion)
-    adelante = unreal.MathLibrary.get_forward_vector(unreal.Rotator(roll=0.0, pitch=0.0, yaw=giro))
+    # (MathLibrary.vector_normal no existe en Python en UE 5.8: normalizamos a mano)
+    mezcla = arriba * (1.0 - inclinacion) + normal * inclinacion
+    largo = math.sqrt(mezcla.x ** 2 + mezcla.y ** 2 + mezcla.z ** 2) or 1.0
+    eje_z = unreal.Vector(mezcla.x / largo, mezcla.y / largo, mezcla.z / largo)
+    adelante = unreal.Vector(math.cos(math.radians(giro)), math.sin(math.radians(giro)), 0.0)
     return unreal.MathLibrary.make_rot_from_zx(eje_z, adelante)
 
 
 def pendiente_grados(normal):
-    return unreal.MathLibrary.radians_to_degrees(unreal.MathLibrary.acos(max(-1.0, min(1.0, normal.z))))
+    return math.degrees(math.acos(max(-1.0, min(1.0, normal.z))))
 
 
 def mallas_en_carpeta(carpeta):

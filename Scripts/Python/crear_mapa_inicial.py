@@ -30,8 +30,9 @@ def crear_o_abrir_mapa():
 
 def comprobar_ofpa():
     mundo = hc.mundo_editor()
-    nivel = mundo.get_editor_property("persistent_level") if mundo else None
     try:
+        # En UE 5.8 "persistent_level" no esta expuesto a Python: si falla, se mira la carpeta.
+        nivel = mundo.get_editor_property("persistent_level") if mundo else None
         ofpa = nivel.get_editor_property("use_external_actors") if nivel else None
     except Exception:  # noqa: BLE001 - la propiedad puede no estar expuesta a Python
         ofpa = None
@@ -93,7 +94,11 @@ def crear_base():
             if lugar:
                 lugar.set_editor_property("id", unreal.Name(ident))
                 lugar.set_editor_property("nombre", unreal.Text(nombre))
-                lugar.rerun_construction_scripts()
+                # rerun_construction_scripts no existe en Python para actores C++:
+                # ponemos el rotulo a mano (BeginPlay lo vuelve a poner al jugar).
+                rotulo = lugar.get_component_by_class(unreal.TextRenderComponent)
+                if rotulo:
+                    rotulo.set_text(unreal.Text(nombre))
     hc.informar("Actores base creados.")
 
 
