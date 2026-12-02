@@ -46,7 +46,7 @@ def main():
     km_x, km_y = W / ancho_km, H / alto_km        # pixeles por km en cada eje
 
     margen = int(W * 0.045)
-    pie = int(H * 0.13)
+    pie = int(H * 0.17)
     f_eje, f_celda, f_titulo, f_nota = fuente(int(W / 70), True), fuente(int(W / 85), True), fuente(int(W / 45), True), fuente(int(W / 95))
 
     def lienzo():
@@ -61,14 +61,14 @@ def main():
         for k in range(1, ancho_km):
             x = margen + k * km_x
             d.line([(x, margen), (x, margen + H)], fill=(255, 255, 255, 45), width=1)
-        for k in range(1, alto_km):
+        for k in range(1, int(math.ceil(alto_km))):
             y = margen + k * km_y
             d.line([(margen, y), (margen + W, y)], fill=(255, 255, 255, 45), width=1)
         # 5 km
         for k in range(0, ancho_km + 1, paso):
             x = margen + k * km_x
             d.line([(x, margen), (x, margen + H)], fill=(255, 255, 255, 170), width=3)
-        for k in range(0, alto_km + 1, paso):
+        for k in range(0, int(alto_km) + 1, paso):
             y = margen + k * km_y
             d.line([(margen, y), (margen + W, y)], fill=(255, 255, 255, 170), width=3)
         c.paste(Image.alpha_composite(c.convert("RGBA"), capa).convert("RGB"))
@@ -78,13 +78,14 @@ def main():
             x = margen + k * km_x
             d.text((x, margen / 2), "%d km" % k, font=f_eje, fill="white", anchor="mm")
             d.text((x, margen + H + margen / 2), "%d km" % k, font=f_eje, fill="white", anchor="mm")
-        for k in range(0, alto_km + 1, paso):
+        marcas_y = list(range(0, int(alto_km) + 1, paso)) + ([alto_km] if alto_km % paso else [])
+        for k in marcas_y:
             y = margen + k * km_y
-            d.text((margen / 2, y), "%d" % k, font=f_eje, fill="white", anchor="mm")
-            d.text((margen + W + margen / 2, y), "%d" % k, font=f_eje, fill="white", anchor="mm")
+            d.text((margen / 2, y), "%g" % k, font=f_eje, fill="white", anchor="mm")
+            d.text((margen + W + margen / 2, y), "%g" % k, font=f_eje, fill="white", anchor="mm")
         # Nombre de cada celda de 5 km: columnas A, B, C... y filas 1, 2, 3...
         for i in range(ancho_km // paso):
-            for j in range(alto_km // paso):
+            for j in range(int(math.ceil(alto_km / paso))):
                 x = margen + i * paso * km_x + 12
                 y = margen + j * paso * km_y + 8
                 texto_con_borde(d, (x, y), "%s%d" % (chr(65 + i), j + 1), f_celda, grosor=4)
@@ -96,7 +97,7 @@ def main():
 
     def pie_de_imagen(c, d, extra=""):
         y0 = margen * 2 + H + 10
-        d.text((margen, y0), "GRAN CONTINENTE - %d x %d km" % (ancho_km, alto_km),
+        d.text((margen, y0), "GRAN CONTINENTE - %g x %g km" % (ancho_km, alto_km),
                font=f_titulo, fill="white")
         # Barra de escala de 10 km
         bx0, by0 = margen, y0 + int(W / 45) + 30
@@ -105,9 +106,9 @@ def main():
             d.rectangle([bx0 + k * km_x, by0, bx0 + (k + 1) * km_x, by0 + 18], fill="white" if k % 2 == 0 else "black", outline="white")
         d.text((bx0, by0 + 26), "0", font=f_nota, fill="white")
         d.text((bx0 + largo, by0 + 26), "10 km", font=f_nota, fill="white", anchor="ma")
-        lineas = ["Rejilla fina: 1 km. Rejilla gruesa: 5 km (celdas A1 ... %s%d). %s" % (chr(64 + ancho_km // paso), alto_km // paso, extra),
-                  "Unreal: centro de la imagen = (0, 0), X+ hacia el este, Y+ hacia el sur.",
-                  "Escala no uniforme: el dibujo se comprime ~20%% de norte a sur para medir %d x %d km." % (ancho_km, alto_km)]
+        lineas = ["Rejilla fina: 1 km. Rejilla gruesa: 5 km (celdas A1 ... %s%d). %s" % (chr(64 + ancho_km // paso), int(math.ceil(alto_km / paso)), extra),
+                  "Escala: %.1f m por pixel de esta imagen%s." % (1000 / km_x, "" if abs(km_x - km_y) < 0.01 * km_x else " (no uniforme: %.1f m en vertical)" % (1000 / km_y)),
+                  "Unreal: el landscape lo crea el generador 3D (docs/GranContinente.md); X+ este, Y+ sur."]
         x_nota = margen + int(W * 0.40)
         for k, linea in enumerate(lineas):
             d.text((x_nota, y0 + 6 + k * int(W / 85)), linea, font=f_nota, fill="#cfd8dc")
@@ -161,9 +162,9 @@ def main():
     leyenda = "  ".join("%d %s" % (num, z["nombre"]) for num, z, _, _ in centros)
     pie_de_imagen(c, d, "Puntos amarillos: lugares a descubrir.")
     # Leyenda en dos lineas bajo el pie
-    yl = c.size[1] - int(pie * 0.36)
-    mitad = len(centros) // 2 + 1
-    for k, trozo in enumerate([centros[:mitad], centros[mitad:]]):
+    yl = c.size[1] - int(pie * 0.42)
+    tercio = (len(centros) + 2) // 3
+    for k, trozo in enumerate([centros[:tercio], centros[tercio:2 * tercio], centros[2 * tercio:]]):
         d.text((margen, yl + k * int(W / 75)), "   ".join("%d %s" % (num, z["nombre"]) for num, z, _, _ in trozo),
                font=f_nota, fill="white")
     salida2 = os.path.join(RAIZ, "docs", "mapa", "mapa_zonas.jpg")

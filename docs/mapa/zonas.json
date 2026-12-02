@@ -4,10 +4,11 @@
   "ref_px": [2000, 1500],
   "_ref_px": "Todas las coordenadas de este archivo estan en pixeles de la imagen reducida a 2000 x 1500 (x hacia el este, y hacia el sur). Para pasar a km: x_km = x / 2000 * ancho_km ; y_km = y / 1500 * alto_km.",
   "ancho_km": 50,
-  "alto_km": 30,
+  "alto_km": 37.5,
   "rejilla_km": 5,
-  "origen_unreal": "centro de la imagen = (0, 0). Unreal X+ = este, Unreal Y+ = sur (igual que la imagen). 1 km = 100000 unidades de Unreal.",
+  "origen_unreal": "Igual que el generador 3D (docs/GranContinente.md): el mapa ocupa 50 000 x 37 500 m del landscape (mas 500 m de mar al sur). Unreal X+ = este, Y+ = sur. Lee siempre la esquina del actor Landscape real. 1 km = 100000 unidades.",
   "nivel_mar_m": 0,
+  "_alturas": "Las alturas copian las del generador 3D (docs/Encargo_Mapa3D_GranContinente.md, seccion 4). Si cambian alli, se cambian aqui.",
 
   "costa": [[395,25],[780,20],[1620,18],[1625,260],[1565,300],[1565,470],[1760,468],[1900,480],[1975,560],[1990,640],[1960,760],[1975,800],[1988,1000],[1975,1065],[1895,1085],[1880,1180],[1800,1205],[1650,1205],[1585,1215],[1560,1300],[1540,1400],[1460,1432],[1300,1452],[1100,1470],[1000,1482],[900,1442],[780,1422],[600,1405],[470,1295],[430,1150],[300,1132],[160,1122],[148,1050],[200,980],[138,880],[170,800],[138,700],[150,600],[118,520],[150,470],[222,418],[330,398],[400,330]],
 
@@ -16,7 +17,7 @@
       "id": "glaciar", "nombre": "Glaciar helado",
       "poligonos": [[[395,25],[780,22],[790,170],[760,262],[700,300],[400,312]]],
       "suelo": "hielo y nieve compacta, caminos de hielo",
-      "altura_m": [5, 60], "relieve": "llano con grietas suaves; lago helado en el centro",
+      "altura_m": [60, 300], "relieve": "llano con grietas suaves; lago helado en el centro",
       "arboles": [],
       "vegetacion": "ninguna",
       "lugares": [{"nombre": "Aldea de iglus", "px": [630,215]}]
@@ -25,7 +26,7 @@
       "id": "cordillera_nevada", "nombre": "Cordillera nevada del norte",
       "poligonos": [[[700,20],[1620,18],[1625,260],[1500,245],[1460,330],[1380,300],[1100,282],[790,282],[762,170]]],
       "suelo": "roca y nieve; pinar nevado en las faldas (sur de la cordillera)",
-      "altura_m": [300, 2800], "relieve": "cadena de picos este-oeste; cumbres de 2200-2800 m en la franja norte (y < 150 px), faldas hacia el sur",
+      "altura_m": [300, 2610], "relieve": "cadena de picos este-oeste; cumbres de 2200-2800 m en la franja norte (y < 150 px), faldas hacia el sur",
       "arboles": [{"tipo": "conifera nevada", "densidad": "alta", "donde": "faldas, y entre 150 y 280 px"}],
       "vegetacion": "poca",
       "lugares": [{"nombre": "Castillo del norte", "px": [1585,150]}, {"nombre": "Aldea minera", "px": [1100,245]}, {"nombre": "Cueva", "px": [800,195]}]
@@ -37,7 +38,7 @@
         [[1330,300],[1380,302],[1460,332],[1500,248],[1565,300],[1565,522],[1330,522]]
       ],
       "suelo": "nieve",
-      "altura_m": [20, 120], "relieve": "llano con ondulaciones suaves",
+      "altura_m": [140, 350], "relieve": "llano con ondulaciones suaves",
       "arboles": [{"tipo": "conifera nevada", "densidad": "muy baja"}],
       "vegetacion": "hierba seca bajo la nieve",
       "lugares": [{"nombre": "Campamento de los mamuts (empalizada)", "px": [1440,420]}]
@@ -46,7 +47,7 @@
       "id": "volcan", "nombre": "Region volcanica",
       "poligonos": [[[330,400],[420,342],[560,362],[800,342],[805,500],[760,560],[650,612],[560,602],[470,522],[380,462]]],
       "suelo": "roca volcanica oscura, rios de lava, ceniza",
-      "altura_m": [100, 1800], "relieve": "volcan principal (cono con crater) en (560,440) de 1800 m y 3-4 conos menores de 600-1000 m; coladas de lava hacia el sur",
+      "altura_m": [100, 2250], "relieve": "volcan principal (cono con crater) en (560,440) de 1800 m y 3-4 conos menores de 600-1000 m; coladas de lava hacia el sur",
       "arboles": [],
       "vegetacion": "ninguna (algun arbol quemado en el borde)",
       "lugares": [{"nombre": "Base tecnologica", "px": [700,415]}, {"nombre": "Crater", "px": [560,440]}]
@@ -55,7 +56,7 @@
       "id": "montanas_oeste", "nombre": "Montanas rocosas del oeste",
       "poligonos": [[[118,520],[150,470],[222,418],[330,420],[420,470],[520,560],[470,612],[350,640],[200,622],[150,600]]],
       "suelo": "roca clara (arenisca), hierba en los valles",
-      "altura_m": [150, 1400], "relieve": "macizo de picos afilados; valle interior con el templo",
+      "altura_m": [200, 1500], "relieve": "macizo de picos afilados; valle interior con el templo",
       "arboles": [{"tipo": "palmera / arbol tropical", "densidad": "baja", "donde": "valles y borde sur"}],
       "vegetacion": "arbustos",
       "lugares": [{"nombre": "Templo de la montana", "px": [245,510]}]
@@ -64,7 +65,7 @@
       "id": "bosque_coniferas", "nombre": "Gran pinar central",
       "poligonos": [[[790,300],[1080,300],[1330,332],[1330,522],[1240,562],[1150,642],[1140,682],[1050,692],[950,692],[862,602],[795,560]]],
       "suelo": "hierba verde oliva, claros",
-      "altura_m": [20, 250], "relieve": "colinas suaves",
+      "altura_m": [110, 250], "relieve": "colinas suaves",
       "arboles": [{"tipo": "conifera (pino/abeto)", "densidad": "muy alta, con claros"}],
       "vegetacion": "helechos, hierba",
       "lugares": [{"nombre": "Aldea del pinar (tejados nevados)", "px": [1110,480]}]
@@ -82,7 +83,7 @@
       "id": "pradera_este", "nombre": "Pradera del este",
       "poligonos": [[[1565,470],[1760,468],[1900,480],[1975,560],[1990,640],[1960,760],[1900,792],[1800,790],[1822,650],[1800,582],[1620,532],[1565,522]]],
       "suelo": "hierba verde clara",
-      "altura_m": [10, 200], "relieve": "colinas suaves, alguna montana pequena al norte",
+      "altura_m": [30, 150], "relieve": "colinas suaves, alguna montana pequena al norte",
       "arboles": [{"tipo": "caducifolio", "densidad": "muy baja"}],
       "vegetacion": "hierba alta, flores",
       "lugares": [{"nombre": "Granja aislada", "px": [1880,735]}]
@@ -91,7 +92,7 @@
       "id": "lago_central", "nombre": "Mar interior", "agua": true, "etiqueta_px": [880, 900],
       "poligonos": [[[780,622],[862,602],[930,660],[1000,610],[1060,640],[1100,600],[1140,642],[1240,722],[1190,800],[1150,900],[1100,962],[1020,992],[940,1002],[860,962],[830,882],[900,852],[862,782],[780,742]]],
       "suelo": "agua poco profunda (azul claro)",
-      "altura_m": [-40, 0], "relieve": "fondo a -10/-40 m, orillas suaves",
+      "altura_m": [-60, 0], "relieve": "fondo a -10/-40 m, orillas suaves",
       "arboles": [],
       "vegetacion": "juncos en la orilla"
     },
@@ -108,7 +109,7 @@
       "id": "selva_oeste", "nombre": "Selva del oeste",
       "poligonos": [[[150,600],[350,640],[470,612],[560,604],[650,614],[760,562],[862,700],[880,800],[820,880],[800,982],[700,962],[560,1002],[430,1092],[300,1132],[160,1122],[148,1050],[200,980],[138,880],[170,800],[138,700]]],
       "suelo": "tierra humeda, hierba oscura, rios",
-      "altura_m": [5, 150], "relieve": "llano con rios que bajan al oeste",
+      "altura_m": [55, 200], "relieve": "llano con rios que bajan al oeste",
       "arboles": [{"tipo": "arbol tropical frondoso", "densidad": "muy alta"}, {"tipo": "palmera", "densidad": "media"}],
       "vegetacion": "helechos, lianas, arbustos",
       "lugares": [{"nombre": "Ruinas del claro", "px": [650,720]}, {"nombre": "Granjas y carromato", "px": [730,940]}, {"nombre": "Ruina en la selva", "px": [410,665]}]
@@ -117,7 +118,7 @@
       "id": "pantano", "nombre": "Pantano",
       "poligonos": [[[372,868],[592,868],[592,992],[380,992]]],
       "suelo": "agua turbia y barro",
-      "altura_m": [-2, 10], "relieve": "llano encharcado",
+      "altura_m": [1, 3], "relieve": "llano encharcado",
       "arboles": [{"tipo": "arbol de pantano (manglar/cipres)", "densidad": "media"}],
       "vegetacion": "juncos, nenufares",
       "lugares": [{"nombre": "Poblado del pantano", "px": [480,920]}]
@@ -126,7 +127,7 @@
       "id": "bosque_frondoso_este", "nombre": "Bosque frondoso del este",
       "poligonos": [[[1150,792],[1400,772],[1600,802],[1880,802],[1890,1000],[1862,1182],[1650,1202],[1500,1122],[1350,1002],[1250,972],[1150,902],[1182,802]]],
       "suelo": "hierba y tierra de bosque",
-      "altura_m": [20, 220], "relieve": "colinas suaves; claros cultivados",
+      "altura_m": [30, 150], "relieve": "colinas suaves; claros cultivados",
       "arboles": [{"tipo": "caducifolio (aliso, carpe, haya)", "densidad": "muy alta"}],
       "vegetacion": "helechos, flores (Poly Haven)",
       "lugares": [{"nombre": "Pueblo granjero", "px": [1350,1000]}, {"nombre": "Aldea del claro", "px": [1710,965]}]
@@ -144,7 +145,7 @@
       "id": "sabana", "nombre": "Sabana otonal",
       "poligonos": [[[430,1100],[560,1002],[700,962],[800,982],[860,962],[905,1002],[922,1150],[862,1250],[822,1402],[700,1405],[600,1405],[470,1295],[430,1150]]],
       "suelo": "tierra anaranjada y hierba seca",
-      "altura_m": [10, 120], "relieve": "llano con suaves lomas",
+      "altura_m": [30, 150], "relieve": "llano con suaves lomas",
       "arboles": [{"tipo": "arbol otonal/acacia (naranja)", "densidad": "media, en hileras y bosquetes"}],
       "vegetacion": "hierba seca",
       "lugares": [{"nombre": "Campamento de la sabana", "px": [762,1180]}]
@@ -153,7 +154,7 @@
       "id": "canon_rojo", "nombre": "Canon rojo",
       "poligonos": [[[922,982],[1060,982],[1150,1002],[1250,1042],[1292,1122],[1222,1182],[1050,1172],[930,1152]]],
       "suelo": "roca roja estratificada",
-      "altura_m": [60, 320], "relieve": "mesetas y torres de roca con paredes verticales y desfiladeros (usar heightmaps de Fab)",
+      "altura_m": [140, 330], "relieve": "mesetas y torres de roca con paredes verticales y desfiladeros (usar heightmaps de Fab)",
       "arboles": [{"tipo": "arbol muerto", "densidad": "baja", "donde": "borde norte"}],
       "vegetacion": "arbustos secos",
       "lugares": [{"nombre": "Paso del canon", "px": [1100,1085]}]
@@ -170,7 +171,7 @@
       "id": "desierto", "nombre": "Desierto",
       "poligonos": [[[822,1250],[930,1152],[1050,1172],[1222,1182],[1300,1202],[1500,1232],[1585,1215],[1560,1300],[1540,1400],[1460,1432],[1300,1452],[1100,1470],[1000,1482],[900,1442],[822,1402]]],
       "suelo": "arena clara",
-      "altura_m": [5, 90], "relieve": "dunas de 20-80 m (usar heightmaps de Fab); oasis hundido en el centro",
+      "altura_m": [25, 110], "relieve": "dunas de 20-80 m (usar heightmaps de Fab); oasis hundido en el centro",
       "arboles": [{"tipo": "palmera", "densidad": "solo en el oasis"}],
       "vegetacion": "cactus y matojos dispersos",
       "lugares": [{"nombre": "Ciudad del oasis", "px": [1135,1280]}, {"nombre": "Piramide", "px": [1462,1312]}]
