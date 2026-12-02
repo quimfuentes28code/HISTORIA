@@ -1,0 +1,22 @@
+{
+  "_que_es": "Assets de Fab que NO se suben a GitHub (pesan demasiado). Cada persona los anade una vez en su PC desde Fab con su cuenta de Epic. Tools/ComprobarPC.ps1 avisa al empezar la sesion si falta alguno, y Scripts/Python/organizar_fab.py los mueve a su carpeta.",
+  "assets": [
+    {
+      "nombre": "European Black Alder",
+      "enlace": "https://www.fab.com/listings/9de7ce19-5813-42d2-a5f0-5e6447006f72",
+      "carpeta": "Content/Assets/Fab/BlackAlder",
+      "carpeta_fab": "Content/BlackAlder",
+      "ruta_unreal": "/Game/Assets/Fab/BlackAlder",
+      "ruta_fab": "/Game/BlackAlder",
+      "obligatorio": true,
+      "uso": "Arboles colocados en L_Mundo (Vegetacion/Arboles)"
+    },
+    {
+      "nombre": "European Hornbeam (Megaplant)",
+      "enlace": "https://www.fab.com/listings/c6f917b6-ffcb-4b86-9d9f-5274ba7f6a8e",
+      "carpeta": "Content/Megaplant_Library/Tree_Hornbeam",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa. Se queda donde lo deja Fab (no se mueve)"
+    }
+  ]
+}

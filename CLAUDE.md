@@ -164,6 +164,8 @@ Por orden de preferencia:
 2. **Scripts de Python sin clics**:
    - comando: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/EjecutarPython.ps1 -Script Scripts/Python/<x>.py [-Argumentos '{json}']`;
    - abre el editor, ejecuta el script y lo cierra; el resultado queda en `Saved/Historia/ultimo_resultado.txt`;
+   - en UE 5.8 se lanza con `-ExecCmds="py Scripts/Python/_lanzar.py"` (con `-ExecutePythonScript` el editor se cierra nada más acabar y no respeta esperas). El editor se cierra cuando el script llama a `historia_comun.terminar()`; si va a esperar (ticks), llama antes a `historia_comun.terminar_mas_tarde()`;
+   - con World Partition, `historia_comun.abrir_mapa()` carga todos los actores del mapa (si no, no hay suelo para los rayos y quedan duplicados);
    - con `-Modo Commandlet` no abre ventana (vale para importar, no para colocar actores ni capturas).
 3. Con el editor abierto, sin MCP: el usuario pega `py "Scripts/Python/<x>.py"` en el Output Log (selector "Python").
 
@@ -184,7 +186,10 @@ Por origen:
   4. Revisa el resultado con una captura: `Scripts/Python/captura.py` o una captura por MCP. Abre la imagen y mírala antes de darlo por bueno.
 - **Fab (Quixel Megascans incluido)**: va con la cuenta de Epic del usuario.
   - Dile exactamente qué añadir: nombre del asset, enlace y botón "Add to project" → HISTORIA.
-  - Cuando esté en `Content/`, organízalo y colócalo con scripts.
+  - **No se sube a GitHub** (pesan demasiado: Black Alder = 8 GB). Cada persona lo añade **una sola vez** en su PC; Git ignora `Content/Assets/Fab/`, `Content/MSPresets/` y `Content/Megaplant_Library/`.
+  - Al añadir uno nuevo: apúntalo en `Tools/assets_fab.json` (enlace, carpeta, `obligatorio`). El aviso de inicio (`ComprobarPC.ps1 -Hook`) avisa al compañero si le falta.
+  - Después: `Scripts/Python/organizar_fab.py` (lo mueve a `/Game/Assets/Fab/<nombre>`) y `Scripts/Python/preparar_texturas.py` (prepara las texturas una vez por PC; si no, se ven negras o grises).
+  - Los árboles **Megaplant** (`/Game/Megaplant_Library`) no se mueven: se rompen.
   - Regístralo en `ASSETS.md` con la licencia de Fab ("Fab Standard License").
 - **Meshy (IA)**: plugin Meshy. Requiere plan Pro o superior y gasta créditos: **pregunta siempre antes de generar**.
   - Exporta en FBX o GLB a `SourceAssets/Meshy/<nombre>/` e importa igual.
@@ -217,5 +222,5 @@ No hay Unreal ni Visual Studio: no se puede compilar ni ejecutar scripts del edi
 
 1. Primera prueba en el PC: compilar, `crear_mapa_inicial.py`, plantas de Poly Haven y captura (README, sección "Primera prueba").
 2. Personaje real: malla esquelética y animaciones (Meshy con rigging, o un personaje de Fab), y cámara pulida.
-3. Mapa grande: Landscape con las regiones de la historia. Se puede reutilizar el relieve del repositorio `Prueba-Eric-Unreal`.
+3. Mapa grande: Landscape del **Gran Continente** según `docs/mapa/ESPECIFICACION_MAPA.md` y `docs/mapa/zonas.json` (19 zonas, 50 × 30 km). Faltan decisiones de escala y estilo (sección 7 del documento).
 4. Más lugares, minimapa y guardado de partida.

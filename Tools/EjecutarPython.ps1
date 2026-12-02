@@ -13,7 +13,10 @@
 param(
     [Parameter(Mandatory = $true)][string]$Script,
     [ValidateSet('Editor', 'Commandlet')][string]$Modo = 'Editor',
-    [string]$Argumentos = ''
+    [string]$Argumentos = '',
+    # Prepara las texturas antes de usarlas (sin esto, en capturas recien importadas se ven negras
+    # porque el editor se cierra antes de terminar de prepararlas). Mas lento la primera vez.
+    [switch]$TexturasCompletas
 )
 
 . "$PSScriptRoot\Comun.ps1"
@@ -42,7 +45,25 @@ if ($Modo -eq 'Commandlet') {
     $codigo = $LASTEXITCODE
 } else {
     $exe = Join-Path $ue 'Engine\Binaries\Win64\UnrealEditor.exe'
-    $p = Start-Process -FilePath $exe -ArgumentList @("`"$Uproject`"", "-ExecutePythonScript=`"$rutaScript`"", '-nosplash', '-nop4', '-log') -PassThru -Wait
+    # En UE 5.8, -ExecutePythonScript cierra el editor nada mas acabar el script (sin respetar esperas).
+    # Por eso se usa -ExecCmds="py _lanzar.py": el lanzador ejecuta el script y el editor se cierra
+    # cuando el script llama a historia_comun.terminar().
+    $lanzador = (Join-Path $RaizProyecto 'Scripts\Python\_lanzar.py').Replace('\', '/')
+    $env:HISTORIA_SCRIPT = $rutaScript
+    if ($lanzador.Contains(' ')) {
+        Write-Falta 'La ruta del proyecto tiene espacios: uso -ExecutePythonScript (las esperas no funcionaran).'
+        $cmdPython = "-ExecutePythonScript=`"$rutaScript`""
+    } else {
+        $cmdPython = "-ExecCmds=`"py $lanzador`""
+    }
+    $argsEditor = @("`"$Uproject`"", $cmdPython, '-nosplash', '-nop4', '-log')
+    if ($TexturasCompletas) { $argsEditor += '-dpcvars=Editor.AsyncTextureCompilation=0,r.Streaming.FullyLoadUsedTextures=1' }
+    $p = Start-Process -FilePath $exe -ArgumentList $argsEditor -PassThru
+    # Seguridad: si en 30 minutos no se ha cerrado (script colgado), se cierra a la fuerza.
+    if (-not $p.WaitForExit(30 * 60 * 1000)) {
+        Write-Falta 'El editor no se cerro en 30 minutos; lo cierro a la fuerza.'
+        Stop-Process -Id $p.Id -Force
+    }
     $codigo = $p.ExitCode
 }
 

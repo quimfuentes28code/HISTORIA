@@ -47,11 +47,25 @@ def argumentos():
         return {}
 
 
+_estado_terminar = {"llamado": False}
+
+
+def terminado():
+    """True si el script ya llamo a terminar() (lo usa _lanzar.py)."""
+    return _estado_terminar["llamado"]
+
+
+def terminar_mas_tarde():
+    """El script llamara a terminar() el mismo, mas tarde (p. ej. desde un tick tras una espera)."""
+    _estado_terminar["llamado"] = True
+
+
 def terminar(esperar_fotogramas=30, esperar_archivo=None):
     """Guarda el resultado y, si el script se lanzo desde EjecutarPython.ps1, cierra el editor.
 
     Espera unos fotogramas (o a que exista 'esperar_archivo', p. ej. una captura) antes de cerrar.
     """
+    _estado_terminar["llamado"] = True
     ruta = os.environ.get("HISTORIA_RESULTADO")
     cerrar = os.environ.get("HISTORIA_CERRAR_AL_TERMINAR") == "1"
 
@@ -60,8 +74,7 @@ def terminar(esperar_fotogramas=30, esperar_archivo=None):
             with open(ruta, "w", encoding="utf-8") as f:
                 f.write("\n".join(_lineas_resultado) + "\n")
 
-    # En UE 5.8 el editor lanzado con -ExecutePythonScript se cierra solo un fotograma
-    # despues de acabar el script: escribimos ya el resultado por si no llega el tick.
+    # Se escribe ya el resultado por si el editor se cierra antes de llegar al tick.
     _escribir()
     if not cerrar:
         return

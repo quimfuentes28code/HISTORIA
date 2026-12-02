@@ -25,6 +25,13 @@ Platforms/
 Plugins/**/Binaries/
 Plugins/**/Intermediate/
 
+# --- Assets de Fab: pesan demasiado (Black Alder = 8 GB). Cada uno los anade desde Fab en su PC.
+#     Lista en Tools/assets_fab.json; ComprobarPC.ps1 avisa si falta alguno.
+Content/Assets/Fab/
+Content/MSPresets/
+Content/Megaplant_Library/
+Content/BlackAlder/
+
 # --- Descargas temporales de assets (se guardan en SourceAssets/ solo si se usan) ---
 Descargas/
 

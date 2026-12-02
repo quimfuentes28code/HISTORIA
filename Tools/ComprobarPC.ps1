@@ -141,6 +141,20 @@ if ($gitOk) {
 
 $faltan = @($resultados | Where-Object { -not $_.Ok -and $_.Nombre -notlike '*opcional*' })
 
+# Assets de Fab (no estan en Git: cada uno los anade una vez en su PC). Lista en Tools/assets_fab.json
+$fabFaltan = New-Object System.Collections.Generic.List[object]
+$fabSinOrganizar = New-Object System.Collections.Generic.List[object]
+$listaFab = Join-Path $PSScriptRoot 'assets_fab.json'
+if (Test-Path $listaFab) {
+    $fab = (Get-Content $listaFab -Raw -Encoding UTF8 | ConvertFrom-Json).assets
+    foreach ($a in $fab) {
+        $esta = Test-Path (Join-Path $RaizProyecto $a.carpeta)
+        $enRaiz = $a.carpeta_fab -and (Test-Path (Join-Path $RaizProyecto $a.carpeta_fab))
+        if ($enRaiz) { $fabSinOrganizar.Add($a) }
+        elseif (-not $esta -and $a.obligatorio) { $fabFaltan.Add($a) }
+    }
+}
+
 if ($Hook) {
     # Resumen breve que Claude recibe al empezar la sesion.
     if ($faltan.Count -eq 0) {
@@ -149,8 +163,19 @@ if ($Hook) {
         Write-Output 'Comprobacion del PC (HISTORIA): FALTAN herramientas. Explicaselo al usuario en espanol sencillo y ofrece instalarlas con la skill /preparar-pc:'
         foreach ($r in $faltan) { Write-Output (" - {0}: {1}. Arreglo: {2}" -f $r.Nombre, $r.Detalle, $r.Arreglo) }
     }
+    if ($fabFaltan.Count -gt 0) {
+        Write-Output 'FALTAN assets de Fab en este PC (no se suben a GitHub; se anaden una sola vez). Pidele al usuario que abra cada enlace, pulse "Add to project" y elija HISTORIA (con el editor cerrado o abierto), y luego ejecuta Scripts/Python/organizar_fab.py:'
+        foreach ($a in $fabFaltan) { Write-Output (" - {0}: {1}" -f $a.nombre, $a.enlace) }
+    }
+    if ($fabSinOrganizar.Count -gt 0) {
+        Write-Output ('Assets de Fab recien anadidos sin organizar ({0}): ejecuta Tools/EjecutarPython.ps1 -Script Scripts/Python/organizar_fab.py' -f (($fabSinOrganizar | ForEach-Object { $_.nombre }) -join ', '))
+    }
     exit 0
 }
+
+foreach ($a in $fabFaltan) { Add-Resultado ("Asset de Fab: " + $a.nombre) $false 'no esta en este PC' ("Fab > Add to project > HISTORIA: " + $a.enlace) }
+foreach ($a in $fabSinOrganizar) { Add-Resultado ("Asset de Fab: " + $a.nombre) $false 'anadido pero sin organizar' 'Tools\EjecutarPython.ps1 -Script Scripts\Python\organizar_fab.py' }
+$faltan = @($resultados | Where-Object { -not $_.Ok -and $_.Nombre -notlike '*opcional*' })
 
 Write-Host ''
 Write-Host '=== Comprobacion del PC para HISTORIA ===' -ForegroundColor White

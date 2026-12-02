@@ -14,4 +14,7 @@ description: Rutina obligatoria al empezar a trabajar en HISTORIA - baja los cam
 4. **Compilar** (solo en Windows): `powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/Compilar.ps1`.
    - Código 3 = el editor está abierto: pide al usuario que lo cierre y repite.
    - Si falla, arréglalo antes de hacer nada más.
-5. **Resumen al usuario (2-3 líneas, sin jerga)**: qué ha cambiado desde la última vez (`git log --oneline` desde el commit anterior a la bajada), qué está bloqueando el compañero y si todo compila.
+5. **Assets de Fab** (no están en Git): `powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/ComprobarPC.ps1 -Hook`, que los compara con `Tools/assets_fab.json`.
+   - Si falta alguno obligatorio: dale al usuario el nombre y el enlace, y dile que pulse "Add to project" → HISTORIA. Solo hace falta una vez por PC.
+   - Cuando lo haya añadido: `Scripts/Python/organizar_fab.py` y después `Scripts/Python/preparar_texturas.py` (con `Tools/EjecutarPython.ps1`).
+6. **Resumen al usuario (2-3 líneas, sin jerga)**: qué ha cambiado desde la última vez (`git log --oneline` desde el commit anterior a la bajada), qué está bloqueando el compañero, si falta algún asset de Fab y si todo compila.
