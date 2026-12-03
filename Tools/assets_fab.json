@@ -17,6 +17,69 @@
       "carpeta": "Content/Megaplant_Library/Tree_Hornbeam",
       "obligatorio": false,
       "uso": "Aun no se usa en el mapa. Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Stylized Environment",
+      "enlace": "",
+      "carpeta": "Content/StylizedEnvironment",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (plantas, rocas y suelo estilizados). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Modular Rural Cabin",
+      "enlace": "",
+      "carpeta": "Content/Modular_Rural_Cabin",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (cabana rural por piezas). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Gwolnaegagsa Complex",
+      "enlace": "",
+      "carpeta": "Content/GwolnaegagsaComplex",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (templo coreano). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Kim Myeonggwan House",
+      "enlace": "",
+      "carpeta": "Content/KimMyeonggwanHouse",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (casa tradicional coreana). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Dock Pier",
+      "enlace": "",
+      "carpeta": "Content/Fab/Dock_Pier",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (muelle). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Free Medieval German Half-Timbered House (Low Poly)",
+      "enlace": "",
+      "carpeta": "Content/Fab/Free_Medieval_German_Half-Timbered_House___Low_Poly",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (casa medieval). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Light House",
+      "enlace": "",
+      "carpeta": "Content/Fab/light_house",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (faro). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Mountain Surrounded Village Environment",
+      "enlace": "",
+      "carpeta": "Content/Fab/Mountain_Surrounded_Village_Environment",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (pueblo de montana). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Wooden House 3D Asset",
+      "enlace": "",
+      "carpeta": "Content/Fab/Wooden_House_3D_Asset",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (casa de madera). Se queda donde lo deja Fab (no se mueve)"
     }
   ]
 }

@@ -31,6 +31,15 @@ Content/Assets/Fab/
 Content/MSPresets/
 Content/Megaplant_Library/
 Content/BlackAlder/
+# Paquetes de Fab que se quedan donde los deja Fab (no se mueven).
+# Content/Fab/ es donde Fab mete los modelos normales (no Megascans) al pulsar "Add to project".
+Content/Fab/
+Content/StylizedEnvironment/
+Content/Modular_Rural_Cabin/
+Content/GwolnaegagsaComplex/
+Content/KimMyeonggwanHouse/
+# Miniatura que Fab deja suelta en la raiz al anadir StylizedEnvironment
+/StylizedEnvironment.png
 
 # --- Descargas temporales de assets (se guardan en SourceAssets/ solo si se usan) ---
 Descargas/
