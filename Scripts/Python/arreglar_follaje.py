@@ -32,7 +32,7 @@ ARBOLES = ["fir_tree_01", "fir_sapling_medium", "pine_sapling_medium", "jacarand
 CESPED = ("grass_bermuda_01", "weed_plant_02", "dandelion_01", "flower_ursinia")
 
 
-VERSION_MAESTRO = 9  # subir al cambiar el grafo: el material se reconstruye en su sitio
+VERSION_MAESTRO = 10  # subir al cambiar el grafo: el material se reconstruye en su sitio
 # Texturas por defecto del material maestro (las del abeto, que siempre se importa el primero).
 # Sin textura por defecto el material no compila y TODAS las hojas salen con el material gris del motor.
 POR_DEFECTO = "/Game/Assets/PolyHaven/fir_tree_01/fir_tree_01_twig_"
@@ -44,6 +44,7 @@ TINTES = {
     "island_tree_01_leaves": (0.9, 1.6, 0.6, 0.6),
     "island_tree_02_leaves": (0.9, 1.6, 0.6, 0.6),
     "island_tree_03_leaves": (0.9, 1.6, 0.6, 0.6),
+    "pine_sapling_medium_twig": (0.75, 1.15, 0.55, 0.6),  # la textura original es casi gris: la pasamos a verde pino
 }
 
 
@@ -159,6 +160,8 @@ def material_maestro():
     MEL.connect_material_expressions(fuerza, "", viento, "WindIntensity")
     MEL.connect_material_expressions(peso, "", viento, "WindWeight")
     MEL.connect_material_expressions(vel, "", viento, "WindSpeed")
+    cero = nodo(unreal.MaterialExpressionConstant3Vector, -620, 1400)  # la funcion exige esta entrada
+    MEL.connect_material_expressions(cero, "", viento, "AdditionalWPO")
     MEL.connect_material_property(viento, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     try:
         mat.set_editor_property("max_world_position_offset_displacement", 60.0)

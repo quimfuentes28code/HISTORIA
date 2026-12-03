@@ -152,6 +152,10 @@ class Grafo:
 
 def crear_material(cfg, texturas, pesos, color_biomas, tam_cm, lg=None):
     ruta = BASE + "/Materiales/M_TerrenoCapas"
+    # Se borra y se crea de nuevo: delete_all_material_expressions deja el nodo del cesped
+    # y con dos nodos de cesped el material no compila (el suelo sale a cuadros).
+    if EAL.does_asset_exist(ruta) and not EAL.delete_asset(ruta):
+        hc.error("No se pudo borrar %s para rehacerlo" % ruta)
     if EAL.does_asset_exist(ruta):
         mat = EAL.load_asset(ruta)
         MEL.delete_all_material_expressions(mat)
@@ -256,9 +260,9 @@ def crear_material(cfg, texturas, pesos, color_biomas, tam_cm, lg=None):
 # Cesped y flores (Poly Haven, CC0): (carpeta, densidad por 10 m2, cull inicio cm, cull fin cm, escala min, max)
 # (carpeta, trozos del nombre de las mallas que se usan, densidad por 10 x 10 m, empieza a desaparecer, desaparece (cm), escala)
 CESPED = [
-    ("grass_bermuda_01", ("_medium_",), 1100.0, 4000, 7000, 0.9, 1.6),
-    ("grass_bermuda_01", ("_small_",), 600.0, 2500, 5000, 0.9, 1.4),
-    ("grass_bermuda_01", ("_seedling_", "_dead_"), 150.0, 2000, 4000, 0.9, 1.3),
+    ("grass_bermuda_01", ("_medium_",), 2800.0, 2500, 4500, 1.0, 1.8),
+    ("grass_bermuda_01", ("_small_",), 1500.0, 2000, 4000, 1.0, 1.6),
+    ("grass_bermuda_01", ("_seedling_", "_dead_"), 400.0, 2000, 3500, 1.0, 1.5),
     ("weed_plant_02", ("",), 12.0, 3000, 5500, 0.8, 1.3),
     ("dandelion_01", ("_LOD0",), 20.0, 2000, 4000, 0.9, 1.3),
     ("flower_ursinia", ("",), 15.0, 2000, 4000, 0.9, 1.3),

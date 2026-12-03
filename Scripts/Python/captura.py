@@ -25,7 +25,8 @@ def no_dormir():
     """Sin esto el editor deja de dibujar cuando su ventana no esta delante: las fotos se quedan
     esperando para siempre y el cesped (que se crea fotograma a fotograma) no llega a salir."""
     try:
-        ajustes = unreal.get_default_object(unreal.EditorPerformanceSettings)
+        clase = unreal.load_class(None, "/Script/UnrealEd.EditorPerformanceSettings")
+        ajustes = unreal.get_default_object(clase)
         ajustes.set_editor_property("throttle_cpu_when_not_foreground", False)
     except Exception as e:  # noqa: BLE001
         hc.informar("Aviso: no se pudo quitar el modo ahorro del editor (%s)" % e)
@@ -49,6 +50,10 @@ def varias(a):
 
     def _tick(_delta):
         ahora = time.time()
+        try:  # que el visor se vuelva a dibujar en cada fotograma, aunque la ventana este detras
+            unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).editor_invalidate_viewports()
+        except Exception:  # noqa: BLE001
+            pass
         if est.get("ocupado") or ahora < est["t"]:
             return  # la captura vuelve a llamar al tick mientras trabaja: no repetir
         if est["i"] >= len(tomas):
