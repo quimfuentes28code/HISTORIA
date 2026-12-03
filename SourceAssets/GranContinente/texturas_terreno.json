@@ -1,0 +1,95 @@
+{
+ "resolucion": "4k",
+ "capas": {
+  "Hierba": {
+   "id": "rocky_terrain_02",
+   "tamano_m": 90.0,
+   "color_medio": [
+    0.0869,
+    0.0792,
+    0.0095
+   ]
+  },
+  "SueloBosque": {
+   "id": "forest_leaves_02",
+   "tamano_m": 3.0009725093841553,
+   "color_medio": [
+    0.3011,
+    0.1805,
+    0.0554
+   ]
+  },
+  "Roca": {
+   "id": "aerial_rocks_02",
+   "tamano_m": 50.0,
+   "color_medio": [
+    0.1672,
+    0.1215,
+    0.0464
+   ]
+  },
+  "RocaRoja": {
+   "id": "red_laterite_soil_stones",
+   "tamano_m": 2.0,
+   "color_medio": [
+    0.1356,
+    0.053,
+    0.0281
+   ]
+  },
+  "Ceniza": {
+   "id": "burned_ground_01",
+   "tamano_m": 1.0,
+   "color_medio": [
+    0.1546,
+    0.1183,
+    0.0827
+   ]
+  },
+  "Arena": {
+   "id": "aerial_sand",
+   "tamano_m": 15.0,
+   "color_medio": [
+    0.4006,
+    0.2639,
+    0.2361
+   ]
+  },
+  "Barro": {
+   "id": "brown_mud_leaves_01",
+   "tamano_m": 1.2999998331069946,
+   "color_medio": [
+    0.1408,
+    0.0979,
+    0.0341
+   ]
+  },
+  "Nieve": {
+   "id": "snow_02",
+   "tamano_m": 2.0,
+   "color_medio": [
+    0.4756,
+    0.4753,
+    0.4811
+   ]
+  },
+  "Hielo": {
+   "id": "snow_field_aerial",
+   "tamano_m": 80.0,
+   "color_medio": [
+    0.2605,
+    0.2611,
+    0.3287
+   ]
+  },
+  "Pendiente": {
+   "id": "rock_wall_02",
+   "tamano_m": 2.0,
+   "color_medio": [
+    0.106,
+    0.0765,
+    0.0362
+   ]
+  }
+ }
+}

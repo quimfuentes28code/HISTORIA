@@ -4,9 +4,11 @@ SourceAssets/GranContinente/generado/ (lo crea Tools/generador_mapa/generar_todo
 Se ejecuta DOS veces:
   1. Sin landscape en el nivel: crea el nivel (World Partition), importa las texturas y crea los materiales.
      Despues hay que importar el landscape a mano (docs/GranContinente.md, paso 2).
-  2. Con el landscape ya importado: le pone el material y coloca agua, cielo, bloques de los asentamientos,
-     letreros, lugares descubribles, camaras de cine, PlayerStart y el plano de referencia.
+  2. Con el landscape ya importado: le pone el material y coloca agua, cielo, letreros de los asentamientos
+     (solo en el editor), lugares descubribles, camaras de cine, PlayerStart y el plano de referencia.
 Se puede repetir: borra antes los actores con la etiqueta GranContinente.
+
+Argumentos (JSON, opcionales): {"rehacer_landscape": true} borra el landscape y lo crea otra vez desde el PNG.
 
 Uso: Tools/EjecutarPython.ps1 -Script Scripts/Python/gran_continente.py
      o en el Output Log (Python):  py "Scripts/Python/gran_continente.py"
@@ -253,6 +255,28 @@ def buscar_landscape():
     return None
 
 
+def crear_landscape(datos):
+    """Importa el PNG de alturas sin clics, con la funcion C++ UHerramientasEditor (Source/Historia)."""
+    herr = getattr(unreal, "HerramientasEditor", None)
+    if herr is None:
+        hc.informar("Aviso: falta la funcion C++ HerramientasEditor (compila el proyecto); el landscape se importa a mano.")
+        return None
+    ls = datos["landscape"]
+    png = os.path.join(GEN, "GranContinente_Alturas_%dx%d.png" % tuple(ls["vertices"]))
+    esq = ls["esquina_cm_si_centrado"]
+    esc = ls["escala"]
+    mat = EAL.load_asset(BASE + "/Materiales/M_TerrenoMapa")
+    hc.informar("Creando el landscape desde %s (puede tardar unos minutos)..." % os.path.basename(png))
+    land = herr.crear_landscape_desde_png(png, unreal.Vector(esq[0], esq[1], ls["posicion_cm"][2]),
+                                          unreal.Vector(esc[0], esc[1], esc[2]), ls["secciones_componente"],
+                                          ls["quads_seccion"], mat, 2)
+    if not land:
+        hc.error("No se pudo crear el landscape (mira el Output Log)")
+        return None
+    hc.informar("Landscape creado")
+    return land
+
+
 def no_streaming(actor):
     """Siempre cargado (sin World Partition streaming): el mundo debe verse entero en el anime."""
     try:
@@ -291,11 +315,14 @@ def colocar_todo(datos, landscape):
     def P(rel, z_cm=0.0):
         return unreal.Vector(esq.x + rel[0], esq.y + rel[1], z_cm)
 
-    # Material del terreno: instancia con la esquina real
-    mt = EAL.load_asset(BASE + "/Materiales/M_TerrenoMapa")
-    mi = instancia("MI_TerrenoMapa", mt, vectores={"Esquina": (esq.x, esq.y, 0.0, 0.0)})
+    # Material del terreno: el de texturas reales (material_terreno.py) si existe; si no, el de color plano
+    if EAL.does_asset_exist(BASE + "/Materiales/M_TerrenoCapas"):
+        mt, nombre_mi = EAL.load_asset(BASE + "/Materiales/M_TerrenoCapas"), "MI_TerrenoCapas"
+    else:
+        mt, nombre_mi = EAL.load_asset(BASE + "/Materiales/M_TerrenoMapa"), "MI_TerrenoMapa"
+    mi = instancia(nombre_mi, mt, vectores={"Esquina": (esq.x, esq.y, 0.0, 0.0)})
     landscape.set_editor_property("landscape_material", mi)
-    hc.informar("Material MI_TerrenoMapa asignado al landscape")
+    hc.informar("Material %s asignado al landscape" % nombre_mi)
     # Landscape siempre cargado (proxies de World Partition)
     n = 0
     for a in hc.actores().get_all_level_actors():
@@ -351,29 +378,10 @@ def colocar_todo(datos, landscape):
         nuevo(unreal.VolumetricCloud, unreal.Vector(0, 0, 0), carpeta="Cielo", nombre="Nubes")
 
     # ----- Asentamientos: bloque, letrero y lugar descubrible -----
-    cubo = malla("Cube")
     clase_lugar = hc.clase_cpp("LugarDescubrible")
     for e in datos["asentamientos"]:
         suelo_cm = e["suelo_m"] * 100.0
-        mat = EAL.load_asset(BASE + "/Materiales/MI_Bloque_" + e["region"])
-        if e["id"] == "P2":
-            # Islas Cardinales: aro de 5,8 km en la barrera
-            radio = e["tamano_m"][0] * 50.0
-            segs = 48
-            for i in range(segs):
-                ang = 2 * math.pi * i / segs
-                p = P(e["rel_cm"])
-                pos = unreal.Vector(p.x + radio * math.cos(ang), p.y + radio * math.sin(ang), 500.0)
-                b = nuevo(cubo, pos, unreal.Rotator(roll=0.0, pitch=0.0, yaw=math.degrees(ang) + 90.0), "Asentamientos/" + e["region"],
-                          "Aro_IslasCardinales_%02d" % i)
-                b.set_actor_scale3d(unreal.Vector(2 * math.pi * radio / segs / 100.0, 30.0, 10.0))
-                b.set_actor_enable_collision(False)
-                poner_material(b, mat)
-        else:
-            b = nuevo(cubo, P(e["rel_cm"], suelo_cm + 2000.0), carpeta="Asentamientos/" + e["region"], nombre="Bloque_%s" % e["id"])
-            b.set_actor_scale3d(unreal.Vector(e["tamano_m"][0], e["tamano_m"][1], 40.0))
-            b.set_actor_enable_collision(False)  # el personaje puede atravesarlo: es solo una referencia de tamano
-            poner_material(b, mat)
+        # Sin bloques de color: el tamano de cada asentamiento esta en datos_unreal.json (tamano_m)
         letrero = nuevo(unreal.TextRenderActor, P(e["rel_cm"], suelo_cm + 25000.0), unreal.Rotator(roll=0.0, pitch=0.0, yaw=90.0),
                         "Letreros", "Letrero_%s" % e["id"])
         tr = letrero.get_component_by_class(unreal.TextRenderComponent)
@@ -381,6 +389,7 @@ def colocar_todo(datos, landscape):
         tr.set_world_size(9000.0)
         tr.set_horizontal_alignment(unreal.HorizTextAligment.EHTA_CENTER)
         tr.set_text_render_color(unreal.Color(255, 255, 255, 255))
+        letrero.set_actor_hidden_in_game(True)  # solo de guia en el editor
         if clase_lugar and e["id"] != "P2":
             lugar = nuevo(clase_lugar, P(e["rel_cm"], suelo_cm + 300.0), carpeta="Lugares", nombre="Lugar_%s" % e["id"])
             if lugar:
@@ -435,6 +444,18 @@ def main():
     if not EAL.does_asset_exist(BASE + "/Materiales/M_TerrenoMapa") or not landscape or hc.argumentos().get("rehacer_materiales"):
         if not preparar_assets(datos):
             return
+    if landscape and hc.argumentos().get("rehacer_landscape"):
+        # Borra el landscape y sus trozos para crearlo de nuevo con el PNG de alturas actual
+        n = 0
+        for a in list(hc.actores().get_all_level_actors()):
+            if isinstance(a, unreal.LandscapeProxy) and not isinstance(a, unreal.Landscape):
+                hc.actores().destroy_actor(a)
+                n += 1
+        hc.actores().destroy_actor(landscape)
+        hc.informar("Landscape anterior borrado (%d trozos)" % n)
+        landscape = None
+    if not landscape:
+        landscape = crear_landscape(datos)
     if not landscape:
         hc.guardar_todo()
         hc.informar("FALTA EL LANDSCAPE. Importalo a mano en L_GranContinente siguiendo docs/GranContinente.md (paso 2) "

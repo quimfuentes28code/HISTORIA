@@ -142,6 +142,15 @@ void AHistoriaCharacter::CrearControles()
 	AccionCorrer = NewObject<UInputAction>(this, TEXT("IA_Correr"));
 	AccionCorrer->ValueType = EInputActionValueType::Boolean;
 
+	AccionVolar = NewObject<UInputAction>(this, TEXT("IA_Volar"));
+	AccionVolar->ValueType = EInputActionValueType::Boolean;
+
+	AccionMapa = NewObject<UInputAction>(this, TEXT("IA_Mapa"));
+	AccionMapa->ValueType = EInputActionValueType::Boolean;
+
+	AccionBajar = NewObject<UInputAction>(this, TEXT("IA_Bajar"));
+	AccionBajar->ValueType = EInputActionValueType::Boolean;
+
 	ContextoControles = NewObject<UInputMappingContext>(this, TEXT("IMC_Jugador"));
 
 	// Teclado: X = derecha/izquierda, Y = adelante/atras.
@@ -170,6 +179,13 @@ void AHistoriaCharacter::CrearControles()
 
 	ContextoControles->MapKey(AccionCorrer, EKeys::LeftShift);
 	ContextoControles->MapKey(AccionCorrer, EKeys::Gamepad_LeftTrigger);
+
+	ContextoControles->MapKey(AccionVolar, EKeys::V);
+	ContextoControles->MapKey(AccionVolar, EKeys::Gamepad_FaceButton_Top);
+	ContextoControles->MapKey(AccionMapa, EKeys::M);
+	ContextoControles->MapKey(AccionMapa, EKeys::Gamepad_Special_Left);
+	ContextoControles->MapKey(AccionBajar, EKeys::LeftControl);
+	ContextoControles->MapKey(AccionBajar, EKeys::Gamepad_FaceButton_Right);
 }
 
 void AHistoriaCharacter::ActivarControles()
@@ -213,6 +229,10 @@ void AHistoriaCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	Entrada->BindAction(AccionSaltar, ETriggerEvent::Completed, this, &AHistoriaCharacter::SoltarSalto);
 	Entrada->BindAction(AccionCorrer, ETriggerEvent::Started, this, &AHistoriaCharacter::EmpezarCorrer);
 	Entrada->BindAction(AccionCorrer, ETriggerEvent::Completed, this, &AHistoriaCharacter::PararCorrer);
+	Entrada->BindAction(AccionVolar, ETriggerEvent::Started, this, &AHistoriaCharacter::CambiarVuelo);
+	Entrada->BindAction(AccionMapa, ETriggerEvent::Started, this, &AHistoriaCharacter::CambiarMapa);
+	Entrada->BindAction(AccionBajar, ETriggerEvent::Started, this, &AHistoriaCharacter::EmpezarBajar);
+	Entrada->BindAction(AccionBajar, ETriggerEvent::Completed, this, &AHistoriaCharacter::PararBajar);
 
 	ActivarControles();
 }
@@ -225,6 +245,14 @@ void AHistoriaCharacter::Mover(const FInputActionValue& Valor)
 	}
 
 	const FVector2D Eje = Valor.Get<FVector2D>();
+	if (bVolando)
+	{
+		// Volando se avanza hacia donde mira la camara (tambien hacia arriba o abajo).
+		const FRotationMatrix MatrizVuelo(Controller->GetControlRotation());
+		AddMovementInput(MatrizVuelo.GetUnitAxis(EAxis::X), Eje.Y);
+		AddMovementInput(MatrizVuelo.GetUnitAxis(EAxis::Y), Eje.X);
+		return;
+	}
 	const FRotator SoloGiro(0.0, Controller->GetControlRotation().Yaw, 0.0);
 	const FRotationMatrix Matriz(SoloGiro);
 
@@ -241,6 +269,11 @@ void AHistoriaCharacter::Mirar(const FInputActionValue& Valor)
 
 void AHistoriaCharacter::PulsarSalto()
 {
+	if (bVolando)
+	{
+		bSubiendo = true;
+		return;
+	}
 	if (GetCharacterMovement()->IsFalling())
 	{
 		EmpezarPlaneo();
@@ -253,6 +286,7 @@ void AHistoriaCharacter::PulsarSalto()
 
 void AHistoriaCharacter::SoltarSalto()
 {
+	bSubiendo = false;
 	StopJumping();
 	PararPlaneo();
 }
@@ -261,12 +295,40 @@ void AHistoriaCharacter::EmpezarCorrer()
 {
 	bCorriendo = true;
 	GetCharacterMovement()->MaxWalkSpeed = VelocidadCorrer;
+	GetCharacterMovement()->MaxFlySpeed = VelocidadVueloRapido;
 }
 
 void AHistoriaCharacter::PararCorrer()
 {
 	bCorriendo = false;
 	GetCharacterMovement()->MaxWalkSpeed = VelocidadAndar;
+	GetCharacterMovement()->MaxFlySpeed = VelocidadVuelo;
+}
+
+void AHistoriaCharacter::CambiarVuelo()
+{
+	UCharacterMovementComponent* Movimiento = GetCharacterMovement();
+	bVolando = !bVolando;
+	PararPlaneo();
+	if (bVolando)
+	{
+		Movimiento->MaxFlySpeed = bCorriendo ? VelocidadVueloRapido : VelocidadVuelo;
+		Movimiento->MaxAcceleration = 20000.f;
+		Movimiento->BrakingDecelerationFlying = 12000.f;
+		Movimiento->bOrientRotationToMovement = false;
+		Movimiento->SetMovementMode(MOVE_Flying);
+	}
+	else
+	{
+		Movimiento->MaxAcceleration = 2048.f;
+		Movimiento->bOrientRotationToMovement = true;
+		Movimiento->SetMovementMode(MOVE_Falling);  // cae al suelo (se puede planear con Espacio)
+	}
+}
+
+void AHistoriaCharacter::CambiarMapa()
+{
+	bMapaAbierto = !bMapaAbierto;
 }
 
 void AHistoriaCharacter::EmpezarPlaneo()
@@ -302,6 +364,11 @@ void AHistoriaCharacter::Landed(const FHitResult& Hit)
 void AHistoriaCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	if (bVolando && (bSubiendo != bBajando))
+	{
+		AddMovementInput(FVector::UpVector, bSubiendo ? 1.f : -1.f);
+	}
 
 	if (bPlaneando)
 	{

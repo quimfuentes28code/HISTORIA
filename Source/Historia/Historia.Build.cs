@@ -14,7 +14,14 @@ public class Historia : ModuleRules
 			"CoreUObject",
 			"Engine",
 			"InputCore",
-			"EnhancedInput"
+			"EnhancedInput",
+			"Landscape"
 		});
+
+		// Herramientas para los scripts del editor (HerramientasEditor.cpp)
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.AddRange(new string[] { "UnrealEd", "ImageWrapper" });
+		}
 	}
 }

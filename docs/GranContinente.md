@@ -45,10 +45,14 @@ Crea `/Game/GranContinente/Mapas/L_GranContinente` (World Partition), importa la
 `M_TerrenoMapa`, `M_Bloque` (+ instancias por región), `M_Agua`, `M_AguaDulce`, `M_Cascada` y `M_ReferenciaMapa`.
 Termina diciendo "FALTA EL LANDSCAPE": es lo esperado.
 
-### Paso 2: importar el landscape (a mano, unos 10 clics)
+### Paso 2: importar el landscape (automático desde el 2026-12-02)
 
-Python de Unreal no tiene una función fiable para importar un landscape nuevo, así que este paso se hace a mano
-(o por MCP si el servidor de Epic ofrece una herramienta de landscape: compruébalo antes con `list_toolsets`).
+El mismo script del paso 1 crea el landscape sin clics con la función C++ `UHerramientasEditor::CrearLandscapeDesdePng`
+(`Source/Historia/.../HerramientasEditor.*`): esquina (−2.500.000, −1.900.000, 115.920) cm, escala 787,402 × 787,402 × 570,
+componentes de 2 × 2 secciones de 127 quads y trozos de World Partition de 2 × 2 componentes. Así que los pasos 1, 2 y 3
+son **una sola ejecución** del script.
+
+Si algún día esa función fallara, este es el método a mano de antes:
 
 1. Abre el proyecto y el nivel `Content/GranContinente/Mapas/L_GranContinente`.
 2. Modo **Landscape** (arriba a la izquierda, selector de modos, o `Shift+2`) → pestaña **Manage** → **New**.
@@ -83,11 +87,32 @@ Vuelve a lanzar el mismo comando del paso 1. Ahora:
 
 Los bloques no tienen colisión: el personaje los atraviesa (son solo referencias de tamaño).
 
+### Paso 4: árboles por zona
+
+| Qué | Cómo |
+|---|---|
+| Modelos | 16 árboles y arbustos CC0 de Poly Haven (abetos, pinos, jacarandá para los cerezos, palmeras, acacias, árboles muertos, árboles del desierto) + Black Alder de Fab. Ocupan 1 GB y **no van en Git**: cada PC los baja e importa con `Tools/PrepararArboles.ps1` (una vez, unos 20 min). |
+| Dónde | `python Tools/arboles_mapa.py` calcula cada árbol con las máscaras de bioma, la altura y la pendiente (nada en el agua, en pendientes > 32° ni en los asentamientos). La tabla de especies y densidades por zona está al principio del script. |
+| Plantar | `Tools/EjecutarPython.ps1 -Script Scripts/Python/colocar_arboles_mapa.py`: un actor `AArbolesCelda` por trozo de 2 × 2 km con todas las copias como instancias (carpeta del Outliner `GranContinente/Arboles`). Los árboles plantados **sí** van en Git. |
+| Todo junto | `Tools/PrepararArboles.ps1 -Plantar [-Densidad 2.0]` |
+
+Los árboles se desvanecen a 700–900 m y los arbustos a 150–200 m, para que el juego vaya fluido.
+
+### Paso 5: relieve de detalle, suelo real y rocas (2026-12-02, versión 2)
+
+| Qué | Cómo |
+|---|---|
+| Relieve de detalle | `python Tools/generador_mapa/detalle_relieve.py` suma lomas de 900 m, 220 m y 55 m al mapa de alturas, con más fuerza en montañas y bosques y casi nada en el pantano y el desierto. No toca la costa, el agua, las explanadas de los asentamientos ni la garganta de la cascada. Guarda el original como `GranContinente_Alturas_base_…png` y siempre parte de él. La tabla `DETALLE` está al principio del script. Después hay que rehacer el landscape: `gran_continente.py` con `{"rehacer_landscape": true}`. |
+| Suelo real | 10 texturas CC0 de Poly Haven, una por capa del generador (hierba, hojarasca, roca con musgo, tierra roja, ceniza, arena, barro, nieve, hielo) más la roca de las pendientes: `python Tools/descargar_texturas_terreno.py`. Después, `python Tools/generador_mapa/capas_material.py` junta las 9 capas en 3 texturas, y `material_terreno.py` crea `M_TerrenoCapas`: las capas siguen las zonas del generador, hay roca en las pendientes de más de unos 32°, y de lejos se ve el color de cada zona. **No van en Git**: `PrepararArboles.ps1` las prepara en cada PC. |
+| Rocas | 10 modelos CC0 de Poly Haven: rocas de montaña, rocas con musgo para los bosques y peñascos secos para el sur. Las reparte `arboles_mapa.py` (tabla `ROCAS`) en grupos, también en pendientes. Tienen colisión. |
+| Bosques más naturales | Los árboles salen en grupos de la misma especie, con edades y tamaños distintos, separados al menos 3 m. Hay manchas de bosque de 1 km con claros, menos árboles en las pendientes y un límite del bosque irregular. |
+| Sin bloques | Ya no hay cajas de color en los asentamientos. Los letreros solo se ven en el editor. |
+
 ### Qué debe probar el usuario
 
 1. Abre `L_GranContinente` y mira desde arriba: el continente debe tener la forma del mapa 2D, con la cordillera nevada al norte, los volcanes al noroeste y el cañón rojo al sur.
-2. Selecciona el landscape → material `MI_TerrenoMapa` → sube `MezclaMapaPintado` a 1: tu mapa pintado debe encajar con el relieve.
-3. Pulsa Play: sales junto al lago, mirando a las islas. Corre y planea hasta el bloque verde de la granja; debe salir el aviso de lugar descubierto.
+2. Baja al suelo en varias zonas: debe verse hierba, hojarasca, arena, nieve o roca según la zona, y roca en las pendientes fuertes.
+3. Pulsa Play: sales junto al lago, mirando a las islas. Corre y planea hasta la granja (O6); debe salir el aviso de lugar descubierto.
 4. En el Outliner, carpeta `GranContinente/Camaras`: pilota cada cámara (clic derecho → Pilot) y revisa las vistas.
 
 ## Comprobaciones pendientes en el PC (fase 2)

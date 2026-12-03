@@ -58,8 +58,18 @@ def main():
     hc.informar("Importacion terminada: %d assets." % total)
     mallas = hc.mallas_en_carpeta(destino)
     hc.informar("Mallas estaticas disponibles en %s: %d" % (destino, len(mallas)))
+    nanite = args.get("nanite", True)  # arboles de millones de triangulos: sin Nanite el juego va muy lento
     for m in mallas:
-        hc.informar("  - " + m.get_path_name())
+        if solo and not any("/%s/" % s in m.get_path_name() for s in solo):
+            continue
+        tris = m.get_num_triangles(0) if hasattr(m, "get_num_triangles") else 0
+        if nanite and tris > 20000:
+            ajustes = m.get_editor_property("nanite_settings")
+            if not ajustes.enabled:
+                ajustes.enabled = True
+                m.set_editor_property("nanite_settings", ajustes)
+                unreal.EditorAssetLibrary.save_loaded_asset(m)
+        hc.informar("  - %s (%d triangulos)" % (m.get_path_name(), tris))
 
 
 main()

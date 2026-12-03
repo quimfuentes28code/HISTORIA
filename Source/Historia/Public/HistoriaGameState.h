@@ -22,6 +22,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Historia|Progreso")
 	int32 GetLugaresDescubiertos() const { return Descubiertos; }
 
+	/** Lugares registrados (para dibujarlos en el mapa). */
+	const TArray<TWeakObjectPtr<ALugarDescubrible>>& GetLugares() const { return Lugares; }
+
 	/** Ultimo lugar descubierto y cuando (segundos de juego), para el aviso en pantalla. */
 	FText UltimoDescubierto;
 	double MomentoUltimoDescubierto = -1000.0;

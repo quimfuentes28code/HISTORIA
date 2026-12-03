@@ -167,6 +167,11 @@ if ($Hook) {
         Write-Output 'FALTAN assets de Fab en este PC (no se suben a GitHub; se anaden una sola vez). Pidele al usuario que abra cada enlace, pulse "Add to project" y elija HISTORIA (con el editor cerrado o abierto), y luego ejecuta Scripts/Python/organizar_fab.py:'
         foreach ($a in $fabFaltan) { Write-Output (" - {0}: {1}" -f $a.nombre, $a.enlace) }
     }
+    # Arboles de Poly Haven del Gran Continente (1 GB, no estan en Git)
+    $faltaGC = -not (Test-Path (Join-Path $RaizProyecto 'Content/Assets/PolyHaven/fir_tree_01')) -or -not (Test-Path (Join-Path $RaizProyecto 'Content/Assets/PolyHaven/rock_09')) -or -not (Test-Path (Join-Path $RaizProyecto 'Content/Assets/PolyHaven/Suelos'))
+    if ((Test-Path (Join-Path $RaizProyecto 'Content/GranContinente')) -and $faltaGC) {
+        Write-Output 'FALTAN los modelos de arboles, rocas o texturas del suelo del Gran Continente en este PC (no estan en Git). Con el editor cerrado: powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/PrepararArboles.ps1 (unos 20 min, sin -Plantar: los arboles ya plantados vienen en Git).'
+    }
     if ($fabSinOrganizar.Count -gt 0) {
         Write-Output ('Assets de Fab recien anadidos sin organizar ({0}): ejecuta Tools/EjecutarPython.ps1 -Script Scripts/Python/organizar_fab.py' -f (($fabSinOrganizar | ForEach-Object { $_.nombre }) -join ', '))
     }

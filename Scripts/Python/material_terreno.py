@@ -1,0 +1,356 @@
+"""Crea el material del terreno del Gran Continente con texturas reales de suelo (Poly Haven, CC0).
+
+- Importa las texturas de SourceAssets/PolyHaven/<id>/textures (lista en SourceAssets/GranContinente/texturas_terreno.json,
+  la crea Tools/descargar_texturas_terreno.py) y los pesos de las capas generado/T_Capas_{A,B,C}.png
+  (Tools/generador_mapa/capas_material.py).
+- Material /Game/GranContinente/Materiales/M_TerrenoCapas:
+    * 9 capas de suelo mezcladas con los pesos del generador (hierba, bosque, roca, roca roja, ceniza, arena, barro, nieve, hielo);
+    * roca en las pendientes fuertes;
+    * cada textura se repite en coordenadas del mundo y, de lejos, se mezcla con una version 4 veces mas grande
+      (para que no se vea la repeticion) y con el color de cada zona (T_GranContinente_ColorBiomas).
+- Instancia MI_TerrenoCapas con la esquina real del landscape, asignada al landscape si hay uno abierto.
+
+Argumentos (JSON, opcionales): {"asignar": false} no toca el landscape; {"reimportar": true} vuelve a importar las texturas.
+Uso: Tools/EjecutarPython.ps1 -Script Scripts/Python/material_terreno.py
+"""
+
+import json
+import os
+import sys
+
+import unreal
+
+RAIZ = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+sys.path.append(os.path.join(RAIZ, "Scripts", "Python"))
+import historia_comun as hc  # noqa: E402
+
+EAL = unreal.EditorAssetLibrary
+MEL = unreal.MaterialEditingLibrary
+HERR = unreal.AssetToolsHelpers.get_asset_tools()
+BASE = "/Game/GranContinente"
+CARPETA_SUELOS = "/Game/Assets/PolyHaven/Suelos"
+GEN = os.path.join(RAIZ, "SourceAssets", "GranContinente", "generado")
+RUTA_MAPA = BASE + "/Mapas/L_GranContinente"
+GRUPOS = {"A": ("Hierba", "SueloBosque", "Arena"), "B": ("Roca", "RocaRoja", "Nieve"), "C": ("Barro", "Ceniza", "Hielo")}
+CANALES = ("R", "G", "B")
+# Tamano (m) al que se repite cada textura: el real, pero sin pasar de estos limites
+TAM_MIN, TAM_MAX = 6.0, 24.0
+SHARED = unreal.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS
+
+
+def importar(origen, carpeta, nombre, srgb, normal=False, clamp=False, forzar=False):
+    ruta = carpeta + "/" + nombre
+    if forzar or not EAL.does_asset_exist(ruta):
+        t = unreal.AssetImportTask()
+        t.filename = origen
+        t.destination_path = carpeta
+        t.destination_name = nombre
+        t.automated = True
+        t.replace_existing = True
+        t.save = False
+        HERR.import_asset_tasks([t])
+    tex = EAL.load_asset(ruta)
+    if not tex:
+        hc.error("No se pudo importar " + origen)
+        return None
+    tex.set_editor_property("srgb", srgb)
+    if normal:
+        tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
+    if clamp:
+        tex.set_editor_property("address_x", unreal.TextureAddress.TA_CLAMP)
+        tex.set_editor_property("address_y", unreal.TextureAddress.TA_CLAMP)
+    tex.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_WORLD)
+    EAL.save_loaded_asset(tex)
+    return tex
+
+
+class Grafo:
+    def __init__(self, mat):
+        self.mat = mat
+        self.y = 0
+
+    def nodo(self, clase, x=-1500, y=None):
+        if y is None:
+            self.y += 120
+            y = self.y
+        return MEL.create_material_expression(self.mat, clase, x, y)
+
+    def con(self, a, pin_a, b, pin_b):
+        MEL.connect_material_expressions(a, pin_a, b, pin_b)
+
+    def constante(self, v):
+        e = self.nodo(unreal.MaterialExpressionConstant)
+        e.set_editor_property("r", float(v))
+        return e
+
+    def constante3(self, v):
+        e = self.nodo(unreal.MaterialExpressionConstant3Vector)
+        e.set_editor_property("constant", unreal.LinearColor(v[0], v[1], v[2], 1.0))
+        return e
+
+    def escalar(self, nombre, v):
+        e = self.nodo(unreal.MaterialExpressionScalarParameter)
+        e.set_editor_property("parameter_name", nombre)
+        e.set_editor_property("default_value", float(v))
+        return e
+
+    def vector(self, nombre, v):
+        e = self.nodo(unreal.MaterialExpressionVectorParameter)
+        e.set_editor_property("parameter_name", nombre)
+        e.set_editor_property("default_value", unreal.LinearColor(*v))
+        return e
+
+    def op(self, clase, a, b, pin_a="", pin_b=""):
+        e = self.nodo(clase)
+        self.con(a, pin_a, e, "A")
+        self.con(b, pin_b, e, "B")
+        return e
+
+    def mul(self, a, b, pin_a="", pin_b=""):
+        return self.op(unreal.MaterialExpressionMultiply, a, b, pin_a, pin_b)
+
+    def suma(self, a, b, pin_a="", pin_b=""):
+        return self.op(unreal.MaterialExpressionAdd, a, b, pin_a, pin_b)
+
+    def div(self, a, b, pin_a="", pin_b=""):
+        return self.op(unreal.MaterialExpressionDivide, a, b, pin_a, pin_b)
+
+    def resta(self, a, b, pin_a="", pin_b=""):
+        return self.op(unreal.MaterialExpressionSubtract, a, b, pin_a, pin_b)
+
+    def lerp(self, a, b, alfa, pin_a="", pin_b="", pin_alfa=""):
+        e = self.nodo(unreal.MaterialExpressionLinearInterpolate)
+        self.con(a, pin_a, e, "A")
+        self.con(b, pin_b, e, "B")
+        self.con(alfa, pin_alfa, e, "Alpha")
+        return e
+
+    def saturar(self, a, pin=""):
+        e = self.nodo(unreal.MaterialExpressionSaturate)
+        self.con(a, pin, e, "")
+        return e
+
+    def mascara(self, a, canales, pin=""):
+        e = self.nodo(unreal.MaterialExpressionComponentMask)
+        for c in "rgba":
+            e.set_editor_property(c, c in canales)
+        self.con(a, pin, e, "")
+        return e
+
+    def textura(self, tex, uv, tipo):
+        e = self.nodo(unreal.MaterialExpressionTextureSample)
+        e.set_editor_property("texture", tex)
+        e.set_editor_property("sampler_type", tipo)
+        e.set_editor_property("sampler_source", SHARED)
+        self.con(uv, "", e, "UVs")
+        return e
+
+    def rampa(self, x, a, b, pin=""):
+        """saturate((x - a) / (b - a))"""
+        return self.saturar(self.div(self.resta(x, self.constante(a), pin), self.constante(b - a)))
+
+
+def crear_material(cfg, texturas, pesos, color_biomas, tam_cm, lg=None):
+    ruta = BASE + "/Materiales/M_TerrenoCapas"
+    if EAL.does_asset_exist(ruta):
+        mat = EAL.load_asset(ruta)
+        MEL.delete_all_material_expressions(mat)
+    else:
+        mat = HERR.create_asset("M_TerrenoCapas", BASE + "/Materiales", unreal.Material, unreal.MaterialFactoryNew())
+    g = Grafo(mat)
+    COLOR = unreal.MaterialSamplerType.SAMPLERTYPE_COLOR
+    LINEAL = unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR
+    NORMAL = unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL
+
+    pos = g.nodo(unreal.MaterialExpressionWorldPosition)
+    pos_xy = g.mascara(pos, "rg")
+    # UV de todo el mapa (pesos de las capas y color de zona)
+    esq = g.mascara(g.vector("Esquina", (-2500000.0, -1900000.0, 0.0, 0.0)), "rg")
+    tam = g.mascara(g.vector("Tamano", (tam_cm[0], tam_cm[1], 0.0, 0.0)), "rg")
+    uv_mapa = g.div(g.resta(pos_xy, esq), tam)
+    # Distancia a la camara: cerca (detalle) / lejos (color de zona)
+    prof = g.nodo(unreal.MaterialExpressionPixelDepth)
+    lejos = g.rampa(prof, 30000.0, 300000.0)        # 300 m .. 3 km
+    medio = g.rampa(prof, 1500.0, 8000.0)          # 15 m .. 80 m: entra la version grande de la textura
+    cerca_normal = g.resta(g.constante(1.0), g.rampa(prof, 5000.0, 60000.0))
+
+    # Pesos de las 9 capas
+    t_pesos = {letra: g.textura(pesos[letra], uv_mapa, LINEAL) for letra in GRUPOS}
+    peso = {}
+    for letra, capas in GRUPOS.items():
+        for c, canal in zip(capas, CANALES):
+            peso[c] = (t_pesos[letra], canal)
+
+    escala_grande = g.constante(1.0 / 4.3)
+    # Manchas grandes (~90 m) para mezclar las dos escalas de cada textura: rompe la repeticion en rayas
+    t_ruido = texturas["Roca"][0]
+    ruido = g.mascara(g.textura(t_ruido, g.div(pos_xy, g.constante(9000.0)), COLOR), "g")
+    manchas = g.rampa(ruido, 0.08, 0.22)
+    mezcla_escalas = g.op(unreal.MaterialExpressionMax, medio, g.mul(manchas, g.constante(0.7)))
+    color = normal = medio_color = None
+    for capa, (diff, nor) in texturas.items():
+        if capa == "Pendiente":
+            continue
+        d = cfg["capas"][capa]
+        tam_m = min(max(d["tamano_m"], TAM_MIN), TAM_MAX)
+        uv = g.div(pos_xy, g.constante(tam_m * 100.0))
+        c1 = g.textura(diff, uv, COLOR)
+        c2 = g.textura(diff, g.mul(uv, escala_grande), COLOR)
+        c = g.lerp(c1, c2, mezcla_escalas, "RGB", "RGB")
+        n = g.textura(nor, uv, NORMAL)
+        nodo_peso, canal = peso[capa]
+        wc = g.mul(c, nodo_peso, "", canal)
+        wn = g.mul(n, nodo_peso, "RGB", canal)
+        wm = g.mul(g.constante3(d["color_medio"]), nodo_peso, "", canal)
+        color = wc if color is None else g.suma(color, wc)
+        normal = wn if normal is None else g.suma(normal, wn)
+        medio_color = wm if medio_color is None else g.suma(medio_color, wm)
+
+    # Roca en las pendientes fuertes (desde ~32 grados, del todo a ~50)
+    d = cfg["capas"]["Pendiente"]
+    diff, nor = texturas["Pendiente"]
+    nz = g.mascara(g.nodo(unreal.MaterialExpressionVertexNormalWS), "b")
+    inclinacion = g.resta(g.constante(1.0), nz)
+    w_pend = g.rampa(inclinacion, g_val("InicioPendiente", 0.15), g_val("FinPendiente", 0.36))
+    tam_m = min(max(d["tamano_m"], TAM_MIN), TAM_MAX) * 2.0
+    uv_p = g.div(pos_xy, g.constante(tam_m * 100.0))
+    cp = g.lerp(g.textura(diff, uv_p, COLOR), g.textura(diff, g.mul(uv_p, escala_grande), COLOR), mezcla_escalas, "RGB", "RGB")
+    vetas = g.textura(diff, g.div(pos_xy, g.constante(6000.0)), COLOR)  # la misma roca a 60 m: vetas grandes
+    cp = g.mul(cp, g.mul(g.mascara(vetas, "g"), g.constante(1.0 / max(0.03, d["color_medio"][1]))))
+    np_ = g.textura(nor, uv_p, NORMAL)
+    color = g.lerp(color, cp, w_pend)
+    normal = g.lerp(normal, np_, w_pend, "", "RGB")
+    medio_color = g.lerp(medio_color, g.constante3(d["color_medio"]), w_pend)
+
+    # Color de la zona: detalle normalizado (media 1) x color del mapa, mas fuerte cuanto mas lejos
+    zona = g.textura(color_biomas, uv_mapa, COLOR)
+    tenido = g.mul(g.div(color, g.op(unreal.MaterialExpressionMax, medio_color, g.constante(0.02))), zona, "", "RGB")
+    mezcla_cerca = g.escalar("ColorZonaCerca", 0.2)
+    mezcla_lejos = g.escalar("ColorZonaLejos", 0.6)
+    k = g.lerp(mezcla_cerca, mezcla_lejos, lejos)
+    # En las paredes de roca manda el color de la propia roca (si no, las montanas parecen de plastico)
+    k = g.mul(k, g.resta(g.constante(1.0), g.mul(w_pend, g.constante(0.85))))
+    final = g.mul(g.lerp(color, tenido, k), g.escalar("Brillo", 1.0))
+    MEL.connect_material_property(final, "", unreal.MaterialProperty.MP_BASE_COLOR)
+
+    # Cesped: donde hay hierba (y algo en el suelo de bosque), nunca en las pendientes fuertes
+    if lg:
+        hierba = g.suma(g.mascara(t_pesos["A"], "r"), g.mul(g.mascara(t_pesos["A"], "g"), g.constante(0.35)))
+        peso_cesped = g.mul(hierba, g.resta(g.constante(1.0), w_pend))
+        salida = g.nodo(unreal.MaterialExpressionLandscapeGrassOutput)
+        entrada = unreal.GrassInput()
+        entrada.set_editor_property("name", "Cesped")
+        entrada.set_editor_property("grass_type", lg)
+        salida.set_editor_property("grass_types", [entrada])
+        g.con(peso_cesped, "", salida, "Cesped")
+
+    plano = g.constante3((0.0, 0.0, 1.0))
+    MEL.connect_material_property(g.lerp(plano, normal, cerca_normal), "", unreal.MaterialProperty.MP_NORMAL)
+    MEL.connect_material_property(g.escalar("Rugosidad", 0.9), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.recompile_material(mat)
+    EAL.save_loaded_asset(mat)
+    hc.informar("Material %s creado (%d nodos)" % (ruta, g.y // 120))
+    return mat
+
+
+# Cesped y flores (Poly Haven, CC0): (carpeta, densidad por 10 m2, cull inicio cm, cull fin cm, escala min, max)
+# (carpeta, trozos del nombre de las mallas que se usan, densidad por 10 x 10 m, empieza a desaparecer, desaparece (cm), escala)
+CESPED = [
+    ("grass_bermuda_01", ("_medium_",), 1100.0, 4000, 7000, 0.9, 1.6),
+    ("grass_bermuda_01", ("_small_",), 600.0, 2500, 5000, 0.9, 1.4),
+    ("grass_bermuda_01", ("_seedling_", "_dead_"), 150.0, 2000, 4000, 0.9, 1.3),
+    ("weed_plant_02", ("",), 12.0, 3000, 5500, 0.8, 1.3),
+    ("dandelion_01", ("_LOD0",), 20.0, 2000, 4000, 0.9, 1.3),
+    ("flower_ursinia", ("",), 15.0, 2000, 4000, 0.9, 1.3),
+]
+
+
+def crear_cesped():
+    """Tipo de hierba del landscape (LG_Cesped): Unreal la planta solo cerca de la camara, segun el material."""
+    ruta = BASE + "/Materiales/LG_Cesped"
+    lg = EAL.load_asset(ruta) if EAL.does_asset_exist(ruta) else HERR.create_asset(
+        "LG_Cesped", BASE + "/Materiales", unreal.LandscapeGrassType, None)
+    if not lg:
+        hc.error("No se pudo crear LG_Cesped")
+        return None
+    variedades = []
+    for ident, trozos, densidad, ini, fin, esc0, esc1 in CESPED:
+        mallas = [m for m in hc.mallas_en_carpeta("/Game/Assets/PolyHaven/" + ident)
+                  if not any(x in m.get_name() for x in ("_LOD1", "_LOD2", "_LOD3"))
+                  and m.get_name() != ident  # la malla con todas las piezas juntas no
+                  and any(t in m.get_name() for t in trozos)]
+        if not mallas:
+            hc.informar("Aviso: sin malla de %s (ejecuta Tools/PrepararArboles.ps1)" % ident)
+            continue
+        for m in mallas:
+            v = unreal.GrassVariety()
+            v.set_editor_property("grass_mesh", m)
+            v.set_editor_property("grass_density", unreal.PerPlatformFloat(densidad / len(mallas)))
+            v.set_editor_property("start_cull_distance", unreal.PerPlatformInt(ini))
+            v.set_editor_property("end_cull_distance", unreal.PerPlatformInt(fin))
+            v.set_editor_property("scale_x", unreal.FloatInterval(esc0, esc1))
+            v.set_editor_property("random_rotation", True)
+            v.set_editor_property("align_to_surface", True)
+            v.set_editor_property("use_grid", False)
+            try:
+                v.set_editor_property("cast_dynamic_shadow", False)
+            except Exception:  # noqa: BLE001
+                pass
+            variedades.append(v)
+    lg.set_editor_property("grass_varieties", variedades)
+    EAL.save_loaded_asset(lg)
+    hc.informar("LG_Cesped: %d variedades" % len(variedades))
+    return lg
+
+
+def g_val(nombre, v):
+    return v
+
+
+def main():
+    with open(os.path.join(RAIZ, "SourceAssets", "GranContinente", "texturas_terreno.json"), encoding="utf-8") as f:
+        cfg = json.load(f)
+    with open(os.path.join(GEN, "datos_unreal.json"), encoding="utf-8") as f:
+        datos = json.load(f)
+    EAL.make_directory(CARPETA_SUELOS)
+    res = cfg["resolucion"]
+    texturas = {}
+    for capa, d in cfg["capas"].items():
+        ident = d["id"]
+        dir_t = os.path.join(RAIZ, "SourceAssets", "PolyHaven", ident, "textures")
+        diff = importar(os.path.join(dir_t, "%s_diffplano_%s.jpg" % (ident, res)), CARPETA_SUELOS, "T_%s_diff" % ident, True,
+                        forzar=hc.argumentos().get("reimportar", False))
+        nor = importar(os.path.join(dir_t, "%s_nor_gl_%s.jpg" % (ident, res)), CARPETA_SUELOS, "T_%s_nor" % ident, False, normal=True,
+                       forzar=hc.argumentos().get("reimportar", False))
+        if not diff or not nor:
+            return
+        texturas[capa] = (diff, nor)
+    hc.informar("Texturas de suelo importadas: %d" % len(texturas))
+    pesos = {}
+    for letra in GRUPOS:
+        pesos[letra] = importar(os.path.join(GEN, "T_Capas_%s.png" % letra), BASE + "/Texturas", "T_Capas_%s" % letra, False, clamp=True)
+        if not pesos[letra]:
+            return
+    color_biomas = EAL.load_asset(BASE + "/Texturas/T_GranContinente_ColorBiomas")
+    lg = crear_cesped()
+    mat = crear_material(cfg, texturas, pesos, color_biomas, datos["landscape"]["tamano_cm"], lg)
+
+    ruta_mi = BASE + "/Materiales/MI_TerrenoCapas"
+    mi = EAL.load_asset(ruta_mi) if EAL.does_asset_exist(ruta_mi) else HERR.create_asset(
+        "MI_TerrenoCapas", BASE + "/Materiales", unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    MEL.set_material_instance_parent(mi, mat)
+    if hc.argumentos().get("asignar", True) and hc.abrir_mapa(RUTA_MAPA):
+        for a in hc.actores().get_all_level_actors():
+            if isinstance(a, unreal.Landscape):
+                esq = a.get_actor_location()
+                MEL.set_material_instance_vector_parameter_value(mi, "Esquina", unreal.LinearColor(esq.x, esq.y, 0.0, 0.0))
+                EAL.save_loaded_asset(mi)
+                a.set_editor_property("landscape_material", mi)
+                hc.informar("MI_TerrenoCapas asignado al landscape")
+        hc.guardar_todo()
+    else:
+        EAL.save_loaded_asset(mi)
+
+
+main()
+hc.terminar()

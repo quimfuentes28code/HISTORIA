@@ -222,5 +222,5 @@ No hay Unreal ni Visual Studio: no se puede compilar ni ejecutar scripts del edi
 
 1. Primera prueba en el PC: compilar, `crear_mapa_inicial.py`, plantas de Poly Haven y captura (README, sección "Primera prueba").
 2. Personaje real: malla esquelética y animaciones (Meshy con rigging, o un personaje de Fab), y cámara pulida.
-3. Mapa grande: Landscape del **Gran Continente** según `docs/mapa/ESPECIFICACION_MAPA.md` y `docs/mapa/zonas.json` (19 zonas, 50 × 30 km). Faltan decisiones de escala y estilo (sección 7 del documento).
+3. Mapa grande: **hecho en versión 1** (2026-12-02): terreno, agua, cielo, asentamientos y ~1 millón de árboles por zona en `/Game/GranContinente/Mapas/L_GranContinente` (ver `docs/GranContinente.md`; los modelos de árboles se bajan con `Tools/PrepararArboles.ps1`). Falta: heightmaps de Fab en el desierto, material del terreno con capas y rocas. Landscape del **Gran Continente** según `docs/mapa/ESPECIFICACION_MAPA.md` y `docs/mapa/zonas.json` (19 zonas, 50 × 30 km). Faltan decisiones de escala y estilo (sección 7 del documento).
 4. Más lugares, minimapa y guardado de partida.

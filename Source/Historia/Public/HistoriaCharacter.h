@@ -16,6 +16,8 @@ class UInputMappingContext;
  * - WASD / stick izquierdo: moverse.      Raton / stick derecho: mirar.
  * - Espacio / boton A: saltar. Mantener Espacio en el aire: planear.
  * - Shift / gatillo izquierdo: correr.
+ * - V / boton Y: modo vuelo (para recorrer el mapa). Volando: Espacio sube, Ctrl baja, Shift va muy rapido.
+ * - M / boton Vista: abrir o cerrar el mapa del mundo.
  * Los controles se crean en C++ (sin assets de Enhanced Input), para que no haya binarios que fusionar.
  * El cuerpo es provisional (formas basicas); se sustituira por un modelo real mas adelante.
  */
@@ -34,6 +36,12 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Historia|Movimiento")
 	bool EstaPlaneando() const { return bPlaneando; }
+
+	UFUNCTION(BlueprintPure, Category = "Historia|Movimiento")
+	bool EstaVolando() const { return bVolando; }
+
+	UFUNCTION(BlueprintPure, Category = "Historia|Mapa")
+	bool MapaAbierto() const { return bMapaAbierto; }
 
 	// --- Componentes ---
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Historia|Camara")
@@ -70,6 +78,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Historia|Planeo", meta = (ClampMin = "0", ClampMax = "1"))
 	float ControlAirePlaneo = 0.8f;
 
+	/** Velocidad en modo vuelo (cm/s) y con Shift. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Historia|Vuelo", meta = (ClampMin = "0"))
+	float VelocidadVuelo = 4000.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Historia|Vuelo", meta = (ClampMin = "0"))
+	float VelocidadVueloRapido = 25000.f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Historia|Camara", meta = (ClampMin = "0.05"))
 	float SensibilidadMirar = 1.f;
 
@@ -90,6 +105,11 @@ private:
 	void EmpezarCorrer();
 	void PararCorrer();
 
+	void CambiarVuelo();
+	void CambiarMapa();
+	void EmpezarBajar() { bBajando = true; }
+	void PararBajar() { bBajando = false; }
+
 	void EmpezarPlaneo();
 	void PararPlaneo();
 
@@ -108,6 +128,19 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> AccionCorrer;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> AccionVolar;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> AccionMapa;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> AccionBajar;
+
+	bool bVolando = false;
+	bool bSubiendo = false;
+	bool bBajando = false;
+	bool bMapaAbierto = false;
 	bool bPlaneando = false;
 	bool bCorriendo = false;
 	float GravedadNormal = 1.f;

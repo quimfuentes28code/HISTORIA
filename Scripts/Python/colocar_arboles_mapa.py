@@ -1,0 +1,154 @@
+"""Planta los arboles de todo el Gran Continente en L_GranContinente.
+
+Lee SourceAssets/GranContinente/generado/arboles/arboles.json (lo crea Tools/arboles_mapa.py) y crea un
+actor AArbolesCelda por trozo de 2 x 2 km, con todas sus copias como instancias (C++: Source/Historia/ArbolesCelda).
+Se puede repetir: borra antes los actores con la etiqueta ArbolesMapa.
+
+Argumentos (JSON, opcionales): {"solo_celdas": ["12_9"], "colision": true}
+"""
+
+import json
+import math
+import os
+import sys
+
+import unreal
+
+RAIZ = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+sys.path.append(os.path.join(RAIZ, "Scripts", "Python"))
+import historia_comun as hc  # noqa: E402
+
+RUTA_MAPA = "/Game/GranContinente/Mapas/L_GranContinente"
+ETIQUETA = "ArbolesMapa"
+DATOS = os.path.join(RAIZ, "SourceAssets", "GranContinente", "generado", "arboles", "arboles.json")
+
+# especie -> (carpeta en Unreal, filtro de nombre o None, es_arbol)
+# es_arbol: con colision y visible de lejos; si no, arbusto (sin colision, desaparece antes).
+PH = "/Game/Assets/PolyHaven/"
+ESPECIES = {
+    "fir_tree_01": (PH + "fir_tree_01", None, True),
+    "fir_sapling_medium": (PH + "fir_sapling_medium", None, True),
+    "pine_sapling_medium": (PH + "pine_sapling_medium", None, True),
+    "jacaranda_tree": (PH + "jacaranda_tree", None, True),
+    "tree_small_02": (PH + "tree_small_02", None, True),
+    "island_tree_01": (PH + "island_tree_01", None, True),
+    "island_tree_02": (PH + "island_tree_02", None, True),
+    "island_tree_03": (PH + "island_tree_03", None, True),
+    "searsia_burchellii": (PH + "searsia_burchellii", None, True),
+    "searsia_lucida": (PH + "searsia_lucida", None, False),
+    "dead_tree_trunk": (PH + "dead_tree_trunk", None, True),
+    "dead_tree_trunk_02": (PH + "dead_tree_trunk_02", None, True),
+    "quiver_tree_01": (PH + "quiver_tree_01", None, True),
+    "quiver_tree_02": (PH + "quiver_tree_02", None, True),
+    "shrub_01": (PH + "shrub_01", None, False),
+    "shrub_02": (PH + "shrub_02", None, False),
+    "BlackAlder": ("/Game/Assets/Fab/BlackAlder", "Forest_", True),
+}
+# Rocas sueltas (Tools/arboles_mapa.py, tabla ROCAS): con colision y Nanite
+ROCAS = ["rock_09", "rock_07", "rock_moss_set_01", "rock_moss_set_02", "boulder_01", "namaqualand_boulder_02",
+         "namaqualand_boulder_04", "rock_face_01", "rock_face_02", "stone_01"]
+for _r in ROCAS:
+    ESPECIES[_r] = (PH + _r, None, True)
+DIST_ROCA = (45000.0, 65000.0)
+# Distancias (cm) a las que empiezan a desvanecerse y desaparecen
+DIST_ARBOL = (70000.0, 90000.0)
+DIST_ARBUSTO = (15000.0, 20000.0)
+# Tamano extra por especie (los modelos de Poly Haven son de arboles jovenes: el mundo pide arboles grandes)
+TAMANO = {"fir_tree_01": 1.6, "fir_sapling_medium": 1.9, "pine_sapling_medium": 1.9, "jacaranda_tree": 1.5,
+          "tree_small_02": 2.0, "island_tree_01": 1.7, "island_tree_02": 1.7, "island_tree_03": 1.7,
+          "searsia_burchellii": 1.6, "searsia_lucida": 1.4, "dead_tree_trunk": 1.4, "dead_tree_trunk_02": 1.4,
+          "quiver_tree_01": 1.4, "quiver_tree_02": 1.4, "shrub_01": 1.3, "shrub_02": 1.3, "BlackAlder": 1.0}
+
+
+def mallas_especie(carpeta, filtro):
+    mallas = hc.mallas_en_carpeta(carpeta)
+    # Algunos modelos traen sus niveles de detalle como mallas sueltas (_LOD1, _LOD2): solo vale la LOD0
+    mallas = [m for m in mallas if not any(s in m.get_name() for s in ("_LOD1", "_LOD2", "_LOD3"))]
+    if filtro:
+        mallas = [m for m in mallas if filtro in m.get_name()]
+        pp = [m for m in mallas if m.get_name().endswith("_PP")]  # con viento (Pivot Painter) si existe
+        mallas = pp or mallas
+    return mallas
+
+
+def main():
+    args = hc.argumentos()
+    if not os.path.exists(DATOS):
+        hc.error("Falta %s. Ejecuta antes: python Tools/arboles_mapa.py" % DATOS)
+        return
+    clase = hc.clase_cpp("ArbolesCelda")
+    if not clase:
+        hc.error("Falta la clase C++ ArbolesCelda: compila el proyecto (Tools/Compilar.ps1).")
+        return
+    with open(DATOS, encoding="utf-8") as f:
+        datos = json.load(f)
+    if not hc.abrir_mapa(RUTA_MAPA):
+        return
+    land = None
+    for a in hc.actores().get_all_level_actors():
+        if isinstance(a, unreal.Landscape):
+            land = a
+            break
+    if not land:
+        hc.error("No hay landscape en el nivel. Ejecuta antes gran_continente.py")
+        return
+    esq = land.get_actor_location()
+
+    mallas = {}
+    for esp, (carpeta, filtro, _) in ESPECIES.items():
+        mallas[esp] = mallas_especie(carpeta, filtro)
+        if esp in ROCAS:
+            for m in mallas[esp]:
+                ajustes = m.get_editor_property("nanite_settings")
+                if not ajustes.enabled:
+                    ajustes.enabled = True
+                    m.set_editor_property("nanite_settings", ajustes)
+                    unreal.EditorAssetLibrary.save_loaded_asset(m)
+        if not mallas[esp]:
+            hc.informar("Aviso: sin mallas para %s en %s (esa especie se salta)" % (esp, carpeta))
+
+    hc.borrar_por_etiqueta(ETIQUETA)
+    solo = set(args.get("solo_celdas", []))
+    colision = bool(args.get("colision", True))
+    total = 0
+    n_celdas = 0
+    celda_cm = datos["celda_cm"]
+    for clave, especies in sorted(datos["celdas"].items()):
+        if solo and clave not in solo:
+            continue
+        cx, cy = (int(v) for v in clave.split("_"))
+        centro = unreal.Vector(esq.x + (cx + 0.5) * celda_cm, esq.y + (cy + 0.5) * celda_cm, 0.0)
+        actor = hc.crear_actor(clase, centro, None, ETIQUETA, "GranContinente/Arboles", "Arboles_%s" % clave)
+        if not actor:
+            continue
+        try:
+            actor.set_editor_property("is_spatially_loaded", False)
+        except Exception:  # noqa: BLE001
+            pass
+        for esp, puntos in especies.items():
+            lista = mallas.get(esp) or []
+            if not lista:
+                continue
+            es_arbol = ESPECIES[esp][2]
+            dist = DIST_ROCA if esp in ROCAS else (DIST_ARBOL if es_arbol else DIST_ARBUSTO)
+            por_malla = [[] for _ in lista]
+            k = TAMANO.get(esp, 1.0)
+            for i, p in enumerate(puntos):
+                inclina = ((i * 37) % 21 - 10.0) if esp in ROCAS else 0.0  # rocas algo ladeadas
+                t = unreal.Transform(unreal.Vector(esq.x + p[0], esq.y + p[1], p[2] - 15.0 * k),
+                                     unreal.Rotator(roll=inclina, pitch=-inclina * 0.6, yaw=float(p[3])),
+                                     unreal.Vector(p[4] * k, p[4] * k, p[4] * k))
+                por_malla[i % len(lista)].append(t)
+            for malla, ts in zip(lista, por_malla):
+                if ts:
+                    actor.anadir_instancias(malla, ts, dist[0], dist[1], colision and es_arbol)
+                    total += len(ts)
+        n_celdas += 1
+        if n_celdas % 25 == 0:
+            hc.informar("  %d trozos, %d arboles..." % (n_celdas, total))
+    hc.informar("Arboles colocados: %d en %d trozos de %.0f km" % (total, n_celdas, celda_cm / 100000.0))
+    hc.guardar_todo()
+
+
+main()
+hc.terminar()
