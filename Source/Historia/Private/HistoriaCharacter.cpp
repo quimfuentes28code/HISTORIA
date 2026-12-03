@@ -2,7 +2,10 @@
 
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Animation/AnimInstance.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
@@ -48,18 +51,42 @@ AHistoriaCharacter::AHistoriaCharacter()
 	Camara->SetupAttachment(BrazoCamara, USpringArmComponent::SocketName);
 	Camara->bUsePawnControlRotation = false;
 
-	// Cuerpo provisional: un cilindro y un cono que marca hacia donde mira.
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> MallaCilindro(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> MallaCono(TEXT("/Engine/BasicShapes/Cone.Cone"));
+	// Cuerpo: el maniqui de Epic (Quinn) con las animaciones de la plantilla
+	// (quieto, andar, correr, saltar, caer). Estan en /Game/Characters/Mannequins.
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> MallaManiqui(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple"));
+	static ConstructorHelpers::FClassFinder<UAnimInstance> AnimacionesManiqui(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed"));
+	bool bHayManiqui = MallaManiqui.Succeeded() && AnimacionesManiqui.Succeeded();
 
+	USkeletalMeshComponent* Cuerpo = GetMesh();
+	if (bHayManiqui)
+	{
+		Cuerpo->SetSkeletalMesh(MallaManiqui.Object);
+		Cuerpo->SetAnimInstanceClass(AnimacionesManiqui.Class);
+		// Los pies a la altura de la base de la capsula y mirando hacia delante (+X).
+		Cuerpo->SetRelativeLocation(FVector(0.0, 0.0, -96.0));
+		Cuerpo->SetRelativeRotation(FRotator(0.0, -90.0, 0.0));
+	}
+
+	// Avatar de VRoid (importado con VRM4U por Scripts/Python/importar_vrm.py). Si existe, sustituye
+	// al maniqui. Sus animaciones son las del maniqui pasadas a su esqueleto con el IK Retargeter
+	// (Scripts/Python/retarget_avatar.py). La fisica del pelo y la capa la pone el AnimBlueprint
+	// "Post" que VRM4U asigna a la malla del avatar.
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> MallaAvatar(TEXT("/Game/Personajes/ElCreadorMK/SK_el_creador_mk.SK_el_creador_mk"));
+	static ConstructorHelpers::FClassFinder<UAnimInstance> AnimacionesAvatar(TEXT("/Game/Personajes/ElCreadorMK/Anims/ABP_Unarmed"));
+	if (MallaAvatar.Succeeded() && AnimacionesAvatar.Succeeded())
+	{
+		Cuerpo->SetSkeletalMesh(MallaAvatar.Object);
+		Cuerpo->SetAnimInstanceClass(AnimacionesAvatar.Class);
+		Cuerpo->SetRelativeLocation(FVector(0.0, 0.0, -96.0));
+		Cuerpo->SetRelativeRotation(FRotator(0.0, -90.0, 0.0));
+		bHayManiqui = true;
+	}
+
+	// Cuerpo provisional (cilindro y cono): solo se ve si falta el maniqui.
 	CuerpoProvisional = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CuerpoProvisional"));
 	CuerpoProvisional->SetupAttachment(GetCapsuleComponent());
 	CuerpoProvisional->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	CuerpoProvisional->SetRelativeScale3D(FVector(0.8, 0.8, 1.9));
-	if (MallaCilindro.Succeeded())
-	{
-		CuerpoProvisional->SetStaticMesh(MallaCilindro.Object);
-	}
 
 	NarizProvisional = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("NarizProvisional"));
 	NarizProvisional->SetupAttachment(GetCapsuleComponent());
@@ -67,9 +94,19 @@ AHistoriaCharacter::AHistoriaCharacter()
 	NarizProvisional->SetRelativeLocation(FVector(45.0, 0.0, 50.0));
 	NarizProvisional->SetRelativeRotation(FRotator(-90.0, 0.0, 0.0));
 	NarizProvisional->SetRelativeScale3D(FVector(0.3, 0.3, 0.4));
-	if (MallaCono.Succeeded())
+
+	if (!bHayManiqui)
 	{
-		NarizProvisional->SetStaticMesh(MallaCono.Object);
+		static ConstructorHelpers::FObjectFinder<UStaticMesh> MallaCilindro(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+		static ConstructorHelpers::FObjectFinder<UStaticMesh> MallaCono(TEXT("/Engine/BasicShapes/Cone.Cone"));
+		if (MallaCilindro.Succeeded())
+		{
+			CuerpoProvisional->SetStaticMesh(MallaCilindro.Object);
+		}
+		if (MallaCono.Succeeded())
+		{
+			NarizProvisional->SetStaticMesh(MallaCono.Object);
+		}
 	}
 }
 
