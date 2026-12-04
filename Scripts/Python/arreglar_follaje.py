@@ -50,6 +50,11 @@ TINTES = {
 }
 
 
+# Arboles de hojas grandes en tarjetas: en modo voxel de Nanite se quedaban en ramas peladas a 40-80 m;
+# con "Preserve Area" conservan la copa (comprobado con capturas, 2026-12-04)
+AREA = ("tree_small_02", "jacaranda_tree")
+
+
 def material_maestro():
     if EAL.does_asset_exist(MAESTRO):
         mat = EAL.load_asset(MAESTRO)
@@ -315,6 +320,8 @@ def arreglar(ident, maestro):
             cambiada = True
         ajustes = malla.get_editor_property("nanite_settings")
         forma = unreal.NaniteShapePreservation.VOXELIZE  # vegetacion: de lejos no se queda en palos
+        if ident in AREA:
+            forma = unreal.NaniteShapePreservation.PRESERVE_AREA  # en voxel estos se quedaban pelados de lejos
         if ident in CESPED:
             if ajustes.enabled:
                 ajustes.enabled = False

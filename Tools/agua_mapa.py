@@ -228,6 +228,12 @@ def main():
             rect = json.load(f).get("rectangulo_tallado")
     if a.tallar:
         rect = tallar()
+        # Las orillas se vuelven a suavizar sobre el terreno recien tallado (Tools/suavizar_orillas.py)
+        import suavizar_orillas as SO
+        if os.path.exists(SO.SIN_ORILLAS):
+            os.remove(SO.SIN_ORILLAS)
+        sys.argv = [sys.argv[0]]
+        SO.main()
     if a.poza:
         v = cv2.imread(ALTURAS, cv2.IMREAD_UNCHANGED)
         tallar_poza(v)

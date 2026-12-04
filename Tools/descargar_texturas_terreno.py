@@ -37,7 +37,7 @@ CAPAS = {
 # Tools/generador_mapa/capas_material.py con las mascaras de bioma -> T_Capas_D/E.png).
 # nombre -> (textura de Poly Haven, capa a la que sustituye, biomas)
 VARIANTES = {
-    "HierbaSeca": ("dry_ground_rocks", "Hierba", ["sabana"]),
+    "HierbaSeca": ("dry_ground_rocks", "Hierba", ["sabana", "bosque_muerto", "canon"]),
     "HierbaRocosa": ("rocky_terrain_02", "Hierba", ["montana_oeste", "cordillera", "llanura_nevada"]),
     "Agujas": ("forest_leaves_04", "SueloBosque", ["pinar", "taiga"]),
     "SueloJungla": ("forest_leaves_03", "SueloBosque", ["jungla", "islas"]),

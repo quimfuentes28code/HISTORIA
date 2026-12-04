@@ -98,7 +98,9 @@
    "tamano_m": 4.0,
    "capa": "Hierba",
    "biomas": [
-    "sabana"
+    "sabana",
+    "bosque_muerto",
+    "canon"
    ],
    "color_medio": [
     0.3386,

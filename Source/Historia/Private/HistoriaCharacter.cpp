@@ -17,6 +17,10 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "UObject/ConstructorHelpers.h"
+#include "EngineUtils.h"
+#include "GameFramework/PhysicsVolume.h"
+#include "WaterBodyActor.h"
+#include "WaterBodyComponent.h"
 
 AHistoriaCharacter::AHistoriaCharacter()
 {
@@ -38,6 +42,11 @@ AHistoriaCharacter::AHistoriaCharacter()
 	Movimiento->MinAnalogWalkSpeed = 20.f;
 	Movimiento->BrakingDecelerationWalking = 2000.f;
 	Movimiento->BrakingDecelerationFalling = 1500.f;
+	// Nadar: sin gravedad en el agua (la flotacion la lleva ActualizarAgua)
+	Movimiento->GetNavAgentPropertiesRef().bCanSwim = true;
+	Movimiento->Buoyancy = 1.f;
+	Movimiento->MaxSwimSpeed = VelocidadNado;
+	Movimiento->BrakingDecelerationSwimming = 600.f;
 
 	BrazoCamara = CreateDefaultSubobject<USpringArmComponent>(TEXT("BrazoCamara"));
 	BrazoCamara->SetupAttachment(RootComponent);
@@ -121,6 +130,228 @@ void AHistoriaCharacter::BeginPlay()
 	GravedadNormal = Movimiento->GravityScale;
 	ControlAireNormal = Movimiento->AirControl;
 	BrazoCamara->TargetArmLength = DistanciaCamara;
+
+	// Agua: un volumen "de agua" sin forma, que se asigna a mano a la capsula al entrar en el agua
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Params.ObjectFlags |= RF_Transient;
+	VolumenAgua = GetWorld()->SpawnActor<APhysicsVolume>(APhysicsVolume::StaticClass(), FTransform::Identity, Params);
+	if (VolumenAgua)
+	{
+		VolumenAgua->bWaterVolume = true;
+		VolumenAgua->FluidFriction = 0.6f;
+		VolumenAgua->SetActorEnableCollision(false);
+	}
+	// La capsula no cambia sola de volumen (no hay volumenes de agua con forma en el mapa)
+	GetCapsuleComponent()->SetShouldUpdatePhysicsVolume(false);
+	Movimiento->MaxSwimSpeed = VelocidadNado;
+}
+
+bool AHistoriaCharacter::SuperficieAgua(const FVector& Punto, double& OutZ) const
+{
+	bool bHay = false;
+	for (const TWeakObjectPtr<AWaterBody>& Cuerpo : CuerposAgua)
+	{
+		const UWaterBodyComponent* Comp = Cuerpo.IsValid() ? Cuerpo->GetWaterBodyComponent() : nullptr;
+		if (!Comp)
+		{
+			continue;
+		}
+		// Lagos: solo si el punto esta dentro de su caja (la consulta da el punto mas cercano aunque este fuera)
+		if (Comp->GetWaterBodyType() != EWaterBodyType::Ocean)
+		{
+			const FBox Caja = Comp->Bounds.GetBox();
+			if (Punto.X < Caja.Min.X || Punto.X > Caja.Max.X || Punto.Y < Caja.Min.Y || Punto.Y > Caja.Max.Y)
+			{
+				continue;
+			}
+		}
+		const EWaterBodyQueryFlags Flags = EWaterBodyQueryFlags::ComputeLocation | EWaterBodyQueryFlags::ComputeDepth
+			| EWaterBodyQueryFlags::ComputeImmersionDepth | EWaterBodyQueryFlags::IncludeWaves | EWaterBodyQueryFlags::SimpleWaves;
+		const auto Resultado = Comp->TryQueryWaterInfoClosestToWorldLocation(Punto, Flags);
+		if (!Resultado.HasValue())
+		{
+			continue;
+		}
+		const FWaterBodyQueryResult& R = Resultado.GetValue();
+		if (R.IsInExclusionVolume() || R.GetWaterSurfaceDepth() < 60.f)
+		{
+			continue;  // poca agua (charco u orilla): se anda
+		}
+		const double Z = R.GetWaterSurfaceLocation().Z;
+		if (!bHay || Z > OutZ)
+		{
+			OutZ = Z;
+			bHay = true;
+		}
+	}
+	return bHay;
+}
+
+void AHistoriaCharacter::EntrarAgua()
+{
+	if (bNadando || !VolumenAgua)
+	{
+		return;
+	}
+	bNadando = true;
+	PararPlaneo();
+	UCharacterMovementComponent* Movimiento = GetCharacterMovement();
+	Movimiento->MaxSwimSpeed = bCorriendo ? VelocidadNadoRapido : VelocidadNado;
+	GetCapsuleComponent()->SetPhysicsVolume(VolumenAgua, true);  // Unreal cambia solo al modo nadar
+	if (!Movimiento->IsSwimming())
+	{
+		Movimiento->SetMovementMode(MOVE_Swimming);
+	}
+}
+
+void AHistoriaCharacter::SalirAgua()
+{
+	if (!bNadando)
+	{
+		return;
+	}
+	bNadando = false;
+	bBuceando = false;
+	GetCapsuleComponent()->SetPhysicsVolume(GetWorld()->GetDefaultPhysicsVolume(), true);
+	UCharacterMovementComponent* Movimiento = GetCharacterMovement();
+	if (Movimiento->IsSwimming())
+	{
+		Movimiento->SetMovementMode(MOVE_Falling);
+	}
+}
+
+void AHistoriaCharacter::ActualizarAgua(float DeltaSeconds)
+{
+	// Lista de masas de agua (se repasa de vez en cuando por si se cargan mas)
+	TiempoBuscarAgua -= DeltaSeconds;
+	if (TiempoBuscarAgua <= 0.f)
+	{
+		TiempoBuscarAgua = 5.f;
+		CuerposAgua.Reset();
+		for (TActorIterator<AWaterBody> It(GetWorld()); It; ++It)
+		{
+			CuerposAgua.Add(*It);
+		}
+	}
+	if (bVolando)
+	{
+		SalirAgua();
+		return;
+	}
+	const FVector Pos = GetActorLocation();
+	const double MediaAltura = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	double Z = 0.0;
+	if (!SuperficieAgua(Pos, Z))
+	{
+		SalirAgua();
+		return;
+	}
+	SuperficieZ = Z;
+	const double Hundido = (Z - (Pos.Z - MediaAltura)) / (2.0 * MediaAltura);  // 0 = pies en la superficie, 1 = cubierto
+	EsperaNadar = FMath::Max(0.f, EsperaNadar - DeltaSeconds);
+	if (!bNadando && Hundido > 0.62 && EsperaNadar <= 0.f)
+	{
+		EntrarAgua();
+	}
+	else if (bNadando && Hundido < 0.42)
+	{
+		SalirAgua();  // ya hace pie (orilla): anda
+		return;
+	}
+	if (!bNadando)
+	{
+		return;
+	}
+
+	// Controles en el agua:
+	//  - Ctrl: bucear hacia abajo (con Shift, mas deprisa).
+	//  - Espacio mantenido: subir; al llegar arriba se queda flotando.
+	//  - Sin tocar nada: en la superficie flota; bajo el agua se queda casi quieto (sube muy despacio).
+	UCharacterMovementComponent* Movimiento = GetCharacterMovement();
+	const double Objetivo = Z + MediaAltura - FlotacionHundido * 2.0 * MediaAltura;  // centro de la capsula flotando
+	const double Rapido = bCorriendo ? 1.7 : 1.0;
+	double VelDeseada = 0.0;
+	double Suavidad = 4.0;
+	if (bBajando)
+	{
+		bBuceando = true;
+		VelDeseada = -220.0 * Rapido;
+		Suavidad = 3.0;
+	}
+	else if (bSubiendo)
+	{
+		VelDeseada = 260.0 * Rapido;
+		Suavidad = 3.0;
+		if (Pos.Z >= Objetivo - 20.0)
+		{
+			bBuceando = false;  // ya esta arriba: vuelve a flotar
+		}
+	}
+	else if (bBuceando)
+	{
+		VelDeseada = 25.0;  // flota muy poco a poco hacia arriba
+		Suavidad = 2.0;
+		if (Pos.Z >= Objetivo - 20.0)
+		{
+			bBuceando = false;
+		}
+	}
+	if (!bBuceando && !bBajando)
+	{
+		// Muelle suave hacia la altura de flotar (nunca por encima: asi no salta fuera del agua)
+		const double Muelle = FMath::Clamp((Objetivo - Pos.Z) * 2.5, -250.0, 250.0);
+		VelDeseada = bSubiendo ? FMath::Min(VelDeseada, FMath::Max(Muelle, 0.0)) : Muelle;
+	}
+	Movimiento->Velocity.Z = FMath::FInterpTo(Movimiento->Velocity.Z, VelDeseada, DeltaSeconds, Suavidad);
+}
+
+void AHistoriaCharacter::ActualizarPosturaNado(float DeltaSeconds)
+{
+	USkeletalMeshComponent* Cuerpo = GetMesh();
+	if (!Cuerpo || !Cuerpo->GetSkeletalMeshAsset())
+	{
+		return;
+	}
+	if (!bCuerpoBaseGuardado)
+	{
+		CuerpoPosBase = Cuerpo->GetRelativeLocation();
+		CuerpoRotBase = Cuerpo->GetRelativeRotation();
+		bCuerpoBaseGuardado = true;
+	}
+	// Inclinacion deseada (grados, negativo = tumbado hacia delante)
+	float Deseada = 0.f;
+	float Balanceo = 0.f;
+	if (bNadando)
+	{
+		const FVector Vel = GetCharacterMovement()->Velocity;
+		const float VelH = Vel.Size2D();
+		const float Avance = FMath::Clamp(VelH / FMath::Max(VelocidadNado, 1.f), 0.f, 1.f);
+		// Quieto: casi de pie, moviendo las piernas; nadando: tumbado. Buceando hacia abajo o arriba, de cabeza.
+		Deseada = FMath::Lerp(-12.f, -78.f, Avance);
+		if (bBajando)
+		{
+			Deseada = FMath::Lerp(-55.f, -100.f, Avance * 0.5f + 0.5f);
+		}
+		else if (bSubiendo && bBuceando)
+		{
+			Deseada = -20.f;
+		}
+		// Brazadas: el cuerpo rola un poco a cada lado y sube y baja
+		TiempoBrazada += DeltaSeconds * FMath::Lerp(2.0f, bCorriendo ? 6.5f : 4.5f, Avance);
+		Balanceo = FMath::Sin(TiempoBrazada) * FMath::Lerp(4.f, 14.f, Avance);
+	}
+	InclinacionNado = FMath::FInterpTo(InclinacionNado, Deseada, DeltaSeconds, 5.f);
+	if (!bNadando && FMath::Abs(InclinacionNado) < 0.2f)
+	{
+		InclinacionNado = 0.f;
+		Cuerpo->SetRelativeLocationAndRotation(CuerpoPosBase, CuerpoRotBase);
+		return;
+	}
+	// Gira el cuerpo alrededor del centro de la capsula
+	const FQuat Giro = FQuat(FRotator(InclinacionNado, 0.f, Balanceo));
+	const FVector Pos = Giro.RotateVector(CuerpoPosBase) + FVector(0.0, 0.0, bNadando ? FMath::Sin(TiempoBrazada * 2.f) * 3.0 : 0.0);
+	Cuerpo->SetRelativeLocationAndRotation(Pos, Giro * FQuat(CuerpoRotBase));
 }
 
 void AHistoriaCharacter::CrearControles()
@@ -274,6 +505,20 @@ void AHistoriaCharacter::PulsarSalto()
 		bSubiendo = true;
 		return;
 	}
+	if (bNadando)
+	{
+		// Nadando: mantener Espacio sube (ActualizarAgua). Si ya flota en la superficie, salta fuera
+		// (sirve para subir a una orilla o a una roca).
+		bSubiendo = true;
+		if (!bBuceando && GetActorLocation().Z > SuperficieZ - GetCapsuleComponent()->GetScaledCapsuleHalfHeight())
+		{
+			bSubiendo = false;
+			SalirAgua();
+			EsperaNadar = 0.6f;
+			LaunchCharacter(FVector(0.0, 0.0, FuerzaSalto * 0.8), false, true);
+		}
+		return;
+	}
 	if (GetCharacterMovement()->IsFalling())
 	{
 		EmpezarPlaneo();
@@ -296,6 +541,7 @@ void AHistoriaCharacter::EmpezarCorrer()
 	bCorriendo = true;
 	GetCharacterMovement()->MaxWalkSpeed = VelocidadCorrer;
 	GetCharacterMovement()->MaxFlySpeed = VelocidadVueloRapido;
+	GetCharacterMovement()->MaxSwimSpeed = VelocidadNadoRapido;
 }
 
 void AHistoriaCharacter::PararCorrer()
@@ -303,6 +549,7 @@ void AHistoriaCharacter::PararCorrer()
 	bCorriendo = false;
 	GetCharacterMovement()->MaxWalkSpeed = VelocidadAndar;
 	GetCharacterMovement()->MaxFlySpeed = VelocidadVuelo;
+	GetCharacterMovement()->MaxSwimSpeed = VelocidadNado;
 }
 
 void AHistoriaCharacter::CambiarVuelo()
@@ -364,6 +611,8 @@ void AHistoriaCharacter::Landed(const FHitResult& Hit)
 void AHistoriaCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	ActualizarAgua(DeltaSeconds);
+	ActualizarPosturaNado(DeltaSeconds);
 
 	if (bVolando && (bSubiendo != bBajando))
 	{

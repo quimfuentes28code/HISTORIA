@@ -38,6 +38,53 @@ def aplanar(img):
     return (np.clip(plano, 0, 1) ** (1 / 2.2) * 255.0 + 0.5).astype(np.uint8)
 
 
+ROCAS_ID = ("rock", "boulder", "stone", "namaqualand")
+ARBOL_HA_LLENO = 45.0      # arboles por hectarea a partir de los cuales el suelo es todo hojarasca
+
+
+def densidad_arboles(forma):
+    """Arboles por hectarea en cada pixel de T_Capas (de generado/arboles/arboles.json), suavizado (~40 m).
+    None si aun no se han calculado los arboles (Tools/arboles_mapa.py)."""
+    ruta = os.path.join(GEN, "arboles", "arboles.json")
+    if not os.path.exists(ruta):
+        return None
+    with open(ruta, encoding="utf-8") as f:
+        datos = json.load(f)
+    alto, ancho = forma
+    m_px = 7.87402 * 6351 / ancho          # metros por pixel de T_Capas (~15,7 m)
+    cuenta = np.zeros(forma, np.float32)
+    for especies in datos["celdas"].values():
+        for esp, lista in especies.items():
+            if esp.lower().startswith(ROCAS_ID):
+                continue
+            if not lista:
+                continue
+            arr = np.asarray(lista, np.float64)
+            px = np.clip((arr[:, 0] / 100.0 / m_px).astype(int), 0, ancho - 1)
+            py = np.clip((arr[:, 1] / 100.0 / m_px).astype(int), 0, alto - 1)
+            np.add.at(cuenta, (py, px), 1.0)
+    cuenta = cv2.GaussianBlur(cuenta, (0, 0), 2.5)
+    return cuenta / (m_px * m_px / 10000.0)
+
+
+def hojas_solo_con_arboles(rgb):
+    """El suelo de hojarasca (canal SueloBosque) solo donde hay arboles: lo que sobra pasa a Hierba
+    (que en cada zona es su hierba, tierra seca o tierra con piedras)."""
+    dens = densidad_arboles(rgb.shape[:2])
+    if dens is None:
+        print("  (sin arboles.json: el suelo de bosque se queda como estaba)")
+        return rgb
+    f = np.clip(dens / ARBOL_HA_LLENO, 0.0, 1.0) ** 0.7
+    hierba = rgb[..., 0].astype(np.float32)
+    bosque = rgb[..., 1].astype(np.float32)
+    nuevo = bosque * f
+    rgb = rgb.copy()
+    rgb[..., 0] = np.clip(hierba + bosque - nuevo, 0, 255).round().astype(np.uint8)
+    rgb[..., 1] = nuevo.round().astype(np.uint8)
+    print("  Hojarasca solo bajo los arboles: queda el %.0f %% del suelo de bosque" % (100.0 * nuevo.sum() / max(1.0, bosque.sum())))
+    return rgb
+
+
 def mascaras_variantes(cfg, forma):
     """T_Capas_D/E: fraccion de cada variante (por orden del json, 3 por textura)."""
     variantes = list(cfg.get("variantes", {}).items())
@@ -59,6 +106,11 @@ def mascaras_variantes(cfg, forma):
             canales.append((np.clip(k, 0, 1) * 255.0 + 0.5).astype(np.uint8))
         while len(canales) < 3:
             canales.append(np.zeros(forma, np.uint8))
+        # Canal libre de la ultima textura: la lava de los volcanes (Tools/lava_mapa.py)
+        lava = cv2.imread(os.path.join(GEN, "T_Lava.png"), cv2.IMREAD_GRAYSCALE)
+        if lava is not None and len(variantes[i:i + 3]) < 3:
+            canales[len(variantes[i:i + 3])] = cv2.resize(lava, (forma[1], forma[0]), interpolation=cv2.INTER_AREA)
+            print("  + lava en el canal %d de T_Capas_%s" % (len(variantes[i:i + 3]), letra))
         cv2.imwrite(os.path.join(GEN, "T_Capas_%s.png" % letra), np.stack(canales, -1)[..., ::-1])
         print("T_Capas_%s: %s" % (letra, ", ".join(n for n, _ in variantes[i:i + 3])))
 
@@ -73,6 +125,8 @@ def main():
             canales.append(m)
         rgb = np.stack(canales, -1)
         forma = rgb.shape[:2]
+        if letra == "A":
+            rgb = hojas_solo_con_arboles(rgb)
         cv2.imwrite(os.path.join(GEN, "T_Capas_%s.png" % letra), rgb[..., ::-1])  # OpenCV guarda en BGR
         print("T_Capas_%s: %s" % (letra, ", ".join(capas)))
     ruta = os.path.join(RAIZ, "SourceAssets", "GranContinente", "texturas_terreno.json")

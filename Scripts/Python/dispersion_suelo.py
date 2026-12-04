@@ -24,19 +24,22 @@ NOMBRE = "DA_SueloCercano"
 #  normal minima, distancia cm, sombra)
 # origen "fab:<texto>" = mallas de Fab/Megascans cuya ruta contiene el texto; si no, carpeta de Poly Haven.
 VARIEDADES = [
-    # Cesped realista (Quixel Megascans, Fab)
-    ("fab:grass_clump", ("",), 0, 4.0, (1.0, 0.35, 0.08, 0.3), (0.8, 1.3), 2.0, 0.6, 0.72, 4500.0, False),
-    ("fab:wild_grass", ("",), 0, 2.5, (1.0, 0.3, 0.05, 0.2), (0.8, 1.2), 2.0, 0.6, 0.72, 4500.0, False),
+    # Cesped realista (Quixel Megascans, Fab): denso hasta 50 m...
+    ("fab:grass_clump", ("",), 0, 4.0, (1.0, 0.35, 0.08, 0.3), (0.8, 1.3), 2.0, 0.6, 0.72, 5000.0, False),
+    ("fab:wild_grass", ("",), 0, 2.5, (1.0, 0.3, 0.05, 0.2), (0.8, 1.2), 2.0, 0.6, 0.72, 5000.0, False),
+    # ...y mas claro y algo mas grande hasta 90 m (de lejos no se distingue y gasta mucho menos)
+    ("fab:grass_clump", ("",), 0, 1.2, (1.0, 0.35, 0.08, 0.3), (1.1, 1.6), 2.0, 0.6, 0.72, 9000.0, False),
+    ("fab:wild_grass", ("",), 0, 0.7, (1.0, 0.3, 0.05, 0.2), (1.0, 1.4), 2.0, 0.6, 0.72, 9000.0, False),
     # Flores y hierbajos sueltos (Poly Haven)
-    ("weed_plant_02", ("",), 0, 0.04, (1.0, 0.2, 0.0, 0.0), (0.8, 1.3), 0.0, 0.5, 0.8, 4000.0, False),
-    ("dandelion_01", ("_LOD0",), 0, 0.06, (1.0, 0.0, 0.0, 0.0), (0.9, 1.3), 0.0, 0.5, 0.8, 3500.0, False),
-    ("flower_ursinia", ("",), 0, 0.05, (1.0, 0.0, 0.0, 0.0), (0.9, 1.3), 0.0, 0.5, 0.8, 3500.0, False),
-    # Piedras de verdad donde la textura tiene roca (y algunas en la hierba rocosa y el bosque)
-    ("rock_moss_set_01", ("_rock0",), 1, 0.07, (0.35, 0.25, 0.02, 1.0), (0.25, 0.9), 8.0, 0.85, 0.45, 14000.0, True),
-    ("rock_moss_set_02", ("",), 1, 0.05, (0.35, 0.25, 0.02, 1.0), (0.25, 0.9), 8.0, 0.85, 0.45, 14000.0, True),
-    ("rock_09", ("_LOD0",), 1, 0.02, (0.2, 0.1, 0.05, 1.0), (0.12, 0.45), 10.0, 0.85, 0.45, 15000.0, True),
-    ("rock_07", ("_LOD0",), 1, 0.02, (0.2, 0.1, 0.05, 1.0), (0.12, 0.45), 10.0, 0.85, 0.45, 15000.0, True),
-    ("namaqualand_boulder_02", ("",), 1, 0.006, (0.1, 0.0, 0.3, 1.0), (0.15, 0.4), 12.0, 0.85, 0.45, 15000.0, True),
+    ("weed_plant_02", ("",), 0, 0.04, (1.0, 0.2, 0.0, 0.0), (0.8, 1.3), 0.0, 0.5, 0.8, 7000.0, False),
+    ("dandelion_01", ("_LOD0",), 0, 0.06, (1.0, 0.0, 0.0, 0.0), (0.9, 1.3), 0.0, 0.5, 0.8, 6000.0, False),
+    ("flower_ursinia", ("",), 0, 0.05, (1.0, 0.0, 0.0, 0.0), (0.9, 1.3), 0.0, 0.5, 0.8, 6000.0, False),
+    # Piedras de verdad donde la textura tiene roca (y algunas en la hierba rocosa y el bosque): se ven hasta 400 m
+    ("rock_moss_set_01", ("_rock0",), 1, 0.07, (0.35, 0.25, 0.02, 1.0), (0.25, 0.9), 8.0, 0.85, 0.45, 38000.0, True),
+    ("rock_moss_set_02", ("",), 1, 0.05, (0.35, 0.25, 0.02, 1.0), (0.25, 0.9), 8.0, 0.85, 0.45, 38000.0, True),
+    ("rock_09", ("_LOD0",), 1, 0.02, (0.2, 0.1, 0.05, 1.0), (0.12, 0.45), 10.0, 0.85, 0.45, 40000.0, True),
+    ("rock_07", ("_LOD0",), 1, 0.02, (0.2, 0.1, 0.05, 1.0), (0.12, 0.45), 10.0, 0.85, 0.45, 40000.0, True),
+    ("namaqualand_boulder_02", ("",), 1, 0.006, (0.1, 0.0, 0.3, 1.0), (0.15, 0.4), 12.0, 0.85, 0.45, 40000.0, True),
 ]
 
 
@@ -95,8 +98,9 @@ def main():
             lista.append(v)
         hc.informar("  %-24s %d mallas" % (origen, len(encontradas)))
     da.set_editor_property("variedades", lista)
-    da.set_editor_property("tamano_trozo", unreal.Vector2D(2000.0, 6000.0))
-    da.set_editor_property("radio", unreal.Vector2D(4500.0, 15000.0))
+    # Radio un poco mayor que la distancia a la que se ven: los trozos se crean antes de entrar en la vista
+    da.set_editor_property("tamano_trozo", unreal.Vector2D(3000.0, 6000.0))
+    da.set_editor_property("radio", unreal.Vector2D(10500.0, 42000.0))
     EAL.save_loaded_asset(da)
     hc.informar("%s: %d variedades" % (NOMBRE, len(lista)))
 

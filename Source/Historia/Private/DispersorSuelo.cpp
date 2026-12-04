@@ -1,6 +1,9 @@
 #include "DispersorSuelo.h"
 
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "GameFramework/Pawn.h"
+#include "HAL/PlatformTime.h"
 #include "DatosDispersion.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -92,15 +95,44 @@ void ADispersorSuelo::Tick(float DeltaSeconds)
 		return;
 	}
 	const FVector Camara = Pc->PlayerCameraManager->GetCameraLocation();
-	ActualizarGrupo(0, Camara);
-	ActualizarGrupo(1, Camara);
+
+	// Crear trozos (el que falte mas cercano de los dos grupos) hasta gastar el presupuesto del fotograma
+	const double Inicio = FPlatformTime::Seconds();
+	for (int32 Vuelta = 0; Vuelta < 64; ++Vuelta)
+	{
+		FIntPoint Falta[2];
+		double Dist[2] = {TNumericLimits<double>::Max(), TNumericLimits<double>::Max()};
+		const bool bFalta0 = ActualizarGrupo(0, Camara, Falta[0], Dist[0]);
+		const bool bFalta1 = ActualizarGrupo(1, Camara, Falta[1], Dist[1]);
+		if (!bFalta0 && !bFalta1)
+		{
+			break;
+		}
+		// El grupo 1 (piedras) va en trozos grandes y se ve de mas lejos: se compara la distancia relativa al radio
+		const double Rel0 = bFalta0 ? Dist[0] / Datos->Radio.X : TNumericLimits<double>::Max();
+		const double Rel1 = bFalta1 ? Dist[1] / Datos->Radio.Y : TNumericLimits<double>::Max();
+		const int32 Grupo = Rel0 <= Rel1 ? 0 : 1;
+		CrearTrozo(Grupo, Falta[Grupo]);
+		if ((FPlatformTime::Seconds() - Inicio) * 1000.0 > PresupuestoMs)
+		{
+			break;
+		}
+	}
+
+	TiempoPiedras -= DeltaSeconds;
+	if (TiempoPiedras <= 0.0f)
+	{
+		TiempoPiedras = 0.1f;
+		const APawn* Jugador = Pc->GetPawn();
+		ActualizarPiedras(Jugador ? Jugador->GetActorLocation() : Camara);
+	}
 }
 
-void ADispersorSuelo::ActualizarGrupo(int32 Grupo, const FVector& Camara)
+bool ADispersorSuelo::ActualizarGrupo(int32 Grupo, const FVector& Camara, FIntPoint& OutFalta, double& OutDist)
 {
 	if (VariedadesGrupo[Grupo].Num() == 0)
 	{
-		return;
+		return false;
 	}
 	const double T = Grupo == 0 ? Datos->TamanoTrozo.X : Datos->TamanoTrozo.Y;
 	const double R = Grupo == 0 ? Datos->Radio.X : Datos->Radio.Y;
@@ -117,11 +149,9 @@ void ADispersorSuelo::ActualizarGrupo(int32 Grupo, const FVector& Camara)
 		}
 	}
 
-	// Crear el trozo que falte mas cercano (solo uno por fotograma)
+	// El trozo que falte mas cercano
 	const int32 N = FMath::CeilToInt32(R / T);
 	const FIntPoint Base(FMath::FloorToInt32(Camara.X / T), FMath::FloorToInt32(Camara.Y / T));
-	double MejorDist = TNumericLimits<double>::Max();
-	FIntPoint Mejor;
 	bool bHay = false;
 	for (int32 Dy = -N; Dy <= N; ++Dy)
 	{
@@ -134,17 +164,96 @@ void ADispersorSuelo::ActualizarGrupo(int32 Grupo, const FVector& Camara)
 			}
 			const FVector2D Centro((Celda.X + 0.5) * T, (Celda.Y + 0.5) * T);
 			const double D = FVector2D::Distance(Centro, FVector2D(Camara));
-			if (D <= R + T * 0.7 && D < MejorDist)
+			if (D <= R + T * 0.7 && D < OutDist)
 			{
-				MejorDist = D;
-				Mejor = Celda;
+				OutDist = D;
+				OutFalta = Celda;
 				bHay = true;
 			}
 		}
 	}
-	if (bHay)
+	return bHay;
+}
+
+void ADispersorSuelo::ActualizarPiedras(const FVector& Jugador)
+{
+	const double T = Datos->TamanoTrozo.Y;
+	// Choques solo en los trozos de piedras cercanos (millones de choques a la vez serian muy caros)
+	for (TPair<FIntPoint, FTrozo>& Par : Trozos[1])
 	{
-		CrearTrozo(Grupo, Mejor);
+		const FVector2D Centro((Par.Key.X + 0.5) * T, (Par.Key.Y + 0.5) * T);
+		const double D = FMath::Max(0.0, FVector2D::Distance(Centro, FVector2D(Jugador)) - T * 0.71);
+		const bool bChoques = D < DistanciaChoquePiedras;
+		if (bChoques != Par.Value.bChoques)
+		{
+			Par.Value.bChoques = bChoques;
+			for (UInstancedStaticMeshComponent* Ism : Par.Value.Componentes)
+			{
+				if (Ism)
+				{
+					Ism->SetCollisionEnabled(bChoques ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+				}
+			}
+		}
+		if (!bChoques || D > RadioSoltarPiedras)
+		{
+			continue;
+		}
+		// Piedras pequenas al lado del jugador: se sacan de las instancias y pasan a tener fisica
+		for (UInstancedStaticMeshComponent* Ism : Par.Value.Componentes)
+		{
+			UStaticMesh* Malla = Ism ? Ism->GetStaticMesh() : nullptr;
+			if (!Malla)
+			{
+				continue;
+			}
+			const double Radio0 = Malla->GetBounds().SphereRadius;
+			for (int32 i = Ism->GetInstanceCount() - 1; i >= 0; --i)
+			{
+				FTransform Tr;
+				if (!Ism->GetInstanceTransform(i, Tr, true))
+				{
+					continue;
+				}
+				const double Radio = Radio0 * Tr.GetScale3D().GetMax();
+				if (Radio > RadioMaxPiedraSuelta || FVector::Dist(Tr.GetLocation(), Jugador) > RadioSoltarPiedras + Radio)
+				{
+					continue;
+				}
+				UStaticMeshComponent* Piedra = NewObject<UStaticMeshComponent>(this);
+				Piedra->SetMobility(EComponentMobility::Movable);
+				Piedra->SetStaticMesh(Malla);
+				Piedra->SetWorldTransform(Tr);
+				Piedra->SetCollisionProfileName(UCollisionProfile::PhysicsActor_ProfileName);
+				Piedra->SetCastShadow(true);
+				Piedra->bAffectDistanceFieldLighting = false;
+				Piedra->RegisterComponent();
+				Piedra->SetSimulatePhysics(true);
+				// Peso segun el tamano (una piedra no es una esfera llena: se cuenta algo mas de la mitad del radio)
+				const double RadioM = Radio * 0.6 / 100.0;
+				const float Kg = float(FMath::Max(2.0, 4.0 / 3.0 * PI * RadioM * RadioM * RadioM * DensidadPiedra));
+				Piedra->SetMassOverrideInKg(NAME_None, Kg, true);
+				Piedra->SetLinearDamping(0.4f);
+				Piedra->SetAngularDamping(0.8f);
+				Piedra->PutRigidBodyToSleep();
+				Sueltas.Add(Piedra);
+				Ism->RemoveInstance(i);
+			}
+		}
+	}
+
+	// Las piedras sueltas lejanas se borran (al volver, el trozo las vuelve a poner en su sitio)
+	for (int32 i = Sueltas.Num() - 1; i >= 0; --i)
+	{
+		UStaticMeshComponent* P = Sueltas[i];
+		if (!P || FVector::Dist2D(P->GetComponentLocation(), Jugador) > 15000.0 || (Sueltas.Num() > MaxPiedrasSueltas && i == 0))
+		{
+			if (P)
+			{
+				P->DestroyComponent();
+			}
+			Sueltas.RemoveAt(i);
+		}
 	}
 }
 
@@ -160,6 +269,7 @@ void ADispersorSuelo::CrearTrozo(int32 Grupo, const FIntPoint& Celda)
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(DispersorSuelo), false);
 	const FCollisionObjectQueryParams Objetos(ECC_WorldStatic);
 
+	// En los trozos de piedras se ignoran las piedras sueltas (con fisica) al buscar el suelo
 	for (const int32 Indice : VariedadesGrupo[Grupo])
 	{
 		const FVariedadDispersa& V = Datos->Variedades[Indice];
@@ -196,9 +306,15 @@ void ADispersorSuelo::CrearTrozo(int32 Grupo, const FIntPoint& Celda)
 		{
 			continue;
 		}
-		UInstancedStaticMeshComponent* Ism = NewObject<UInstancedStaticMeshComponent>(this);
+		// Jerarquico: cada grupo de copias usa el detalle que toca segun la distancia (LOD)
+		UInstancedStaticMeshComponent* Ism = NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
 		Ism->SetMobility(EComponentMobility::Movable);
 		Ism->SetStaticMesh(V.Malla);
+		if (Grupo == 1)
+		{
+			// Piedras: solidas (los choques se activan solo de cerca, en ActualizarPiedras)
+			Ism->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+		}
 		Ism->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Ism->SetCastShadow(V.bSombra);
 		Ism->bAffectDistanceFieldLighting = false;

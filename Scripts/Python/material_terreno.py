@@ -152,7 +152,7 @@ class Grafo:
         return self.saturar(self.div(self.resta(x, self.constante(a), pin), self.constante(b - a)))
 
 
-def crear_material(cfg, texturas, pesos, color_biomas, tam_cm, lg=None, variantes=None):
+def crear_material(cfg, texturas, pesos, color_biomas, tam_cm, lg=None, variantes=None, lava=None):
     ruta = BASE + "/Materiales/M_TerrenoCapas"
     # Se borra y se crea de nuevo: delete_all_material_expressions deja el nodo del cesped
     # y con dos nodos de cesped el material no compila (el suelo sale a cuadros).
@@ -272,6 +272,47 @@ def crear_material(cfg, texturas, pesos, color_biomas, tam_cm, lg=None, variante
     # En las paredes de roca manda el color de la propia roca (si no, las montanas parecen de plastico)
     k = g.mul(k, g.resta(g.constante(1.0), g.mul(w_pend, g.constante(0.85))))
     final = g.mul(g.lerp(color, tenido, k), g.escalar("Brillo", 1.0))
+    rugosidad = g.escalar("Rugosidad", 0.9)
+
+    # Cesped visto de lejos: el cesped de verdad (ADispersorSuelo) solo llega a ~90 m; mas alla el suelo toma su
+    # color donde lo hay, para que las laderas lejanas se vean cubiertas (como en los juegos grandes).
+    # Mismo peso que usa el dispersor para el cesped (Scripts/Python/dispersion_suelo.py): hierba 1, bosque 0,35,
+    # arena 0,08, roca 0,3; sin pendientes fuertes.
+    w_cesped = g.suma(g.suma(g.mascara(t_pesos["A"], "r"), g.mul(g.mascara(t_pesos["A"], "g"), g.constante(0.35))),
+                      g.suma(g.mul(g.mascara(t_pesos["A"], "b"), g.constante(0.08)), g.mul(g.mascara(t_pesos["B"], "r"), g.constante(0.3))))
+    w_cesped = g.mul(g.saturar(g.mul(w_cesped, g.constante(1.4))), g.resta(g.constante(1.0), w_pend))
+    # De cerca un poco (entre las matas se ve algo de suelo verdoso) y del todo desde ~90 m
+    dist_cesped = g.lerp(g.escalar("CespedCerca", 0.3), g.escalar("CespedLejos", 0.85), g.rampa(prof, 3000.0, 9000.0))
+    luz = g.mascara(g.div(color, g.op(unreal.MaterialExpressionMax, medio_color, g.constante(0.02))), "g")
+    luz = g.lerp(g.constante(1.0), luz, g.constante(0.45))              # conserva algo de la textura (variacion)
+    color_cesped = g.mul(g.vector("ColorCesped", (0.30, 0.36, 0.05, 1.0)), luz, "RGB", "")
+    final = g.lerp(final, color_cesped, g.mul(w_cesped, dist_cesped))
+
+    # Lava de los volcanes (mascara en un canal de T_Capas_F, Tools/lava_mapa.py): costra negra agrietada que
+    # se mueve despacio cuesta abajo y lava fundida que brilla (y alumbra alrededor con Lumen).
+    if lava:
+        tex_lava, canal_lava = lava
+        nombre_l = tex_lava.get_name()
+        if nombre_l not in muestras_frac:
+            muestras_frac[nombre_l] = g.textura(tex_lava, uv_mapa, LINEAL)
+        m_lava = g.mascara(muestras_frac[nombre_l], canal_lava.lower())
+        tiempo = g.nodo(unreal.MaterialExpressionTime)
+        t_ruido_l = texturas["Roca"][0]
+        mov1 = g.suma(g.div(pos_xy, g.constante(900.0)), g.mul(tiempo, g.constante(0.012)))
+        mov2 = g.resta(g.div(pos_xy, g.constante(2300.0)), g.mul(tiempo, g.constante(0.007)))
+        r1 = g.mascara(g.textura(t_ruido_l, mov1, COLOR), "g")
+        r2 = g.mascara(g.textura(t_ruido_l, mov2, COLOR), "g")
+        grietas = g.saturar(g.mul(g.resta(g.mul(r1, r2), g.constante(0.04)), g.constante(9.0)))
+        grietas = g.resta(g.constante(1.0), grietas)                      # brilla entre las placas de costra
+        fundida = g.rampa(m_lava, 0.9, 0.98)                              # lago del crater: todo fundido
+        brillo_l = g.saturar(g.suma(g.mul(grietas, g.rampa(m_lava, 0.25, 0.7)), fundida))
+        pulso = g.suma(g.constante(0.85), g.mul(r2, g.constante(0.3)))
+        emisivo = g.mul(g.mul(g.vector("ColorLava", (1.0, 0.22, 0.02, 1.0)), g.escalar("BrilloLava", 25.0), "RGB", ""),
+                        g.mul(brillo_l, pulso))
+        MEL.connect_material_property(emisivo, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+        costra = g.constante3((0.025, 0.02, 0.018))
+        final = g.lerp(final, costra, g.rampa(m_lava, 0.15, 0.5))
+        rugosidad = g.lerp(rugosidad, g.constante(0.55), g.rampa(m_lava, 0.15, 0.5))
     MEL.connect_material_property(final, "", unreal.MaterialProperty.MP_BASE_COLOR)
 
     # Flores y piedras: flores en la hierba; piedras donde la textura tiene roca (hierba rocosa, roca, roca roja)
@@ -297,7 +338,7 @@ def crear_material(cfg, texturas, pesos, color_biomas, tam_cm, lg=None, variante
 
     plano = g.constante3((0.0, 0.0, 1.0))
     MEL.connect_material_property(g.lerp(plano, normal, cerca_normal), "", unreal.MaterialProperty.MP_NORMAL)
-    MEL.connect_material_property(g.escalar("Rugosidad", 0.9), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(rugosidad, "", unreal.MaterialProperty.MP_ROUGHNESS)
     MEL.recompile_material(mat)
     EAL.save_loaded_asset(mat)
     hc.informar("Material %s creado (%d nodos)" % (ruta, g.y // 120))
@@ -435,14 +476,22 @@ def main():
     hc.informar("Texturas de suelo importadas: %d (+%d variantes por bioma)" % (len(texturas), len(cfg.get("variantes", {}))))
     pesos = {}
     for letra in GRUPOS:
-        pesos[letra] = importar(os.path.join(GEN, "T_Capas_%s.png" % letra), BASE + "/Texturas", "T_Capas_%s" % letra, False, clamp=True)
+        pesos[letra] = importar(os.path.join(GEN, "T_Capas_%s.png" % letra), BASE + "/Texturas", "T_Capas_%s" % letra, False, clamp=True,
+                                forzar=True)
         if not pesos[letra]:
             return
     color_biomas = EAL.load_asset(BASE + "/Texturas/T_GranContinente_ColorBiomas")
     # La hierba del landscape dejaba el cesped y las piedras flotando en este mapa: ahora los pone el
     # dispersor C++ (ADispersorSuelo, Scripts/Python/dispersion_suelo.py). Poner True para volver a probarla.
     lg = crear_tipos_suelo() if USAR_HIERBA_DEL_LANDSCAPE else {}
-    mat = crear_material(cfg, texturas, pesos, color_biomas, datos["landscape"]["tamano_cm"], lg, variantes)
+    # Lava: canal libre de la ultima textura de variantes (3 por textura)
+    n_var = len(cfg.get("variantes", {}))
+    lava = None
+    if n_var % 3 and os.path.exists(os.path.join(GEN, "T_Lava.png")):
+        letra = "DEFGH"[n_var // 3]
+        if letra in t_frac:
+            lava = (t_frac[letra], CANALES[n_var % 3])
+    mat = crear_material(cfg, texturas, pesos, color_biomas, datos["landscape"]["tamano_cm"], lg, variantes, lava)
 
     ruta_mi = BASE + "/Materiales/MI_TerrenoCapas"
     mi = EAL.load_asset(ruta_mi) if EAL.does_asset_exist(ruta_mi) else HERR.create_asset(

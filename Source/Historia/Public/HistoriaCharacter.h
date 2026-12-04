@@ -43,6 +43,20 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Historia|Mapa")
 	bool MapaAbierto() const { return bMapaAbierto; }
 
+	UFUNCTION(BlueprintPure, Category = "Historia|Movimiento")
+	bool EstaNadando() const { return bNadando; }
+
+	/** Velocidad nadando (cm/s) y nadando con Shift. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Historia|Agua")
+	float VelocidadNado = 280.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Historia|Agua")
+	float VelocidadNadoRapido = 480.f;
+
+	/** Cuanto de la capsula queda bajo el agua al flotar (0..1): con 0,8 asoman la cabeza y los hombros. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Historia|Agua")
+	float FlotacionHundido = 0.8f;
+
 	// --- Componentes ---
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Historia|Camara")
 	TObjectPtr<USpringArmComponent> BrazoCamara;
@@ -136,6 +150,33 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> AccionBajar;
+
+	// --- Nadar (el plugin Water no lo trae: lo hace el propio personaje) ---
+	/** Altura de la superficie del agua bajo el personaje (y si hay agua con fondo suficiente). */
+	bool SuperficieAgua(const FVector& Punto, double& OutZ) const;
+	void ActualizarAgua(float DeltaSeconds);
+	void EntrarAgua();
+	void SalirAgua();
+
+	/** Volumen de agua (sin forma) que se asigna a la capsula al nadar: activa el modo nadar de Unreal. */
+	UPROPERTY(Transient)
+	TObjectPtr<class APhysicsVolume> VolumenAgua;
+
+	TArray<TWeakObjectPtr<class AWaterBody>> CuerposAgua;
+	float TiempoBuscarAgua = 0.f;
+	/** Tras saltar fuera del agua, un momento sin volver a nadar. */
+	float EsperaNadar = 0.f;
+	bool bNadando = false;
+	double SuperficieZ = 0.0;
+	/** Bajo el agua (tras bucear con Ctrl): se queda a esa profundidad hasta que se mantiene Espacio. */
+	bool bBuceando = false;
+	/** Postura de nado: el cuerpo se tumba al avanzar (sin animacion propia de nadar). */
+	void ActualizarPosturaNado(float DeltaSeconds);
+	float InclinacionNado = 0.f;
+	float TiempoBrazada = 0.f;
+	FVector CuerpoPosBase = FVector(0.0, 0.0, -96.0);
+	FRotator CuerpoRotBase = FRotator(0.0, -90.0, 0.0);
+	bool bCuerpoBaseGuardado = false;
 
 	bool bVolando = false;
 	bool bSubiendo = false;

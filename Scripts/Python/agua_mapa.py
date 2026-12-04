@@ -162,6 +162,12 @@ def main():
         return
     esq = land.get_actor_location()
 
+    if args.get("alturas_todo"):
+        # Todo el mapa de alturas (p. ej. tras Tools/suavizar_orillas.py, que toca todas las costas)
+        png = os.path.join(GEN, "GranContinente_Alturas_6351x4827.png")
+        ok = unreal.HerramientasEditor.copiar_alturas_desde_png(land, png, 0, 0, 100000, 100000)
+        hc.informar("Alturas de todo el mapa copiadas al landscape: %s" % ok)
+
     if args.get("alturas") or args.get("solo_alturas"):
         png = os.path.join(GEN, "GranContinente_Alturas_6351x4827.png")
         for clave, que in (("rectangulo_tallado", "pantano"), ("rectangulo_poza", "poza")):

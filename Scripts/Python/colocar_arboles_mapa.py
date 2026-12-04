@@ -58,10 +58,10 @@ ROCAS = ["rock_09", "rock_07", "rock_moss_set_01", "rock_moss_set_02", "boulder_
          "namaqualand_boulder_04", "rock_face_01", "rock_face_02", "stone_01"]
 for _r in ROCAS:
     ESPECIES[_r] = (PH + _r, None, True)
-DIST_ROCA = (45000.0, 65000.0)
-# Distancias (cm) a las que empiezan a desvanecerse y desaparecen
-DIST_ARBOL = (70000.0, 90000.0)
-DIST_ARBUSTO = (15000.0, 20000.0)
+DIST_ROCA = (60000.0, 80000.0)
+# Distancias (cm) a las que empiezan a desvanecerse y desaparecen (tambien cuentan desde el aire, al planear)
+DIST_ARBOL = (95000.0, 115000.0)
+DIST_ARBUSTO = (35000.0, 45000.0)
 # Tamano extra por especie, para alturas reales (medidas de los modelos con Scripts/Python/_medir_arboles.py):
 # pino y abeto adultos 18-25 m, pinos y abetos jovenes 10-15 m, cerezo (jacaranda) ~10 m, jungla 10-20 m,
 # acacias de sabana 4-6 m, arboles del desierto 3-5 m, arbustos ~1 m (los modelos de matas miden 20-40 cm).
