@@ -6,7 +6,7 @@
 
 class UTexture2D;
 
-/** Interfaz dibujada en C++: contador de lugares, aviso al descubrir uno y mapa del mundo (tecla M). */
+/** Interfaz dibujada en C++: contador de lugares, brujula, aviso al descubrir uno y mapa del mundo (tecla M). */
 UCLASS()
 class AHistoriaHUD : public AHUD
 {
@@ -31,6 +31,29 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Historia|HUD")
 	float DuracionAviso = 4.f;
 
+	/** Radio (en pixeles) de la brujula de la esquina superior derecha. */
+	UPROPERTY(EditAnywhere, Category = "Historia|Brujula")
+	float RadioBrujula = 70.f;
+
+	/** Imagenes de la brujula (las dibuja Tools/generar_brujula.py y las importa Scripts/Python/importar_brujula.py). */
+	UPROPERTY(EditAnywhere, Category = "Historia|Brujula")
+	TObjectPtr<UTexture2D> TexturaRosa;
+
+	UPROPERTY(EditAnywhere, Category = "Historia|Brujula")
+	TObjectPtr<UTexture2D> TexturaBisel;
+
+	UPROPERTY(EditAnywhere, Category = "Historia|Brujula")
+	TObjectPtr<UTexture2D> TexturaCartela;
+
+	/** Letras N, E, S y O (en ese orden). */
+	UPROPERTY(EditAnywhere, Category = "Historia|Brujula")
+	TArray<TObjectPtr<UTexture2D>> TexturasLetras;
+
+	/** Separacion (en pixeles) entre la brujula y los bordes de la pantalla. */
+	UPROPERTY(EditAnywhere, Category = "Historia|Brujula")
+	float MargenBrujula = 32.f;
+
 private:
 	void DibujarMapa();
+	void DibujarBrujula();
 };
