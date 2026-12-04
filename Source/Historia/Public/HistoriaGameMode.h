@@ -12,4 +12,7 @@ class AHistoriaGameMode : public AGameModeBase
 
 public:
 	AHistoriaGameMode();
+
+	/** En L_GranContinente crea el dispersor de cesped y piedras (si existe DA_SueloCercano). */
+	virtual void StartPlay() override;
 };

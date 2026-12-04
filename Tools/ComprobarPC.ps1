@@ -170,7 +170,13 @@ if ($Hook) {
     # Arboles de Poly Haven del Gran Continente (1 GB, no estan en Git)
     $faltaGC = -not (Test-Path (Join-Path $RaizProyecto 'Content/Assets/PolyHaven/fir_tree_01')) -or -not (Test-Path (Join-Path $RaizProyecto 'Content/Assets/PolyHaven/rock_09')) -or -not (Test-Path (Join-Path $RaizProyecto 'Content/Assets/PolyHaven/Suelos'))
     if ((Test-Path (Join-Path $RaizProyecto 'Content/GranContinente')) -and $faltaGC) {
-        Write-Output 'FALTAN los modelos de arboles, rocas o texturas del suelo del Gran Continente en este PC (no estan en Git). Con el editor cerrado: powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/PrepararArboles.ps1 (unos 20 min, sin -Plantar: los arboles ya plantados vienen en Git).'
+        Write-Output 'FALTAN los modelos de arboles, rocas o texturas del suelo del Gran Continente en este PC (no estan en Git). Con el editor cerrado: powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/PrepararArboles.ps1 (descarga, importa y planta los arboles; unos 30-40 min).'
+    }
+    # Arboles plantados (actores ArbolesCelda): no van en Git, cada PC los planta. Tools/arboles_locales.py deja una marca.
+    $exclude = Join-Path $RaizProyecto '.git/info/exclude'
+    $hayArboles = (Test-Path $exclude) -and (Select-String -Path $exclude -SimpleMatch 'HISTORIA: arboles plantados' -Quiet)
+    if ((Test-Path (Join-Path $RaizProyecto 'Content/GranContinente')) -and -not $faltaGC -and -not $hayArboles) {
+        Write-Output 'FALTAN los arboles plantados del Gran Continente en este PC (no van en Git: cada PC los planta y salen iguales). Avisa al usuario de que cierre el editor y ejecuta: powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/PrepararArboles.ps1 (planta los arboles, unos 15-20 min).'
     }
     if ($fabSinOrganizar.Count -gt 0) {
         Write-Output ('Assets de Fab recien anadidos sin organizar ({0}): ejecuta Tools/EjecutarPython.ps1 -Script Scripts/Python/organizar_fab.py' -f (($fabSinOrganizar | ForEach-Object { $_.nombre }) -join ', '))

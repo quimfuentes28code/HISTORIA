@@ -26,4 +26,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Historia|Editor")
 	static ALandscape* CrearLandscapeDesdePng(const FString& RutaPng, FVector Esquina, FVector Escala,
 		int32 SeccionesPorComponente, int32 QuadsPorSeccion, UMaterialInterface* Material, int32 TamanoRejilla);
+
+	/**
+	 * Copia al landscape las alturas de un rectangulo de un PNG de 16 bits en gris del mismo tamano que el
+	 * landscape (X0..X1, Y0..Y1 en vertices, incluidos). Solo cambian los trozos del landscape de esa zona.
+	 * Sirve para retocar una zona (por ejemplo, excavar un rio) sin rehacer todo el landscape.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Historia|Editor")
+	static bool CopiarAlturasDesdePng(ALandscape* Landscape, const FString& RutaPng, int32 X0, int32 Y0, int32 X1, int32 Y1);
 };

@@ -336,17 +336,21 @@ def colocar_todo(datos, landscape):
     centro = P((tam[0] / 2, tam[1] / 2))
 
     # ----- Agua -----
-    mar = nuevo(malla("Plane"), unreal.Vector(centro.x, centro.y, 0.0), carpeta="Agua", nombre="Mar")
-    mar.set_actor_scale3d(unreal.Vector(1200.0, 1200.0, 1.0))
-    c = poner_material(mar, EAL.load_asset(BASE + "/Materiales/M_Agua"))
-    if c:
-        c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    # Con el plugin Water, el mar, los lagos, el pantano y la poza los pone Scripts/Python/agua_mapa.py
+    # (aqui solo la cascada). Sin el plugin, un plano de mar y un cilindro de poza como antes.
     poza = datos["poza"]
-    pz = nuevo(malla("Cylinder"), P(poza["centro_rel_cm"], poza["agua_m"] * 100.0 - 0.5), carpeta="Agua", nombre="Poza_Cascada")
-    pz.set_actor_scale3d(unreal.Vector(poza["diametros_m"][0], poza["diametros_m"][1], 0.01))
-    c = poner_material(pz, EAL.load_asset(BASE + "/Materiales/M_AguaDulce"))
-    if c:
-        c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    con_plugin = getattr(unreal, "WaterBodyLake", None) is not None
+    if not con_plugin:
+        mar = nuevo(malla("Plane"), unreal.Vector(centro.x, centro.y, 0.0), carpeta="Agua", nombre="Mar")
+        mar.set_actor_scale3d(unreal.Vector(1200.0, 1200.0, 1.0))
+        c = poner_material(mar, EAL.load_asset(BASE + "/Materiales/M_Agua"))
+        if c:
+            c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+        pz = nuevo(malla("Cylinder"), P(poza["centro_rel_cm"], poza["agua_m"] * 100.0 - 0.5), carpeta="Agua", nombre="Poza_Cascada")
+        pz.set_actor_scale3d(unreal.Vector(poza["diametros_m"][0], poza["diametros_m"][1], 0.01))
+        c = poner_material(pz, EAL.load_asset(BASE + "/Materiales/M_AguaDulce"))
+        if c:
+            c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
     cas = datos["cascada"]
     cs = nuevo(malla("Plane"), P(cas["centro_rel_cm"], cas["caida_m"] * 50.0), unreal.Rotator(roll=90.0, pitch=0.0, yaw=0.0),
                carpeta="Agua", nombre="Cascada")
@@ -354,7 +358,8 @@ def colocar_todo(datos, landscape):
     c = poner_material(cs, EAL.load_asset(BASE + "/Materiales/M_Cascada"))
     if c:
         c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
-    hc.informar("Agua: mar a Z=0, poza a +%.0f m y cascada" % poza["agua_m"])
+    hc.informar("Agua: cascada%s" % (" (mar, lagos y poza: ejecuta agua_mapa.py)" if con_plugin else
+                                      ", mar a Z=0 y poza a +%.0f m" % poza["agua_m"]))
 
     # ----- Cielo (si falta) -----
     clases = [type(a) for a in hc.actores().get_all_level_actors()]

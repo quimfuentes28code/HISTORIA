@@ -121,3 +121,37 @@ SourceAssets/PolyHaven/dandelion_01/
 Content/Assets/PolyHaven/dandelion_01/
 SourceAssets/PolyHaven/flower_ursinia/
 Content/Assets/PolyHaven/flower_ursinia/
+
+# Fab / Quixel Megascans (cada PC lo anade desde Fab; no se sube)
+Content/Fab/
+Content/Megascans/
+
+# Copia del mapa de alturas sin el pantano excavado (la crea Tools/agua_mapa.py en cada PC)
+SourceAssets/GranContinente/generado/GranContinente_Alturas_sin_agua_6351x4827.png
+SourceAssets/PolyHaven/aerial_grass_rock/
+SourceAssets/PolyHaven/dry_ground_rocks/
+SourceAssets/PolyHaven/forest_leaves_04/
+SourceAssets/PolyHaven/forest_leaves_03/
+SourceAssets/PolyHaven/dry_decay_leaves/
+SourceAssets/PolyHaven/forest_floor/
+SourceAssets/PolyHaven/coast_sand_01/
+SourceAssets/PolyHaven/pine_tree_01/
+Content/Assets/PolyHaven/pine_tree_01/
+SourceAssets/PolyHaven/fir_sapling/
+Content/Assets/PolyHaven/fir_sapling/
+SourceAssets/PolyHaven/pine_sapling_small/
+Content/Assets/PolyHaven/pine_sapling_small/
+SourceAssets/PolyHaven/othonna_cerarioides/
+Content/Assets/PolyHaven/othonna_cerarioides/
+SourceAssets/PolyHaven/wild_rooibos_bush/
+Content/Assets/PolyHaven/wild_rooibos_bush/
+SourceAssets/PolyHaven/shrub_03/
+Content/Assets/PolyHaven/shrub_03/
+SourceAssets/PolyHaven/shrub_04/
+Content/Assets/PolyHaven/shrub_04/
+SourceAssets/PolyHaven/pachira_aquatica_01/
+Content/Assets/PolyHaven/pachira_aquatica_01/
+SourceAssets/PolyHaven/dead_quiver_trunk/
+Content/Assets/PolyHaven/dead_quiver_trunk/
+SourceAssets/PolyHaven/tree_stump_01/
+Content/Assets/PolyHaven/tree_stump_01/

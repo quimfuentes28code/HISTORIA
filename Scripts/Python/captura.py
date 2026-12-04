@@ -7,6 +7,8 @@ Argumentos (JSON, opcionales):
   cuyos materiales tardan en prepararse).
   Varias fotos en una sola apertura del editor: {"tomas": [{"posicion": [...], "mirar_a": [...], "nombre": "a"}, ...],
   "espera_segundos": 40, "espera_entre": 8}
+  radio_carga (cm): en mapas grandes carga solo los actores a esa distancia de cada toma, como en el juego
+  (si se carga el mapa entero, el agua del plugin Water no llega a dibujarse).
 La imagen queda en Saved/Capturas/<nombre>.png (no se sube a Git). Claude puede abrirla para revisarla.
 """
 
@@ -36,11 +38,33 @@ def no_dormir():
 no_dormir()
 
 
+def abrir(a, puntos):
+    """Abre el mapa: entero, o solo alrededor de los puntos dados si hay "radio_carga"."""
+    radio = float(a.get("radio_carga", 0))
+    ruta = a.get("mapa", hc.RUTA_MAPA)
+    if radio <= 0:
+        return hc.abrir_mapa(ruta)
+    if hc.nivel_actual() != ruta and not unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level(ruta):
+        return False
+    wp = unreal.WorldPartitionBlueprintLibrary
+    guids = set()
+    for p in puntos:
+        caja = unreal.Box(unreal.Vector(p[0] - radio, p[1] - radio, -1e7), unreal.Vector(p[0] + radio, p[1] + radio, 1e7))
+        res = wp.get_intersecting_actor_descs(caja)
+        descs = res[1] if isinstance(res, tuple) else res
+        guids.update(str(d.get_editor_property("guid")) for d in descs)
+    lista = [d.get_editor_property("guid") for d in wp.get_actor_descs() if str(d.get_editor_property("guid")) in guids]
+    if lista:
+        wp.load_actors(lista)
+    hc.informar("Cargados %d actores alrededor de las tomas (radio %.0f m)" % (len(lista), radio / 100))
+    return True
+
+
 def varias(a):
     """Varias tomas seguidas: espera inicial, y entre toma y toma deja tiempo para cargar texturas."""
     tomas = a["tomas"]
     ancho, alto = int(a.get("ancho", 1920)), int(a.get("alto", 1080))
-    if not hc.abrir_mapa(a.get("mapa", hc.RUTA_MAPA)):
+    if not abrir(a, [t["posicion"] for t in tomas] + [t["mirar_a"] for t in tomas]):
         return
     carpeta = os.path.join(RAIZ, "Saved", "Capturas")
     os.makedirs(carpeta, exist_ok=True)
@@ -95,7 +119,7 @@ def main():
     ancho, alto = int(a.get("ancho", 1920)), int(a.get("alto", 1080))
     nombre = a.get("nombre", "captura")
 
-    if not hc.abrir_mapa(a.get("mapa", hc.RUTA_MAPA)):
+    if not abrir(a, [list(a.get("posicion", [-1500.0, -1500.0, 900.0])), list(a.get("mirar_a", [0.0, 0.0, 0.0]))]):
         return None
     rot = unreal.MathLibrary.find_look_at_rotation(pos, objetivo)
     unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).set_level_viewport_camera_info(pos, rot)

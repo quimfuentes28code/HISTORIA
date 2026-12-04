@@ -17,6 +17,20 @@
       "carpeta": "Content/Megaplant_Library/Tree_Hornbeam",
       "obligatorio": false,
       "uso": "Aun no se usa en el mapa. Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Wild Grass (Quixel Megascans)",
+      "enlace": "https://www.fab.com/listings/50d9a417-73ed-4132-9421-6be3d4f7432e",
+      "carpeta": "Content/Fab",
+      "obligatorio": false,
+      "uso": "Cesped realista del Gran Continente (LG_Cesped). Sin el, solo salen flores y piedras"
+    },
+    {
+      "nombre": "Grass Clumps (Quixel Megascans)",
+      "enlace": "https://www.fab.com/listings/d22b2fc3-9389-4d39-894c-5369a7e49ddf",
+      "carpeta": "Content/Fab",
+      "obligatorio": false,
+      "uso": "Matas de cesped del Gran Continente (LG_Cesped)"
     }
   ]
 }

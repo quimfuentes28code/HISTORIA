@@ -27,12 +27,14 @@ MAESTRO = "/Game/Materiales/M_Follaje"
 ARBOLES = ["fir_tree_01", "fir_sapling_medium", "pine_sapling_medium", "jacaranda_tree", "island_tree_01", "island_tree_02",
            "island_tree_03", "searsia_burchellii", "searsia_lucida", "dead_tree_trunk", "dead_tree_trunk_02", "quiver_tree_01",
            "quiver_tree_02", "tree_small_02", "shrub_01", "shrub_02",
+           "pine_tree_01", "fir_sapling", "pine_sapling_small", "othonna_cerarioides", "wild_rooibos_bush", "shrub_03",
+           "shrub_04", "dead_quiver_trunk", "tree_stump_01",
            "grass_bermuda_01", "weed_plant_02", "dandelion_01", "flower_ursinia"]
 # Cesped (LandscapeGrass): sin Nanite. Con Nanite en modo voxel las plantas pequenas salian como manchas negras.
 CESPED = ("grass_bermuda_01", "weed_plant_02", "dandelion_01", "flower_ursinia")
 
 
-VERSION_MAESTRO = 10  # subir al cambiar el grafo: el material se reconstruye en su sitio
+VERSION_MAESTRO = 11  # subir al cambiar el grafo: el material se reconstruye en su sitio
 # Texturas por defecto del material maestro (las del abeto, que siempre se importa el primero).
 # Sin textura por defecto el material no compila y TODAS las hojas salen con el material gris del motor.
 POR_DEFECTO = "/Game/Assets/PolyHaven/fir_tree_01/fir_tree_01_twig_"
@@ -126,14 +128,8 @@ def material_maestro():
     rug.set_editor_property("default_value", 0.8)
     MEL.connect_material_property(rug, "", unreal.MaterialProperty.MP_ROUGHNESS)
 
-    # Viento: las puntas (lo alto de cada planta) se mecen; la base queda quieta
-    viento = nodo(unreal.MaterialExpressionMaterialFunctionCall, -300, 1000)
-    # load_object y no load_asset: en modo commandlet el registro de assets no conoce el contenido del motor
-    funcion = unreal.load_object(None, "/Engine/Functions/Engine_MaterialFunctions01/WorldPositionOffset/"
-                                       "SimpleGrassWind.SimpleGrassWind")
-    if not funcion:
-        hc.error("No encuentro la funcion SimpleGrassWind del motor")
-    viento.set_material_function(funcion)
+    # Viento propio y suave: las puntas (lo alto de cada planta) se mecen unos centimetros; la base queda quieta.
+    # (El SimpleGrassWind del motor, con coordenadas de un mapa tan grande, lanzaba las hojas al cielo.)
     local = nodo(unreal.MaterialExpressionPreSkinnedPosition, -900, 1000)
     alto = nodo(unreal.MaterialExpressionComponentMask, -760, 1000)
     alto.set_editor_property("r", False)
@@ -151,20 +147,43 @@ def material_maestro():
     peso = nodo(unreal.MaterialExpressionMultiply, -400, 1050)
     MEL.connect_material_expressions(sat_v, "", peso, "A")
     MEL.connect_material_expressions(sat_v, "", peso, "B")
-    fuerza = nodo(unreal.MaterialExpressionScalarParameter, -620, 1200)
-    fuerza.set_editor_property("parameter_name", "FuerzaViento")
-    fuerza.set_editor_property("default_value", 0.6)
-    vel = nodo(unreal.MaterialExpressionScalarParameter, -620, 1300)
+    # sin(tiempo * velocidad + fase de cada arbol) * amplitud * peso, en X e Y
+    tiempo = nodo(unreal.MaterialExpressionTime, -900, 1250)
+    vel = nodo(unreal.MaterialExpressionScalarParameter, -900, 1320)
     vel.set_editor_property("parameter_name", "VelocidadViento")
-    vel.set_editor_property("default_value", 0.4)
-    MEL.connect_material_expressions(fuerza, "", viento, "WindIntensity")
-    MEL.connect_material_expressions(peso, "", viento, "WindWeight")
-    MEL.connect_material_expressions(vel, "", viento, "WindSpeed")
-    cero = nodo(unreal.MaterialExpressionConstant3Vector, -620, 1400)  # la funcion exige esta entrada
-    MEL.connect_material_expressions(cero, "", viento, "AdditionalWPO")
-    MEL.connect_material_property(viento, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    vel.set_editor_property("default_value", 1.3)
+    t_vel = nodo(unreal.MaterialExpressionMultiply, -760, 1280)
+    MEL.connect_material_expressions(tiempo, "", t_vel, "A")
+    MEL.connect_material_expressions(vel, "", t_vel, "B")
+    azar = nodo(unreal.MaterialExpressionPerInstanceRandom, -900, 1400)
+    fase = nodo(unreal.MaterialExpressionMultiply, -760, 1400)
+    MEL.connect_material_expressions(azar, "", fase, "A")
+    seis = nodo(unreal.MaterialExpressionConstant, -900, 1460)
+    seis.set_editor_property("r", 6.28)
+    MEL.connect_material_expressions(seis, "", fase, "B")
+    arg = nodo(unreal.MaterialExpressionAdd, -620, 1320)
+    MEL.connect_material_expressions(t_vel, "", arg, "A")
+    MEL.connect_material_expressions(fase, "", arg, "B")
+    seno = nodo(unreal.MaterialExpressionSine, -500, 1320)
+    seno.set_editor_property("period", 6.28)
+    MEL.connect_material_expressions(arg, "", seno, "")
+    amp = nodo(unreal.MaterialExpressionScalarParameter, -620, 1500)
+    amp.set_editor_property("parameter_name", "FuerzaViento")
+    amp.set_editor_property("default_value", 18.0)  # centimetros en la punta
+    m1 = nodo(unreal.MaterialExpressionMultiply, -380, 1320)
+    MEL.connect_material_expressions(seno, "", m1, "A")
+    MEL.connect_material_expressions(peso, "", m1, "B")
+    m2 = nodo(unreal.MaterialExpressionMultiply, -260, 1320)
+    MEL.connect_material_expressions(m1, "", m2, "A")
+    MEL.connect_material_expressions(amp, "", m2, "B")
+    direccion = nodo(unreal.MaterialExpressionConstant3Vector, -380, 1450)
+    direccion.set_editor_property("constant", unreal.LinearColor(0.8, 0.6, 0.0, 0.0))
+    wpo = nodo(unreal.MaterialExpressionMultiply, -150, 1350)
+    MEL.connect_material_expressions(m2, "", wpo, "A")
+    MEL.connect_material_expressions(direccion, "", wpo, "B")
+    MEL.connect_material_property(wpo, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     try:
-        mat.set_editor_property("max_world_position_offset_displacement", 60.0)
+        mat.set_editor_property("max_world_position_offset_displacement", 30.0)
     except Exception:  # noqa: BLE001
         pass
     MEL.recompile_material(mat)
@@ -197,6 +216,50 @@ def textura(carpeta_ue, carpeta_disco, nombre, srgb):
     return tex
 
 
+# Arboles con tronco: su choque es solo una capsula en el tronco (Poly Haven trae una forma que envuelve
+# todo el arbol, copa incluida, y el personaje no podia pasar entre dos arboles aunque hubiera hueco).
+CON_TRONCO = ("fir_tree_01", "fir_sapling_medium", "pine_sapling_medium", "jacaranda_tree", "tree_small_02",
+              "island_tree_01", "island_tree_02", "island_tree_03", "searsia_burchellii", "quiver_tree_01",
+              "quiver_tree_02", "pine_tree_01")
+
+
+def capsula_tronco(malla):
+    """Cambia el choque de la malla por una capsula vertical en la base del tronco. Devuelve True si cambio."""
+    bs = malla.get_editor_property("body_setup")
+    if not bs:
+        return False
+    caja = malla.get_bounding_box()
+    alto = caja.max.z - caja.min.z
+    # Grosor del tronco aproximado por la altura del arbol (sin la escala con que se planta)
+    radio = min(max(alto * 0.012, 10.0), 40.0)
+    largo = min(alto * 0.35, 450.0)
+    centro = unreal.Vector((caja.min.x + caja.max.x) * 0.5, (caja.min.y + caja.max.y) * 0.5, caja.min.z + largo * 0.5)
+    ag = bs.get_editor_property("agg_geom")
+    sph = ag.get_editor_property("sphyl_elems")
+    if (len(sph) == 1 and not ag.get_editor_property("convex_elems") and not ag.get_editor_property("box_elems")
+            and abs(sph[0].get_editor_property("radius") - radio) < 0.5
+            and bs.get_editor_property("collision_trace_flag") == unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX):
+        return False
+    # Choque complejo = el simple: si no, Unreal prepara un choque con los millones de triangulos del arbol
+    bs.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX)
+    # (sin ventana el subsistema no existe: entonces se usa la biblioteca antigua, que hace lo mismo)
+    smes = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.EditorStaticMeshLibrary
+    smes.remove_collisions_with_notification(malla, False)
+    smes.add_simple_collisions_with_notification(malla, unreal.ScriptCollisionShapeType.CAPSULE, False)
+    bs = malla.get_editor_property("body_setup")
+    ag = bs.get_editor_property("agg_geom")
+    e = unreal.KSphylElem()
+    e.set_editor_property("center", centro)
+    e.set_editor_property("radius", radio)
+    e.set_editor_property("length", max(largo - 2 * radio, 1.0))
+    ag.set_editor_property("sphyl_elems", [e])
+    ag.set_editor_property("convex_elems", [])
+    ag.set_editor_property("box_elems", [])
+    ag.set_editor_property("sphere_elems", [])
+    bs.set_editor_property("agg_geom", ag)
+    return True
+
+
 def arreglar(ident, maestro):
     carpeta_ue = "/Game/Assets/PolyHaven/" + ident
     carpeta_disco = os.path.join(RAIZ, "SourceAssets", "PolyHaven", ident)
@@ -204,6 +267,13 @@ def arreglar(ident, maestro):
     if not EAL.does_directory_exist(carpeta_ue) or not os.path.isdir(dir_tex):
         return
     alfas = [f[:-4] for f in os.listdir(dir_tex) if "_alpha_" in f and f.endswith(".png")]
+    # Si hay varias resoluciones de la misma hoja (1k y 2k, Tools/hojas_2k.py), se usa la mas alta
+    mejor = {}
+    for nombre_alfa in alfas:
+        base, res = nombre_alfa.split("_alpha_")
+        if base not in mejor or int(res.rstrip("k")) > int(mejor[base].split("_alpha_")[1].rstrip("k")):
+            mejor[base] = nombre_alfa
+    alfas = sorted(mejor.values())
     nuevos = {}
     for nombre_alfa in alfas:
         base, res = nombre_alfa.split("_alpha_")
@@ -235,9 +305,14 @@ def arreglar(ident, maestro):
             actual = sm.get_editor_property("material_interface")
             nombre = actual.get_name() if actual else str(sm.get_editor_property("material_slot_name"))
             nombre = nombre[3:] if nombre.startswith("MI_") else nombre
+            # Algunos modelos (searsia) tienen la hoja en un hueco "<base>_leaves" aparte: tambien lleva el material nuevo
+            if nombre not in nuevos and nombre.endswith("_leaves") and nombre[:-7] in nuevos:
+                nombre = nombre[:-7]
             if nombre in nuevos:
                 malla.set_material(i, nuevos[nombre][1])
                 cambiada = True
+        if ident in CON_TRONCO and capsula_tronco(malla):
+            cambiada = True
         ajustes = malla.get_editor_property("nanite_settings")
         forma = unreal.NaniteShapePreservation.VOXELIZE  # vegetacion: de lejos no se queda en palos
         if ident in CESPED:

@@ -32,13 +32,14 @@ Controles actuales:
 
 | Ruta | Qué es |
 |---|---|
-| `HISTORIA.uproject` | Proyecto UE 5.8. Plugins: EnhancedInput, PythonScriptPlugin, EditorScriptingUtilities, ModelContextProtocol y AllToolsets (MCP de Epic) |
+| `HISTORIA.uproject` | Proyecto UE 5.8. Plugins: EnhancedInput, PythonScriptPlugin, EditorScriptingUtilities, Water, ModelContextProtocol y AllToolsets (MCP de Epic) |
 | `Source/Historia/` | Módulo C++ `Historia`: toda la lógica del juego |
 | `Source/Historia/Public|Private/HistoriaCharacter.*` | Personaje en tercera persona. Controles de Enhanced Input **creados en C++** (sin assets IA_/IMC_) |
 | `.../LugarDescubrible.*` | Actor "lugar": zona esférica, marcador que gira y rótulo. `bIsSpatiallyLoaded = false` |
 | `.../HistoriaGameState.*` | Progreso: lugares registrados y descubiertos |
 | `.../HistoriaHUD.*` | HUD dibujado en C++ (contador y aviso) |
 | `.../HistoriaGameMode.*` | Une personaje, HUD y GameState. Es el GameMode por defecto (`Config/DefaultEngine.ini`) |
+| `.../AguaSubsystem.*` | Arreglo del plugin Water: engancha cada trozo de agua a su zona (si no, en UE 5.8 a veces no se dibuja) |
 | `Config/` | Ajustes. Mapa por defecto `/Game/Mapas/L_Mundo` |
 | `Scripts/Python/` | Scripts del editor para crear mapas, importar assets, colocar objetos y sacar capturas. Ayudantes en `historia_comun.py` |
 | `Tools/*.ps1` | `ComprobarPC`, `Compilar`, `EjecutarPython`, `Empaquetar`, con funciones comunes en `Comun.ps1` |
@@ -206,6 +207,12 @@ Tamaño del repositorio:
 - **avisa antes de subir** un archivo de más de 50 MB o una tanda de más de 200 MB;
 - GitHub LFS gratuito tiene una cuota limitada de almacenamiento y descarga.
 
+## Jugar sin el editor
+
+`Jugar HISTORIA.cmd` (doble clic, en la carpeta del proyecto) abre el juego sin el editor (`Tools/Jugar.ps1`, `-Ventana` para ventana).
+Con el Gran Continente, "Play" dentro del editor carga el mapa dos veces y la tarjeta gráfica (8 GB) se queda sin memoria.
+Para probar rendimiento, usa siempre esto con el editor cerrado. Medido: unos 86 fps a 1080p (`Tools/MedirRendimiento.ps1`).
+
 ## Build jugable → skill `empaquetar`
 
 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/Empaquetar.ps1 [-Configuracion Shipping]`
@@ -222,5 +229,5 @@ No hay Unreal ni Visual Studio: no se puede compilar ni ejecutar scripts del edi
 
 1. Primera prueba en el PC: compilar, `crear_mapa_inicial.py`, plantas de Poly Haven y captura (README, sección "Primera prueba").
 2. Personaje real: malla esquelética y animaciones (Meshy con rigging, o un personaje de Fab), y cámara pulida.
-3. Mapa grande: **hecho en versión 1** (2026-12-02): terreno, agua, cielo, asentamientos y ~1 millón de árboles por zona en `/Game/GranContinente/Mapas/L_GranContinente` (ver `docs/GranContinente.md`; los modelos de árboles se bajan con `Tools/PrepararArboles.ps1`). Falta: heightmaps de Fab en el desierto, material del terreno con capas y rocas. Landscape del **Gran Continente** según `docs/mapa/ESPECIFICACION_MAPA.md` y `docs/mapa/zonas.json` (19 zonas, 50 × 30 km). Faltan decisiones de escala y estilo (sección 7 del documento).
+3. Mapa grande: **hecho en versión 1** (2026-12-02): terreno, agua, cielo, asentamientos y ~1 millón de árboles por zona en `/Game/GranContinente/Mapas/L_GranContinente` (ver `docs/GranContinente.md`; los modelos de árboles se bajan y los árboles se plantan con `Tools/PrepararArboles.ps1`: los árboles plantados **no van en Git**, cada PC los planta). Agua con el plugin Water (mar, lago central, oasis, pantano con islitas y riachuelos, poza): **hecho** (2026-12-03, paso 6 de `docs/GranContinente.md`). Falta: heightmaps de Fab en el desierto. Landscape del **Gran Continente** según `docs/mapa/ESPECIFICACION_MAPA.md` y `docs/mapa/zonas.json` (19 zonas, 50 × 30 km). Faltan decisiones de escala y estilo (sección 7 del documento).
 4. Más lugares, minimapa y guardado de partida.

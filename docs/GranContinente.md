@@ -79,7 +79,7 @@ Si algún día esa función fallara, este es el método a mano de antes:
 Vuelve a lanzar el mismo comando del paso 1. Ahora:
 - pone al landscape la instancia `MI_TerrenoMapa` con la esquina real leída del actor;
 - marca el landscape como "siempre cargado", para que se vea entero a lo lejos;
-- coloca el mar a Z = 0 (120 × 120 km), la poza de la cascada a +55 m y la cascada;
+- coloca la cascada (el mar, los lagos y la poza los pone el paso 6 con el plugin Water; sin el plugin, un plano de mar a Z = 0 y la poza a +55 m);
 - añade el cielo (sol, atmósfera, luz del cielo, niebla 0,004 y nubes);
 - pone un bloque, un letrero y un **lugar descubrible** por asentamiento (27 lugares para el contador);
 - el aro de 5,8 km de las islas Cardinales, las 10 cámaras de cine y el plano de referencia oculto;
@@ -91,10 +91,11 @@ Los bloques no tienen colisión: el personaje los atraviesa (son solo referencia
 
 | Qué | Cómo |
 |---|---|
-| Modelos | 16 árboles y arbustos CC0 de Poly Haven (abetos, pinos, jacarandá para los cerezos, palmeras, acacias, árboles muertos, árboles del desierto) + Black Alder de Fab. Ocupan 1 GB y **no van en Git**: cada PC los baja e importa con `Tools/PrepararArboles.ps1` (una vez, unos 20 min). |
+| Modelos | 26 árboles y arbustos CC0 de Poly Haven (pino adulto grande, abetos y pinos jóvenes, jacarandá para los cerezos, árboles de jungla y *pachira*, acacias, arbustos de rooibos y *othonna*, árboles muertos, tocones, árboles del desierto) + Black Alder de Fab. Las hojas van en 2k (`Tools/hojas_2k.py`): a 1k se veían borrosas de cerca. Ocupan unos 2 GB y **no van en Git**: cada PC los baja e importa con `Tools/PrepararArboles.ps1` (una vez, unos 30 min). Los Megaplants de Fab (Hornbeam) no sirven aquí: son mallas con esqueleto y no se pueden plantar por millones. |
 | Dónde | `python Tools/arboles_mapa.py` calcula cada árbol con las máscaras de bioma, la altura y la pendiente (nada en el agua, en pendientes > 32° ni en los asentamientos). La tabla de especies y densidades por zona está al principio del script. |
 | Plantar | `Tools/EjecutarPython.ps1 -Script Scripts/Python/colocar_arboles_mapa.py`: un actor `AArbolesCelda` por trozo de 2 × 2 km con todas las copias como instancias (carpeta del Outliner `GranContinente/Arboles`). Los árboles plantados **sí** van en Git. |
-| Todo junto | `Tools/PrepararArboles.ps1 -Plantar [-Densidad 2.0]` |
+| Todo junto | `Tools/PrepararArboles.ps1 [-Plantar] [-Densidad 3.5]`: descarga, importa y, si en el PC no hay árboles plantados (o con `-Plantar`), los planta |
+| No van en Git | Los actores `AArbolesCelda` plantados pesan ~400 MB y **no se suben**: cada PC los planta (salen iguales, semilla fija). `python Tools/arboles_locales.py` los apunta en `.git/info/exclude`; el aviso de inicio avisa si faltan |
 
 Los árboles se desvanecen a 700–900 m y los arbustos a 150–200 m, para que el juego vaya fluido.
 
@@ -104,9 +105,24 @@ Los árboles se desvanecen a 700–900 m y los arbustos a 150–200 m, para que 
 |---|---|
 | Relieve de detalle | `python Tools/generador_mapa/detalle_relieve.py` suma lomas de 900 m, 220 m y 55 m al mapa de alturas, con más fuerza en montañas y bosques y casi nada en el pantano y el desierto. No toca la costa, el agua, las explanadas de los asentamientos ni la garganta de la cascada. Guarda el original como `GranContinente_Alturas_base_…png` y siempre parte de él. La tabla `DETALLE` está al principio del script. Después hay que rehacer el landscape: `gran_continente.py` con `{"rehacer_landscape": true}`. |
 | Suelo real | 10 texturas CC0 de Poly Haven, una por capa del generador (hierba, hojarasca, roca con musgo, tierra roja, ceniza, arena, barro, nieve, hielo) más la roca de las pendientes: `python Tools/descargar_texturas_terreno.py`. Después, `python Tools/generador_mapa/capas_material.py` junta las 9 capas en 3 texturas, y `material_terreno.py` crea `M_TerrenoCapas`: las capas siguen las zonas del generador, hay roca en las pendientes de más de unos 32°, y de lejos se ve el color de cada zona. **No van en Git**: `PrepararArboles.ps1` las prepara en cada PC. |
+| Suelo por bioma (2026-12-03) | 7 texturas más ("variantes"): dentro de una capa, en ciertos biomas se usa otra textura. Hierba seca en la sabana, hierba con roca en montañas, agujas de pino en el pinar y la taiga, hojarasca de jungla, hojas secas en el bosque muerto, suelo con hojas de colores en los cerezos y arena de playa fuera del desierto. La hierba normal pasa a ser `aerial_grass_rock`. Lista en `VARIANTES` de `Tools/descargar_texturas_terreno.py`; `capas_material.py` saca de las máscaras de bioma `T_Capas_D/E/F.png` (cuánto de cada variante, con un borde suave de unos 300 m). |
 | Rocas | 10 modelos CC0 de Poly Haven: rocas de montaña, rocas con musgo para los bosques y peñascos secos para el sur. Las reparte `arboles_mapa.py` (tabla `ROCAS`) en grupos, también en pendientes. Tienen colisión. |
 | Bosques más naturales | Los árboles salen en grupos de la misma especie, con edades y tamaños distintos, separados al menos 3 m. Hay manchas de bosque de 1 km con claros, menos árboles en las pendientes y un límite del bosque irregular. |
 | Sin bloques | Ya no hay cajas de color en los asentamientos. Los letreros solo se ven en el editor. |
+
+### Paso 6: agua con el plugin Water de Epic (2026-12-03)
+
+| Qué | Cómo |
+|---|---|
+| Pantano | `python Tools/agua_mapa.py --tallar` excava en el mapa de alturas la balsa del pantano de C5 (orilla irregular, profundidad 1,6 m, un 20 % de islitas de 1–2 m) y tres riachuelos de 45 m de ancho que bajan hasta la costa sur de B6/C6. La forma está al principio del script (`BALSA`, `RIOS`). Guarda el original como `GranContinente_Alturas_sin_agua_…png` (no va en Git) y siempre parte de él. |
+| Contornos | El mismo script (sin `--tallar` basta) calcula el borde de cada masa de agua (lago central, oasis, pantano y charcas) y lo guarda en `generado/agua.json`; `--vista` dibuja `vistas/agua.png` para revisarlo. |
+| En Unreal | `Tools/EjecutarPython.ps1 -Script Scripts/Python/agua_mapa.py -Argumentos '{"alturas": true}'`: copia al landscape solo la zona excavada (función C++ `CopiarAlturasDesdePng`), crea una zona de agua para todo el mapa, el océano a Z = 0 y un lago del plugin por masa de agua, con su color (`MI_Agua_<Tipo>` en `/Game/GranContinente/Materiales/Agua`). El pantano es verde azulado oscuro y turbio, como agua estancada. Sin `alturas` solo rehace el agua. |
+| Árboles del pantano | Alisos (Black Alder) con arbustos en las islitas (tabla `pantano` de `arboles_mapa.py`). La aldea del pantano (O4) solo deja 350 m sin árboles (`RADIO_ASENT_M`). Para replantar solo unas celdas: `colocar_arboles_mapa.py` con `{"solo_celdas": ["6_11", ...]}` (ya no borra el resto del mapa). |
+| Poza de la cascada | Está a +55 m. La malla de agua común del plugin no la dibujaba a esa altura, así que es un lago del plugin con su propia superficie (un óvalo fino con `Water_Material_CustomMesh`). `Tools/agua_mapa.py --poza` la hace 3,5 m más honda en el mapa de alturas (`--tallar` también lo hace). En Unreal: `agua_mapa.py` con `{"solo_alturas": true}` copia esas alturas y `{"solo_poza": true}` rehace solo la poza. |
+| Arreglo del plugin | En UE 5.8, si un trozo de agua se carga antes que su zona, no se dibuja. `UAguaSubsystem` (C++) lo engancha al empezar la partida y cada 2 s en el editor. |
+| Fotos | `captura.py` con `"radio_carga": 200000` carga solo los alrededores de cada toma, como en el juego. |
+
+El mar helado y el lago glaciar del norte siguen siendo hielo (tierra), no agua.
 
 ### Qué debe probar el usuario
 

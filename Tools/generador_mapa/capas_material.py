@@ -6,6 +6,9 @@ Lee  generado/capas/Capa_*.png y SourceAssets/GranContinente/texturas_terreno.js
 Deja generado/T_Capas_A.png (Hierba, SueloBosque, Arena), T_Capas_B.png (Roca, RocaRoja, Nieve),
      T_Capas_C.png (Barro, Ceniza, Hielo) a media resolucion, y anade "color_medio" al json.
 
+Variantes por bioma (json "variantes"): deja T_Capas_D.png y T_Capas_E.png, cada canal = cuanto de su capa
+se cambia por la textura de la variante (0 = textura normal, 255 = la de la variante), sacado de las mascaras de bioma.
+
 Uso: python Tools/generador_mapa/capas_material.py
 """
 
@@ -35,7 +38,33 @@ def aplanar(img):
     return (np.clip(plano, 0, 1) ** (1 / 2.2) * 255.0 + 0.5).astype(np.uint8)
 
 
+def mascaras_variantes(cfg, forma):
+    """T_Capas_D/E: fraccion de cada variante (por orden del json, 3 por textura)."""
+    variantes = list(cfg.get("variantes", {}).items())
+    for i in range(0, len(variantes), 3):
+        letra = "DEFGH"[i // 3]
+        canales = []
+        for nombre, v in variantes[i:i + 3]:
+            k = np.zeros(forma, np.float32)
+            for b in v["biomas"]:
+                quitar = b.startswith("-")
+                m = cv2.imread(os.path.join(GEN, "mascaras_bioma", "Mascara_%s.png" % b.lstrip("-")), cv2.IMREAD_GRAYSCALE)
+                if m is None:
+                    print("  Aviso: falta la mascara del bioma", b)
+                    continue
+                m = cv2.resize(m, (forma[1], forma[0]), interpolation=cv2.INTER_AREA).astype(np.float32) / 255.0
+                k = np.maximum(k, 1.0 - m) if quitar else np.maximum(k, m)
+            # Borde suave entre biomas (~300 m) para que el cambio de textura no se vea como una linea
+            k = cv2.GaussianBlur(k, (0, 0), 9.0)
+            canales.append((np.clip(k, 0, 1) * 255.0 + 0.5).astype(np.uint8))
+        while len(canales) < 3:
+            canales.append(np.zeros(forma, np.uint8))
+        cv2.imwrite(os.path.join(GEN, "T_Capas_%s.png" % letra), np.stack(canales, -1)[..., ::-1])
+        print("T_Capas_%s: %s" % (letra, ", ".join(n for n, _ in variantes[i:i + 3])))
+
+
 def main():
+    forma = None
     for letra, capas in GRUPOS.items():
         canales = []
         for c in capas:
@@ -43,12 +72,14 @@ def main():
             m = cv2.resize(m, ((m.shape[1] + 1) // 2, (m.shape[0] + 1) // 2), interpolation=cv2.INTER_AREA)
             canales.append(m)
         rgb = np.stack(canales, -1)
+        forma = rgb.shape[:2]
         cv2.imwrite(os.path.join(GEN, "T_Capas_%s.png" % letra), rgb[..., ::-1])  # OpenCV guarda en BGR
         print("T_Capas_%s: %s" % (letra, ", ".join(capas)))
     ruta = os.path.join(RAIZ, "SourceAssets", "GranContinente", "texturas_terreno.json")
     with open(ruta, encoding="utf-8") as f:
         cfg = json.load(f)
-    for capa, d in cfg["capas"].items():
+    mascaras_variantes(cfg, forma)
+    for capa, d in list(cfg["capas"].items()) + list(cfg.get("variantes", {}).items()):
         carpeta = os.path.join(RAIZ, "SourceAssets", "PolyHaven", d["id"], "textures")
         img = cv2.imread(os.path.join(carpeta, "%s_diff_%s.jpg" % (d["id"], cfg["resolucion"])))
         img = aplanar(img)

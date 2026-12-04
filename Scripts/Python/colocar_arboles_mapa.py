@@ -42,6 +42,15 @@ ESPECIES = {
     "quiver_tree_02": (PH + "quiver_tree_02", None, True),
     "shrub_01": (PH + "shrub_01", None, False),
     "shrub_02": (PH + "shrub_02", None, False),
+    "pine_tree_01": (PH + "pine_tree_01", None, True),
+    "fir_sapling": (PH + "fir_sapling", None, False),
+    "pine_sapling_small": (PH + "pine_sapling_small", None, False),
+    "othonna_cerarioides": (PH + "othonna_cerarioides", None, False),
+    "wild_rooibos_bush": (PH + "wild_rooibos_bush", None, False),
+    "shrub_03": (PH + "shrub_03", None, False),
+    "shrub_04": (PH + "shrub_04", None, False),
+    "dead_quiver_trunk": (PH + "dead_quiver_trunk", None, False),
+    "tree_stump_01": (PH + "tree_stump_01", None, False),
     "BlackAlder": ("/Game/Assets/Fab/BlackAlder", "Forest_", True),
 }
 # Rocas sueltas (Tools/arboles_mapa.py, tabla ROCAS): con colision y Nanite
@@ -53,11 +62,15 @@ DIST_ROCA = (45000.0, 65000.0)
 # Distancias (cm) a las que empiezan a desvanecerse y desaparecen
 DIST_ARBOL = (70000.0, 90000.0)
 DIST_ARBUSTO = (15000.0, 20000.0)
-# Tamano extra por especie (los modelos de Poly Haven son de arboles jovenes: el mundo pide arboles grandes)
-TAMANO = {"fir_tree_01": 1.6, "fir_sapling_medium": 1.9, "pine_sapling_medium": 1.9, "jacaranda_tree": 1.5,
-          "tree_small_02": 2.0, "island_tree_01": 1.7, "island_tree_02": 1.7, "island_tree_03": 1.7,
-          "searsia_burchellii": 1.6, "searsia_lucida": 1.4, "dead_tree_trunk": 1.4, "dead_tree_trunk_02": 1.4,
-          "quiver_tree_01": 1.4, "quiver_tree_02": 1.4, "shrub_01": 1.3, "shrub_02": 1.3, "BlackAlder": 1.0}
+# Tamano extra por especie, para alturas reales (medidas de los modelos con Scripts/Python/_medir_arboles.py):
+# pino y abeto adultos 18-25 m, pinos y abetos jovenes 10-15 m, cerezo (jacaranda) ~10 m, jungla 10-20 m,
+# acacias de sabana 4-6 m, arboles del desierto 3-5 m, arbustos ~1 m (los modelos de matas miden 20-40 cm).
+TAMANO = {"fir_tree_01": 1.35, "fir_sapling_medium": 1.6, "pine_sapling_medium": 1.4, "jacaranda_tree": 0.5,
+          "tree_small_02": 2.0, "island_tree_01": 3.0, "island_tree_02": 3.8, "island_tree_03": 4.5,
+          "searsia_burchellii": 1.9, "searsia_lucida": 1.4, "dead_tree_trunk": 1.4, "dead_tree_trunk_02": 1.4,
+          "quiver_tree_01": 1.7, "quiver_tree_02": 2.4, "shrub_01": 3.0, "shrub_02": 1.1, "BlackAlder": 1.0,
+          "pine_tree_01": 1.2, "fir_sapling": 1.6, "pine_sapling_small": 1.6, "othonna_cerarioides": 1.2,
+          "wild_rooibos_bush": 2.5, "shrub_03": 3.0, "shrub_04": 3.5, "dead_quiver_trunk": 1.0, "tree_stump_01": 1.0}
 
 
 def mallas_especie(carpeta, filtro):
@@ -107,8 +120,15 @@ def main():
         if not mallas[esp]:
             hc.informar("Aviso: sin mallas para %s en %s (esa especie se salta)" % (esp, carpeta))
 
-    hc.borrar_por_etiqueta(ETIQUETA)
     solo = set(args.get("solo_celdas", []))
+    if solo:
+        # Solo se rehacen esas celdas: se borran sus actores y el resto del mapa no se toca
+        nombres = set("Arboles_%s" % c for c in solo)
+        for a in hc.actores().get_all_level_actors():
+            if ETIQUETA in [str(t) for t in a.tags] and a.get_actor_label() in nombres:
+                hc.actores().destroy_actor(a)
+    else:
+        hc.borrar_por_etiqueta(ETIQUETA)
     colision = bool(args.get("colision", True))
     total = 0
     n_celdas = 0

@@ -24,6 +24,7 @@ import numpy as np
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.join(RAIZ, "Tools", "generador_mapa"))
+sys.path.insert(0, os.path.join(RAIZ, "Tools"))  # agua_mapa (balsa del pantano)
 import parametros as PR  # noqa: E402
 
 GEN = os.path.join(RAIZ, "SourceAssets", "GranContinente", "generado")
@@ -32,21 +33,31 @@ CELDA_CM = 200000.0  # trozos de 2 x 2 km
 # Por bioma: arboles por hectarea (con densidad 1), especies con su peso, y limites.
 # Las especies son carpetas de /Game/Assets/... (ver ESPECIES en Scripts/Python/colocar_arboles_mapa.py).
 BIOMAS = {
-    "pinar":          dict(ha=20, esp={"fir_tree_01": 5, "pine_sapling_medium": 3, "fir_sapling_medium": 2}),
-    "taiga":          dict(ha=14, esp={"fir_tree_01": 6, "fir_sapling_medium": 4}, alt_max=1700),
-    "cordillera":     dict(ha=2.5, esp={"fir_tree_01": 5, "fir_sapling_medium": 5}, alt_max=1400, pend_max=28),
-    "llanura_nevada": dict(ha=0.8, esp={"fir_sapling_medium": 6, "fir_tree_01": 4}),
-    "cerezos":        dict(ha=16, esp={"jacaranda_tree": 8, "tree_small_02": 2}),
-    "pradera_este":   dict(ha=4, esp={"tree_small_02": 5, "BlackAlder": 3, "shrub_02": 4}),
-    "bosque_este":    dict(ha=20, esp={"BlackAlder": 7, "tree_small_02": 3}),
-    "jungla":         dict(ha=22, esp={"island_tree_01": 4, "island_tree_02": 3, "island_tree_03": 3, "shrub_01": 2}),
-    "llanura_oeste":  dict(ha=8, esp={"searsia_burchellii": 5, "tree_small_02": 3, "shrub_01": 2}),
-    "sabana":         dict(ha=4, esp={"searsia_burchellii": 6, "searsia_lucida": 4}, grupos=True),
-    "montana_oeste":  dict(ha=1.5, esp={"island_tree_02": 6, "searsia_lucida": 4}, pend_max=30),
-    "pantano":        dict(ha=6, esp={"tree_small_02": 5, "dead_tree_trunk": 5}, alt_min=0.6),
-    "bosque_muerto":  dict(ha=6, esp={"dead_tree_trunk": 4, "dead_tree_trunk_02": 4, "quiver_tree_02": 2}),
-    "canon":          dict(ha=0.3, esp={"dead_tree_trunk_02": 1}),
-    "desierto":       dict(ha=0.3, esp={"quiver_tree_01": 5, "quiver_tree_02": 5}),
+    # Pinar: pinos adultos grandes, con abetos, pinos jovenes y algun tocon o tronco caido
+    "pinar":          dict(ha=26, esp={"pine_tree_01": 5, "fir_tree_01": 2, "pine_sapling_medium": 2, "pine_sapling_small": 1.5,
+                                       "tree_stump_01": 0.3, "dead_tree_trunk": 0.3}),
+    "taiga":          dict(ha=18, esp={"fir_tree_01": 5, "fir_sapling_medium": 3, "fir_sapling": 2, "pine_tree_01": 1,
+                                       "tree_stump_01": 0.3}, alt_max=1700),
+    "cordillera":     dict(ha=2.5, esp={"fir_tree_01": 4, "fir_sapling_medium": 3, "fir_sapling": 3}, alt_max=1400, pend_max=28),
+    "llanura_nevada": dict(ha=0.8, esp={"fir_sapling": 4, "fir_sapling_medium": 4, "fir_tree_01": 2}),
+    "cerezos":        dict(ha=18, esp={"jacaranda_tree": 8, "tree_small_02": 2, "shrub_03": 2}),
+    "pradera_este":   dict(ha=5, esp={"tree_small_02": 4, "BlackAlder": 3, "shrub_02": 3, "shrub_03": 2, "shrub_04": 2}),
+    "bosque_este":    dict(ha=26, esp={"BlackAlder": 6, "tree_small_02": 3, "shrub_04": 2, "shrub_02": 1,
+                                       "dead_tree_trunk_02": 0.3, "tree_stump_01": 0.3}),
+    "jungla":         dict(ha=28, esp={"island_tree_01": 3, "island_tree_02": 3, "island_tree_03": 3, "tree_small_02": 2,
+                                       "shrub_01": 2, "shrub_04": 1}),
+    "llanura_oeste":  dict(ha=9, esp={"searsia_burchellii": 4, "tree_small_02": 3, "shrub_01": 2, "wild_rooibos_bush": 2}),
+    "sabana":         dict(ha=4, esp={"searsia_burchellii": 5, "searsia_lucida": 3, "wild_rooibos_bush": 3,
+                                      "othonna_cerarioides": 1}, grupos=True),
+    "montana_oeste":  dict(ha=1.5, esp={"island_tree_02": 5, "searsia_lucida": 3, "shrub_03": 2}, pend_max=30),
+    # Pantano estilo Florida: islitas tupidas de alisos (arbol de pantano, frondoso) con arbustos debajo; nunca en el agua
+    "pantano":        dict(ha=140, esp={"BlackAlder": 6, "shrub_04": 2, "shrub_01": 2, "shrub_02": 2,
+                                       "island_tree_02": 1, "dead_tree_trunk": 1}, alt_min=0.5, grupo=4.0, radio_grupo=6.0),
+    "bosque_muerto":  dict(ha=6, esp={"dead_tree_trunk": 4, "dead_tree_trunk_02": 4, "quiver_tree_02": 1,
+                                      "dead_quiver_trunk": 2, "tree_stump_01": 1}),
+    "canon":          dict(ha=0.3, esp={"dead_tree_trunk_02": 1, "othonna_cerarioides": 1, "wild_rooibos_bush": 1}),
+    "desierto":       dict(ha=0.3, esp={"quiver_tree_01": 4, "quiver_tree_02": 4, "othonna_cerarioides": 2,
+                                        "dead_quiver_trunk": 1}),
     # glaciar, volcanico e islas: sin arboles
 }
 # Rocas sueltas por bioma (rocas por hectarea; no les afecta --densidad). Se guardan como una especie mas.
@@ -68,6 +79,8 @@ for _c in ROCAS.values():
 PEND_MAX = 32.0       # grados: nada en pendientes mas fuertes
 ALT_MIN = 1.5         # m: nada en el agua ni en la orilla
 SEPARACION_ASENT = 80.0  # m extra alrededor de cada asentamiento
+# Radio sin arboles (m) de algunos asentamientos: la aldea del pantano (O4) esta en medio de la balsa, entre islitas
+RADIO_ASENT_M = {"O4": 350.0}
 
 
 def ruido_suave(forma, celda_px, rng):
@@ -79,7 +92,7 @@ def ruido_suave(forma, celda_px, rng):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--densidad", type=float, default=2.0, help="multiplica todas las densidades (1 = la tabla)")
+    ap.add_argument("--densidad", type=float, default=3.5, help="multiplica todas las densidades (1 = la tabla)")
     ap.add_argument("--semilla", type=int, default=7)
     a = ap.parse_args()
     rng = np.random.default_rng(a.semilla)
@@ -95,7 +108,8 @@ def main():
 
     with open(os.path.join(GEN, "datos_unreal.json"), encoding="utf-8") as f:
         datos = json.load(f)
-    asent = [(e["rel_cm"][0] / 100.0, e["rel_cm"][1] / 100.0, max(e["tamano_m"]) * 0.5 + SEPARACION_ASENT)
+    asent = [(e["rel_cm"][0] / 100.0, e["rel_cm"][1] / 100.0,
+              RADIO_ASENT_M.get(e["id"], max(e["tamano_m"]) * 0.5 + SEPARACION_ASENT))
              for e in datos["asentamientos"] if e["id"] != "P2"]
 
     celdas = {}
@@ -114,6 +128,14 @@ def main():
         m_px = esc * PR.ESPACIADO_M       # metros por pixel de mascara
         ha_px = (m_px * m_px) / 10000.0
         peso = m.astype(np.float32) / 255.0
+        if bioma == "pantano":
+            # La balsa del pantano es agua en el mapa 2D (mascara vacia): sus islitas tambien son pantano
+            import agua_mapa as AG
+            balsa = np.zeros(m.shape, np.uint8)
+            cv2.fillPoly(balsa, [(np.array(AG.BALSA, np.float64) * PR.PX_A_VERT / esc).round().astype(np.int32)], 1)
+            r = int(round(AG.ORILLA_IRREGULAR_M / m_px)) + 2
+            balsa = cv2.dilate(balsa, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)))
+            peso = np.maximum(peso, balsa.astype(np.float32))
         # Densidad con manchas a dos escalas: masas de bosque (~1,2 km) y claros pequenos (~200 m)
         grande = ruido_suave(m.shape, 80, rng)
         pequeno = ruido_suave(m.shape, 6 if cfg.get("grupos") else 13, rng)
