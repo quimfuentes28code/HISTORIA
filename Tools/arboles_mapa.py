@@ -34,24 +34,29 @@ CELDA_CM = 200000.0  # trozos de 2 x 2 km
 # Las especies son carpetas de /Game/Assets/... (ver ESPECIES en Scripts/Python/colocar_arboles_mapa.py).
 BIOMAS = {
     # Pinar: pinos adultos grandes, con abetos, pinos jovenes y algun tocon o tronco caido
-    "pinar":          dict(ha=26, esp={"pine_tree_01": 5, "fir_tree_01": 2, "pine_sapling_medium": 2, "pine_sapling_small": 1.5,
+    "pinar":          dict(ha=26, esp={"Baltic_Pine": 4, "Norway_Spruce": 2, "pine_tree_01": 1, "pine_sapling_medium": 2,
+                                       "pine_sapling_small": 1.5,
                                        "tree_stump_01": 0.3, "dead_tree_trunk": 0.3}),
-    "taiga":          dict(ha=18, esp={"fir_tree_01": 5, "fir_sapling_medium": 3, "fir_sapling": 2, "pine_tree_01": 1,
+    "taiga":          dict(ha=18, esp={"Norway_Spruce": 5, "fir_tree_01": 1, "fir_sapling_medium": 2, "fir_sapling": 2,
+                                       "Baltic_Pine": 1,
                                        "tree_stump_01": 0.3}, alt_max=1700),
-    "cordillera":     dict(ha=2.5, esp={"fir_tree_01": 4, "fir_sapling_medium": 3, "fir_sapling": 3}, alt_max=1400, pend_max=28),
-    "llanura_nevada": dict(ha=0.8, esp={"fir_sapling": 4, "fir_sapling_medium": 4, "fir_tree_01": 2}),
-    "cerezos":        dict(ha=18, esp={"jacaranda_tree": 8, "tree_small_02": 2, "shrub_03": 2}),
-    "pradera_este":   dict(ha=5, esp={"tree_small_02": 4, "BlackAlder": 3, "shrub_02": 3, "shrub_03": 2, "shrub_04": 2}),
-    "bosque_este":    dict(ha=26, esp={"BlackAlder": 6, "tree_small_02": 3, "shrub_04": 2, "shrub_02": 1,
+    "cordillera":     dict(ha=2.5, esp={"Norway_Spruce": 4, "fir_sapling_medium": 3, "fir_sapling": 3}, alt_max=1400, pend_max=28),
+    "llanura_nevada": dict(ha=0.8, esp={"fir_sapling": 4, "fir_sapling_medium": 3, "Norway_Spruce": 3}),
+    "cerezos":        dict(ha=18, esp={"Yoshino_Cherry": 8, "shrub_03": 2}),
+    "pradera_este":   dict(ha=5, esp={"EuropeanBeech": 2, "Hornbeam": 2, "tree_small_02": 2, "BlackAlder": 1, "shrub_02": 3, "shrub_03": 2, "shrub_04": 2}),
+    "bosque_este":    dict(ha=26, esp={"EuropeanBeech": 4, "Hornbeam": 3, "BlackAlder": 2, "tree_small_02": 1, "shrub_04": 2, "shrub_02": 1,
                                        "dead_tree_trunk_02": 0.3, "tree_stump_01": 0.3}),
     "jungla":         dict(ha=28, esp={"island_tree_01": 3, "island_tree_02": 3, "island_tree_03": 3, "tree_small_02": 2,
                                        "shrub_01": 2, "shrub_04": 1}),
-    "llanura_oeste":  dict(ha=9, esp={"searsia_burchellii": 4, "tree_small_02": 3, "shrub_01": 2, "wild_rooibos_bush": 2}),
-    "sabana":         dict(ha=4, esp={"searsia_burchellii": 5, "searsia_lucida": 3, "wild_rooibos_bush": 3,
+    "llanura_oeste":  dict(ha=9, esp={"searsia_burchellii": 4, "Aleppo_Pine": 1, "tree_small_02": 3, "shrub_01": 2, "wild_rooibos_bush": 2}),
+    "sabana":         dict(ha=4, esp={"searsia_burchellii": 5, "European_Aspen": 2, "searsia_lucida": 3, "wild_rooibos_bush": 3,
                                       "othonna_cerarioides": 1}, grupos=True),
-    "montana_oeste":  dict(ha=1.5, esp={"island_tree_02": 5, "searsia_lucida": 3, "shrub_03": 2}, pend_max=30),
+    # Ciudad colgante de los arboles (zona sacada del mapa pintado por Tools/zonas_mapa.py): arboles gigantes
+    "colgante":       dict(ha=14, esp={"Hornbeam": 4, "island_tree_01": 2, "island_tree_02": 2, "island_tree_03": 3}, tam=2.3,
+                           grupo=4.0, radio_grupo=18.0),
+    "montana_oeste":  dict(ha=1.5, esp={"Aleppo_Pine": 5, "island_tree_02": 1, "searsia_lucida": 3, "shrub_03": 2}, pend_max=30),
     # Pantano estilo Florida: islitas tupidas de alisos (arbol de pantano, frondoso) con arbustos debajo; nunca en el agua
-    "pantano":        dict(ha=140, esp={"BlackAlder": 6, "shrub_04": 2, "shrub_01": 2, "shrub_02": 2,
+    "pantano":        dict(ha=140, esp={"Japanese_Cypress": 3, "Goat_Willow": 3, "BlackAlder": 2, "shrub_04": 2, "shrub_01": 2, "shrub_02": 2,
                                        "island_tree_02": 1, "dead_tree_trunk": 1}, alt_min=0.5, grupo=4.0, radio_grupo=6.0),
     "bosque_muerto":  dict(ha=6, esp={"dead_tree_trunk": 4, "dead_tree_trunk_02": 4, "quiver_tree_02": 1,
                                       "dead_quiver_trunk": 2, "tree_stump_01": 1}),
@@ -61,17 +66,16 @@ BIOMAS = {
     # glaciar, volcanico e islas: sin arboles
 }
 # Rocas sueltas por bioma (rocas por hectarea; no les afecta --densidad). Se guardan como una especie mas.
-MONTANA = {"rock_09": 3, "rock_07": 3, "boulder_01": 2, "rock_face_01": 1, "rock_face_02": 1, "stone_01": 2}
+# (rock_face_01/02 fuera, 2026-12-05: son lajas finas de pared que en el suelo se veian como trozos rotos flotando)
+MONTANA = {"rock_09": 3, "rock_07": 3, "boulder_01": 2, "stone_01": 2}
 MUSGO = {"rock_moss_set_01": 3, "rock_moss_set_02": 3, "stone_01": 1, "boulder_01": 1}
 SECO = {"namaqualand_boulder_02": 3, "namaqualand_boulder_04": 3, "rock_07": 1}
 ROCAS = {
+    # Solo donde hay roca de verdad (2026-12-04): nada en praderas, llanuras, bosques, cerezos, pantano ni sabana
     "cordillera": dict(ha=8, esp=MONTANA), "montana_oeste": dict(ha=7, esp=MONTANA),
     "volcanico": dict(ha=5, esp={"rock_09": 2, "rock_07": 2, "boulder_01": 2}), "glaciar": dict(ha=1.5, esp=MONTANA),
-    "taiga": dict(ha=2, esp=MONTANA), "llanura_nevada": dict(ha=0.6, esp=MONTANA), "pinar": dict(ha=2, esp=MUSGO),
-    "bosque_este": dict(ha=1.2, esp=MUSGO), "jungla": dict(ha=1, esp=MUSGO), "cerezos": dict(ha=1, esp=MUSGO),
-    "pradera_este": dict(ha=0.6, esp=MUSGO), "llanura_oeste": dict(ha=0.5, esp=MUSGO), "pantano": dict(ha=0.2, esp=MUSGO),
-    "sabana": dict(ha=1, esp=SECO), "canon": dict(ha=4, esp=SECO), "desierto": dict(ha=0.6, esp=SECO),
-    "bosque_muerto": dict(ha=2, esp=SECO),
+    "taiga": dict(ha=0.8, esp=MONTANA), "canon": dict(ha=4, esp=SECO), "desierto": dict(ha=0.3, esp=SECO),
+    "bosque_muerto": dict(ha=0.8, esp=SECO),
 }
 for _c in ROCAS.values():
     _c.update(roca=True, pend_max=75.0, grupo=5.0, radio_grupo=8.0)
@@ -81,6 +85,13 @@ ALT_MIN = 1.5         # m: nada en el agua ni en la orilla
 SEPARACION_ASENT = 80.0  # m extra alrededor de cada asentamiento
 # Radio sin arboles (m) de algunos asentamientos: la aldea del pantano (O4) esta en medio de la balsa, entre islitas
 RADIO_ASENT_M = {"O4": 350.0}
+SIN_HUECO = ("P2", "O2")  # O2 = Ciudad colgante: de momento sin ciudad, con su bosque gigante
+# Densidad pintada (Tools/zonas_mapa.py): estos biomas siguen donde el mapa pinta arboles y donde deja claros.
+# Los demas no (en dunas y rocas la textura del dibujo engana).
+SIN_DENSIDAD = ("desierto", "glaciar", "canon", "llanura_nevada", "volcanico")
+DENS_MIN = 0.06          # en los claros pintados aun sale algun arbol suelto
+# Cerezos: cada arbol segun el color pintado en su sitio (1 rosa, 2 rojo, 3 amarillo)
+COLOR_CEREZOS = {1: "Yoshino_Cherry", 2: "Norway_Maple", 3: "Silver_Birch"}  # rosa, rojo (arce), amarillo (abedul)
 
 
 def ruido_suave(forma, celda_px, rng):
@@ -103,14 +114,20 @@ def main():
     alt = (u16.astype(np.float32) - 32768.0) / 32768.0 * PR.RANGO_M + PR.ALTURA_CENTRO_M
     gy, gx = np.gradient(alt, PR.ESPACIADO_M)
     pend = np.degrees(np.arctan(np.hypot(gx, gy))).astype(np.float32)
-    del gx, gy
+    gx, gy = gx.astype(np.float32), gy.astype(np.float32)  # se guardan con cada arbol (inclinacion del suelo)
     vy_n, vx_n = alt.shape
 
     with open(os.path.join(GEN, "datos_unreal.json"), encoding="utf-8") as f:
         datos = json.load(f)
     asent = [(e["rel_cm"][0] / 100.0, e["rel_cm"][1] / 100.0,
               RADIO_ASENT_M.get(e["id"], max(e["tamano_m"]) * 0.5 + SEPARACION_ASENT))
-             for e in datos["asentamientos"] if e["id"] != "P2"]
+             for e in datos["asentamientos"] if e["id"] not in SIN_HUECO]
+
+    zonas = os.path.join(GEN, "zonas")
+    dens_px = cv2.imread(os.path.join(zonas, "densidad_arboles.png"), cv2.IMREAD_GRAYSCALE)
+    color_px = cv2.imread(os.path.join(zonas, "color_cerezos.png"), cv2.IMREAD_GRAYSCALE)
+    if dens_px is None:
+        sys.exit("Faltan las zonas del mapa pintado. Ejecuta antes: python Tools/zonas_mapa.py")
 
     celdas = {}
     resumen = {}
@@ -128,6 +145,9 @@ def main():
         m_px = esc * PR.ESPACIADO_M       # metros por pixel de mascara
         ha_px = (m_px * m_px) / 10000.0
         peso = m.astype(np.float32) / 255.0
+        if not roca and bioma not in SIN_DENSIDAD:
+            d = cv2.resize(dens_px, (mw, mh), interpolation=cv2.INTER_AREA).astype(np.float32) / 255.0
+            peso = peso * (DENS_MIN + (1.0 - DENS_MIN) * d)
         if bioma == "pantano":
             # La balsa del pantano es agua en el mapa 2D (mascara vacia): sus islitas tambien son pantano
             import agua_mapa as AG
@@ -179,6 +199,8 @@ def main():
         z = (alt[y0, x0] * (1 - fx) * (1 - fy) + alt[y0, x0 + 1] * fx * (1 - fy) +
              alt[y0 + 1, x0] * (1 - fx) * fy + alt[y0 + 1, x0 + 1] * fx * fy)
         p = pend[y0, x0]
+        sx = gx[y0, x0] * (1 - fx) + gx[y0, x0 + 1] * fx   # subida del suelo (m por m) en X y en Y
+        sy = gy[y0, x0] * (1 - fy) + gy[y0 + 1, x0] * fy
         ok = (z > cfg.get("alt_min", ALT_MIN)) & (p < cfg.get("pend_max", PEND_MAX))
         if not roca:
             ok &= rng.random(z.size) < np.clip(1.2 - p / cfg.get("pend_max", PEND_MAX), 0, 1)  # menos arboles cuanto mas pendiente
@@ -188,10 +210,20 @@ def main():
         for (ax, ay, r) in asent:
             ok &= (xm - ax) ** 2 + (ym - ay) ** 2 > r * r
         xm, ym, z, elegida, dist_rel = xm[ok], ym[ok], z[ok], elegida[ok], dist_rel[ok]
+        sx, sy = sx[ok], sy[ok]
+        nombres_esp = list(especies)
+        if bioma == "cerezos":
+            ch, cw = color_px.shape
+            col = color_px[np.clip((ym / PR.ESPACIADO_M / vy_n * ch).astype(int), 0, ch - 1),
+                           np.clip((xm / PR.ESPACIADO_M / vx_n * cw).astype(int), 0, cw - 1)]
+            for c, esp_c in COLOR_CEREZOS.items():
+                if esp_c not in nombres_esp:
+                    nombres_esp.append(esp_c)
+                elegida = np.where(col == c, nombres_esp.index(esp_c), elegida)
         giro = rng.uniform(0, 360, xm.size)
         # Edades distintas: tamano log-normal; los del centro del grupo, algo mayores
         escala = np.exp(rng.normal(0.0, 0.22, xm.size)) * (1.12 - 0.12 * np.clip(dist_rel, 0, 2))
-        escala = np.clip(escala, 0.55, 1.6)
+        escala = np.clip(escala, 0.55, 1.6) * cfg.get("tam", 1.0)
         if roca:
             escala = np.clip(np.exp(rng.normal(np.log(1.3), 0.55, xm.size)), 0.3, 5.0)
             z = z - escala * 0.25  # algo enterradas
@@ -199,9 +231,10 @@ def main():
         cy = (ym * 100.0 // CELDA_CM).astype(int)
         for i in range(xm.size):
             clave = "%d_%d" % (cx[i], cy[i])
-            esp = especies[elegida[i]]
+            esp = nombres_esp[elegida[i]]
             celdas.setdefault(clave, {}).setdefault(esp, []).append(
-                [round(xm[i] * 100.0), round(ym[i] * 100.0), round(z[i] * 100.0), round(giro[i]), round(escala[i], 2)])
+                [round(xm[i] * 100.0), round(ym[i] * 100.0), round(z[i] * 100.0), round(giro[i]), round(escala[i], 2),
+                 int(round(sx[i] * 1000.0)), int(round(sy[i] * 1000.0))])
         clave_res = ("rocas_" if roca else "") + bioma
         resumen[clave_res] = int(xm.size)
         print("  %-22s %8d %s" % (clave_res, xm.size, "rocas" if roca else "arboles"), flush=True)

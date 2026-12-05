@@ -3,7 +3,7 @@
 Crea en la carpeta del avatar:
   - IK_Maniqui y IK_<nombre>: definen las "cadenas" de huesos (columna, brazos, piernas, dedos...);
   - RTG_Maniqui_a_<nombre>: dice que cadena del maniqui mueve cada cadena del avatar;
-  - Anims/: copia de ABP_Unarmed y sus animaciones, ya adaptadas al esqueleto del avatar.
+  - Animaciones/: copia de ABP_Unarmed y sus animaciones, ya adaptadas al esqueleto del avatar.
 Argumentos (JSON, opcionales): {"carpeta": "/Game/Personajes/ElCreadorMK", "nombre": "el_creador_mk"}
 Se puede repetir: borra y rehace todo lo anterior.
 """
@@ -56,7 +56,12 @@ def crear_rig(carpeta, nombre, malla, cadenas_manual=None):
         c.set_retarget_root("J_Bip_C_Hips")
         for cadena, inicio, fin in cadenas_manual:
             c.add_retarget_chain(cadena, inicio, fin, "")
-    nombres = [str(ch.chain_name) for ch in c.get_retarget_chains()]
+    nombres = []
+    for ch in c.get_retarget_chains():
+        try:
+            nombres.append("%s(%s-%s)" % (ch.chain_name, ch.start_bone.bone_name, ch.end_bone.bone_name))
+        except Exception:  # noqa: BLE001
+            nombres.append(str(ch.chain_name))
     hc.informar("%s: raiz=%s cadenas=%s" % (nombre, c.get_retarget_root(), nombres))
     unreal.EditorAssetLibrary.save_loaded_asset(rig, only_if_is_dirty=False)
     return rig
@@ -72,6 +77,12 @@ def main():
         hc.error("Falta el maniqui o el avatar")
         return
 
+    # Carpeta de las animaciones copiadas. No se puede borrar y rehacer la que usa el personaje (la tiene
+    # cargada el codigo C++ y Unreal se cuelga): cada version va a una carpeta nueva y se cambia la ruta
+    # en HistoriaCharacter.cpp.
+    destino_anims = "%s/%s" % (carpeta, a.get("carpeta_anims", "Animaciones"))
+    if unreal.EditorAssetLibrary.does_directory_exist(destino_anims):
+        unreal.EditorAssetLibrary.delete_directory(destino_anims)
     rig_maniqui = crear_rig(carpeta, "IK_Maniqui", maniqui)
     rig_avatar = crear_rig(carpeta, "IK_" + nombre, avatar, CADENAS_VROID)
 
@@ -86,17 +97,25 @@ def main():
     rc.assign_ik_rig_to_all_ops(unreal.RetargetSourceOrTarget.SOURCE, rig_maniqui)
     rc.assign_ik_rig_to_all_ops(unreal.RetargetSourceOrTarget.TARGET, rig_avatar)
     rc.auto_map_chains(unreal.AutoMapChainType.FUZZY, True)
-    # El avatar de VRoid esta en pose de T y el maniqui en pose de A: se alinea el avatar al maniqui.
-    rc.auto_align_all_bones(unreal.RetargetSourceOrTarget.TARGET, unreal.RetargetAutoAlignMethod.CHAIN_TO_CHAIN)
+    # El avatar de VRoid esta en pose de T y el maniqui en pose de A: se alinean SOLO los brazos y las manos.
+    # Las piernas no: los dos estan de pie con las piernas rectas, y al alinear los pies (tobillo -> punta,
+    # que en VRoid tiene otro angulo) el avatar andaba de puntillas y con los pies girados hacia atras.
+    brazos = []
+    claves = ("shoulder", "upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "little")
+    comp_nombres = unreal.AnimPoseExtensions.get_bone_names(
+        unreal.AnimPoseExtensions.get_reference_pose(avatar.get_editor_property("skeleton")))
+    for n in comp_nombres:
+        nl = str(n).lower()
+        if nl.startswith("j_bip_") and any(c in nl for c in claves):
+            brazos.append(n)
+    hc.informar("Huesos alineados (brazos y manos): %d" % len(brazos))
+    rc.auto_align_bones(brazos, unreal.RetargetAutoAlignMethod.CHAIN_TO_CHAIN, unreal.RetargetSourceOrTarget.TARGET)
     for i in range(rc.get_num_retarget_ops()):
         hc.informar("  op %d: %s" % (i, rc.get_op_name(i)))
     unreal.EditorAssetLibrary.save_loaded_asset(rtg, only_if_is_dirty=False)
     hc.informar("Retargeter: %s" % ruta_rtg)
 
     # Copia ABP_Unarmed y sus animaciones al esqueleto del avatar.
-    destino_anims = "%s/Anims" % carpeta
-    if unreal.EditorAssetLibrary.does_directory_exist(destino_anims):
-        unreal.EditorAssetLibrary.delete_directory(destino_anims)
     datos = [unreal.EditorAssetLibrary.find_asset_data(ABP_MANIQUI)]
     nuevos = unreal.IKRetargetBatchOperation.duplicate_and_retarget(
         datos, maniqui, avatar, rtg, "", "", "", "", destino_anims, False, True, True)

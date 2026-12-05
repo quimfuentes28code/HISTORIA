@@ -15,8 +15,8 @@
       "nombre": "European Hornbeam (Megaplant)",
       "enlace": "https://www.fab.com/listings/c6f917b6-ffcb-4b86-9d9f-5274ba7f6a8e",
       "carpeta": "Content/Megaplant_Library/Tree_Hornbeam",
-      "obligatorio": false,
-      "uso": "Aun no se usa en el mapa. Se queda donde lo deja Fab (no se mueve)"
+      "obligatorio": true,
+      "uso": "Carpes (bosques); Se queda donde lo deja Fab (no se mueve)"
     },
     {
       "nombre": "Wild Grass (Quixel Megascans)",
@@ -94,6 +94,76 @@
       "carpeta": "Content/Fab/Wooden_House_3D_Asset",
       "obligatorio": false,
       "uso": "Aun no se usa en el mapa (casa de madera). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Yoshino Cherry (Megaplant)",
+      "enlace": "https://www.fab.com/listings/97f6cdb0-810d-470d-9e3a-3c9f059e6763",
+      "carpeta": "Content/Megaplant_Library/Tree_Yoshino_Cherry",
+      "obligatorio": true,
+      "uso": "Cerezos rosas (zona de cerezos). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Norway Maple Forest (Megaplant)",
+      "enlace": "https://www.fab.com/listings/e789ad04-cf79-4973-adb0-85c794d77144",
+      "carpeta": "Content/Megaplant_Library/Tree_Norway_Maple",
+      "obligatorio": true,
+      "uso": "Arces rojos de otono (zona de cerezos). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Silver Birch (Megaplant)",
+      "enlace": "https://www.fab.com/listings/94262633-61ed-4f4b-993e-dbc24af3e6ba",
+      "carpeta": "Content/Megaplant_Library/Tree_Silver_Birch",
+      "obligatorio": true,
+      "uso": "Abedules amarillos de otono (zona de cerezos). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Norway Spruce (Megaplant)",
+      "enlace": "https://www.fab.com/listings/f87364c9-10a2-4834-8566-a0291c717758",
+      "carpeta": "Content/Megaplant_Library/Tree_Norway_Spruce",
+      "obligatorio": true,
+      "uso": "Abetos de la nieve y del gran pinar. Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Baltic Pine (Megaplant)",
+      "enlace": "https://www.fab.com/listings/a2b04e81-5075-479f-a9d2-4940022f330a",
+      "carpeta": "Content/Megaplant_Library/Tree_Baltic_Pine",
+      "obligatorio": true,
+      "uso": "Pinos de la nieve y del gran pinar. Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Japanese Cypress (Megaplant)",
+      "enlace": "https://www.fab.com/listings/0843f3cf-41c1-4980-b46a-3df5742ddaef",
+      "carpeta": "Content/Megaplant_Library/Tree_Japanese_Cypress",
+      "obligatorio": true,
+      "uso": "Arboles del pantano. Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Goat Willow (Megaplant)",
+      "enlace": "https://www.fab.com/listings/7186b73d-7bca-4095-b195-15f050262c64",
+      "carpeta": "Content/Megaplant_Library/Tree_Goat_Willow",
+      "obligatorio": true,
+      "uso": "Sauces del pantano. Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "European Aspen (Megaplant)",
+      "enlace": "https://www.fab.com/listings/ffa90e1a-e420-43d6-ade3-daa4bc189a0a",
+      "carpeta": "Content/Megaplant_Library/Tree_European_Aspen",
+      "obligatorio": true,
+      "uso": "Alamos jovenes de la sabana. Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Aleppo Pine (Megaplant)",
+      "enlace": "https://www.fab.com/listings/a441387b-c3e0-4982-82c4-5f661ccca6dd",
+      "carpeta": "Content/Megaplant_Library/Tree_Aleppo_Pine",
+      "obligatorio": true,
+      "uso": "Pinos de las montanas del oeste. Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "European Beech",
+      "enlace": "https://www.fab.com/listings/cefe5722-9c31-4aa2-9ee2-e5426610d5e6",
+      "carpeta": "Content/EuropeanBeech",
+      "obligatorio": true,
+      "uso": "Hayas del bosque del este. Se queda donde lo deja Fab (7 GB)"
     }
   ]
 }

@@ -16,8 +16,11 @@ import historia_comun as hc  # noqa: E402
 
 EAL = unreal.EditorAssetLibrary
 CORTE = 0.33
-# La misma lista que AREA en arreglar_follaje.py
-AREA = ("tree_small_02", "jacaranda_tree")  # el mismo que opacity_mask_clip_value del material de hojas (arreglar_follaje.py)
+# Toda la vegetacion de Poly Haven del mapa (ESPECIES de colocar_arboles_mapa.py sin las rocas): Nanite "Preserve Area"
+AREA = ("fir_tree_01", "fir_sapling_medium", "pine_sapling_medium", "jacaranda_tree", "tree_small_02", "island_tree_01",
+        "island_tree_02", "island_tree_03", "searsia_burchellii", "searsia_lucida", "quiver_tree_01", "quiver_tree_02",
+        "shrub_01", "shrub_02", "shrub_03", "shrub_04", "pine_tree_01", "fir_sapling", "pine_sapling_small",
+        "othonna_cerarioides", "wild_rooibos_bush", "dead_tree_trunk", "dead_tree_trunk_02", "dead_quiver_trunk")
 
 
 def main():

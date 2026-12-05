@@ -42,6 +42,10 @@ AHistoriaCharacter::AHistoriaCharacter()
 	Movimiento->MinAnalogWalkSpeed = 20.f;
 	Movimiento->BrakingDecelerationWalking = 2000.f;
 	Movimiento->BrakingDecelerationFalling = 1500.f;
+	// Cuestas y escalones: sube cuestas de hasta CuestaMaxima grados y pasa por encima de raices y piedras
+	Movimiento->SetWalkableFloorAngle(CuestaMaxima);
+	Movimiento->MaxStepHeight = 55.f;
+	Movimiento->bUseFlatBaseForFloorChecks = true;  // no resbala del borde de una roca
 	// Nadar: sin gravedad en el agua (la flotacion la lleva ActualizarAgua)
 	Movimiento->GetNavAgentPropertiesRef().bCanSwim = true;
 	Movimiento->Buoyancy = 1.f;
@@ -81,7 +85,7 @@ AHistoriaCharacter::AHistoriaCharacter()
 	// (Scripts/Python/retarget_avatar.py). La fisica del pelo y la capa la pone el AnimBlueprint
 	// "Post" que VRM4U asigna a la malla del avatar.
 	static ConstructorHelpers::FObjectFinder<USkeletalMesh> MallaAvatar(TEXT("/Game/Personajes/ElCreadorMK/SK_el_creador_mk.SK_el_creador_mk"));
-	static ConstructorHelpers::FClassFinder<UAnimInstance> AnimacionesAvatar(TEXT("/Game/Personajes/ElCreadorMK/Anims/ABP_Unarmed"));
+	static ConstructorHelpers::FClassFinder<UAnimInstance> AnimacionesAvatar(TEXT("/Game/Personajes/ElCreadorMK/Animaciones/ABP_Unarmed"));
 	if (MallaAvatar.Succeeded() && AnimacionesAvatar.Succeeded())
 	{
 		Cuerpo->SetSkeletalMesh(MallaAvatar.Object);
@@ -127,6 +131,7 @@ void AHistoriaCharacter::BeginPlay()
 	UCharacterMovementComponent* Movimiento = GetCharacterMovement();
 	Movimiento->JumpZVelocity = FuerzaSalto;
 	Movimiento->MaxWalkSpeed = VelocidadAndar;
+	Movimiento->SetWalkableFloorAngle(CuestaMaxima);
 	GravedadNormal = Movimiento->GravityScale;
 	ControlAireNormal = Movimiento->AirControl;
 	BrazoCamara->TargetArmLength = DistanciaCamara;
@@ -519,7 +524,18 @@ void AHistoriaCharacter::PulsarSalto()
 		}
 		return;
 	}
-	if (GetCharacterMovement()->IsFalling())
+	if (GetCharacterMovement()->IsFalling() && bEnCuesta && EsperaSaltoCuesta <= 0.f)
+	{
+		// Resbalando por una cuesta: salta (hacia donde se pulse, o separandose de la cuesta)
+		EsperaSaltoCuesta = 0.5f;
+		FVector Dir = GetLastMovementInputVector().GetSafeNormal2D();
+		if (Dir.IsNearlyZero())
+		{
+			Dir = FVector(NormalCuesta.X, NormalCuesta.Y, 0.0).GetSafeNormal();
+		}
+		LaunchCharacter(Dir * 260.0 + FVector(0.0, 0.0, FuerzaSalto * 0.85), true, true);
+	}
+	else if (GetCharacterMovement()->IsFalling())
 	{
 		EmpezarPlaneo();
 	}
@@ -613,6 +629,7 @@ void AHistoriaCharacter::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	ActualizarAgua(DeltaSeconds);
 	ActualizarPosturaNado(DeltaSeconds);
+	ActualizarCuesta(DeltaSeconds);
 
 	if (bVolando && (bSubiendo != bBajando))
 	{
@@ -628,5 +645,54 @@ void AHistoriaCharacter::Tick(float DeltaSeconds)
 		{
 			Movimiento->Velocity.Z = CaidaMaxima;
 		}
+	}
+}
+
+void AHistoriaCharacter::ActualizarCuesta(float DeltaSeconds)
+{
+	EsperaSaltoCuesta = FMath::Max(0.f, EsperaSaltoCuesta - DeltaSeconds);
+	UCharacterMovementComponent* Movimiento = GetCharacterMovement();
+	const bool bAntes = bEnCuesta;
+	bEnCuesta = false;
+	if (Movimiento->IsFalling() && !bVolando && !bNadando && !bPlaneando)
+	{
+		// Mira justo debajo de los pies: si hay una cuesta demasiado empinada para andar, esta resbalando
+		const UCapsuleComponent* Capsula = GetCapsuleComponent();
+		const float Radio = Capsula->GetScaledCapsuleRadius();
+		const float MediaAltura = Capsula->GetScaledCapsuleHalfHeight();
+		const FVector Inicio = GetActorLocation();
+		const FVector Fin = Inicio - FVector(0.0, 0.0, MediaAltura - Radio + 30.0);
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(HistoriaCuesta), false, this);
+		FHitResult Golpe;
+		if (GetWorld()->SweepSingleByChannel(Golpe, Inicio, Fin, FQuat::Identity, ECC_Pawn,
+			FCollisionShape::MakeSphere(Radio * 0.95f), Params))
+		{
+			const FVector N = Golpe.ImpactNormal;
+			// Entre "demasiado empinada para andar" y "pared casi vertical"
+			if (N.Z < Movimiento->GetWalkableFloorZ() && N.Z > 0.25)
+			{
+				bEnCuesta = true;
+				NormalCuesta = N;
+				FVector V = Movimiento->Velocity;
+				// Frena lo que va cuesta abajo (en horizontal y en vertical): resbala, pero sin embalarse
+				const FVector Abajo = FVector(N.X, N.Y, 0.0).GetSafeNormal();
+				const double HaciaAbajo = FVector::DotProduct(FVector(V.X, V.Y, 0.0), Abajo);
+				const double Limite = VelocidadResbalar;
+				if (HaciaAbajo > Limite)
+				{
+					V -= Abajo * (HaciaAbajo - Limite) * FMath::Min(1.0, 8.0 * DeltaSeconds);
+				}
+				if (V.Z < -Limite)
+				{
+					V.Z = FMath::FInterpTo(V.Z, -Limite, DeltaSeconds, 8.0);
+				}
+				Movimiento->Velocity = V;
+			}
+		}
+	}
+	if (bEnCuesta != bAntes && !bPlaneando)
+	{
+		// En la cuesta se puede dirigir el resbalon (rodear la roca o apartarse)
+		Movimiento->AirControl = bEnCuesta ? 0.9f : ControlAireNormal;
 	}
 }

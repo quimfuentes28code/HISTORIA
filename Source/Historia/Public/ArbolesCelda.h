@@ -6,6 +6,8 @@
 
 class UStaticMesh;
 class UHierarchicalInstancedStaticMeshComponent;
+class UInstancedSkinnedMeshComponent;
+class USkinnedAsset;
 
 /**
  * Un trozo del mapa (por ejemplo 2 x 2 km) con todos sus arboles y plantas como instancias.
@@ -32,6 +34,16 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Historia|Arboles")
 	void AnadirInstancias(UStaticMesh* Malla, const TArray<FTransform>& Transformaciones, float DistanciaInicioDesvanecer,
 		float DistanciaFin, bool bColision);
+
+	/**
+	 * Anade copias de un arbol con esqueleto (los "Megaplant" de Fab: sus hojas son piezas de un ensamblado
+	 * Nanite que solo se dibujan asi; necesitan r.Nanite.Foliage=1 en Config/DefaultEngine.ini).
+	 * Choque del tronco (invisible): MallaChoque si se da (una malla con las formas del tronco y las raices,
+	 * Scripts/Python/choques_arboles.py); si no y RadioChoque > 0, un cilindro.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Historia|Arboles")
+	void AnadirInstanciasEsqueleto(USkinnedAsset* Malla, const TArray<FTransform>& Transformaciones,
+		float DistanciaInicioDesvanecer, float DistanciaFin, float RadioChoque, float AltoChoque, UStaticMesh* MallaChoque);
 
 	/** Borra todas las instancias de este trozo. */
 	UFUNCTION(BlueprintCallable, Category = "Historia|Arboles")
@@ -68,6 +80,10 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, Category = "Arboles")
 	TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> Grupos;
+
+	/** Arboles con esqueleto (Megaplant), uno por malla */
+	UPROPERTY(VisibleAnywhere, Category = "Arboles")
+	TArray<TObjectPtr<UInstancedSkinnedMeshComponent>> GruposEsqueleto;
 
 	/** Que grupos deben tener choques en el juego (se guarda; las piezas pueden guardarse sin choques). */
 	UPROPERTY()

@@ -102,6 +102,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Historia|Camara", meta = (ClampMin = "0.05"))
 	float SensibilidadMirar = 1.f;
 
+	/** Cuesta maxima que se sube andando (grados). Mas empinado, resbala (pero se puede frenar, rodear o saltar). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Historia|Movimiento", meta = (ClampMin = "10", ClampMax = "80"))
+	float CuestaMaxima = 52.f;
+
+	/** Velocidad maxima al resbalar por una cuesta demasiado empinada (cm/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Historia|Movimiento", meta = (ClampMin = "0"))
+	float VelocidadResbalar = 320.f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Historia|Camara", meta = (ClampMin = "50"))
 	float DistanciaCamara = 400.f;
 
@@ -172,6 +180,12 @@ private:
 	bool bBuceando = false;
 	/** Postura de nado: el cuerpo se tumba al avanzar (sin animacion propia de nadar). */
 	void ActualizarPosturaNado(float DeltaSeconds);
+
+	// Cuestas demasiado empinadas: frena el resbalon, deja dirigirse y saltar
+	void ActualizarCuesta(float DeltaSeconds);
+	bool bEnCuesta = false;
+	FVector NormalCuesta = FVector::UpVector;
+	float EsperaSaltoCuesta = 0.f;
 	float InclinacionNado = 0.f;
 	float TiempoBrazada = 0.f;
 	FVector CuerpoPosBase = FVector(0.0, 0.0, -96.0);

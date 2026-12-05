@@ -2,6 +2,8 @@
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Components/InstancedSkinnedMeshComponent.h"
+#include "Engine/SkinnedAsset.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -72,9 +74,126 @@ void AArbolesCelda::AnadirInstancias(UStaticMesh* Malla, const TArray<FTransform
 	CalcularDistanciaDibujo();
 }
 
+namespace
+{
+	// Etiqueta de los grupos de cilindros invisibles (solo choque) de los arboles con esqueleto
+	const FName EtiquetaSoloChoque(TEXT("SoloChoque"));
+
+	// Los arboles con esqueleto no se animan: sin esto cada grupo recalcula sus limites (recorriendo todas
+	// sus copias) en cada fotograma, aunque este oculto. Con todo el mapa plantado el juego bajaba a 15 fps.
+	void ApagarTick(UInstancedSkinnedMeshComponent* Grupo)
+	{
+		if (Grupo)
+		{
+			// Antes de registrarse: no llega a apuntarse al tick. Despues: se apaga.
+			if (!Grupo->IsRegistered())
+			{
+				Grupo->PrimaryComponentTick.bCanEverTick = false;
+			}
+			// Sus sombras no cambian: la tarjeta grafica las guarda en vez de redibujarlas cada fotograma
+			if (!Grupo->IsRegistered())
+			{
+				Grupo->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Static;
+			}
+			Grupo->PrimaryComponentTick.bStartWithTickEnabled = false;
+			Grupo->SetComponentTickEnabled(false);
+			Grupo->bTickInEditor = false;
+		}
+	}
+}
+
+void AArbolesCelda::AnadirInstanciasEsqueleto(USkinnedAsset* Malla, const TArray<FTransform>& Transformaciones,
+	float DistanciaInicioDesvanecer, float DistanciaFin, float RadioChoque, float AltoChoque, UStaticMesh* MallaChoque)
+{
+	if (!Malla || Transformaciones.Num() == 0)
+	{
+		return;
+	}
+	ApuntarColision();
+
+	UInstancedSkinnedMeshComponent* Grupo = nullptr;
+	for (UInstancedSkinnedMeshComponent* G : GruposEsqueleto)
+	{
+		if (G && G->GetSkinnedAsset() == Malla)
+		{
+			Grupo = G;
+			break;
+		}
+	}
+	if (!Grupo)
+	{
+		Modify();
+		Grupo = NewObject<UInstancedSkinnedMeshComponent>(this, NAME_None, RF_Transactional);
+		Grupo->SetupAttachment(Raiz);
+		Grupo->SetSkinnedAssetAndUpdate(Malla);
+		Grupo->SetCullDistances((int32)DistanciaInicioDesvanecer, (int32)DistanciaFin);
+		Grupo->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Grupo->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
+		Grupo->bAffectDistanceFieldLighting = false;
+		Grupo->SetCastShadow(true);
+		Grupo->SetVisibility(true);
+		ApagarTick(Grupo);
+		AddInstanceComponent(Grupo);
+		Grupo->RegisterComponent();
+		GruposEsqueleto.Add(Grupo);
+	}
+	TArray<int32> Animaciones;
+	Animaciones.Init(0, Transformaciones.Num());
+	Grupo->AddInstances(Transformaciones, Animaciones, false, true);
+
+	// Choque: una forma invisible por tronco (grupo de instancias normal, con la etiqueta SoloChoque)
+	UStaticMesh* Cilindro = nullptr;
+	if (!MallaChoque && RadioChoque > 0.f && AltoChoque > 0.f)
+	{
+		Cilindro = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	}
+	if (MallaChoque || Cilindro)
+	{
+		{
+			TArray<FTransform> Troncos;
+			Troncos.Reserve(Transformaciones.Num());
+			for (const FTransform& T : Transformaciones)
+			{
+				if (MallaChoque)
+				{
+					Troncos.Add(T);  // la malla de choque esta hecha en el espacio del arbol
+					continue;
+				}
+				const float S = T.GetScale3D().X;
+				// El cilindro del motor mide 100 x 100 x 100 cm con el centro en el medio
+				Troncos.Add(FTransform(FRotator(0.f, T.Rotator().Yaw, 0.f), T.GetLocation() + FVector(0.f, 0.f, AltoChoque * S * 0.5f),
+					FVector(RadioChoque * S / 50.f, RadioChoque * S / 50.f, AltoChoque * S / 100.f)));
+			}
+			const int32 Antes = Grupos.Num();
+			AnadirInstancias(MallaChoque ? MallaChoque : Cilindro, Troncos, DistanciaInicioDesvanecer, DistanciaFin, true);
+			for (int32 i = Antes; i < Grupos.Num(); ++i)
+			{
+				Grupos[i]->ComponentTags.AddUnique(EtiquetaSoloChoque);
+				Grupos[i]->SetVisibility(false);
+				Grupos[i]->SetHiddenInGame(true);
+				Grupos[i]->SetCastShadow(false);
+			}
+		}
+	}
+
+	PonerVisible(true);
+	bDibujado = true;
+	Caja = FBox(ForceInit);
+	CalcularDistanciaDibujo();
+}
+
 void AArbolesCelda::Vaciar()
 {
 	Modify();
+	for (UInstancedSkinnedMeshComponent* G : GruposEsqueleto)
+	{
+		if (G)
+		{
+			RemoveInstanceComponent(G);
+			G->DestroyComponent();
+		}
+	}
+	GruposEsqueleto.Empty();
 	for (UHierarchicalInstancedStaticMeshComponent* G : Grupos)
 	{
 		if (G)
@@ -92,6 +211,10 @@ int32 AArbolesCelda::TotalInstancias() const
 {
 	int32 Total = 0;
 	for (const UHierarchicalInstancedStaticMeshComponent* G : Grupos)
+	{
+		Total += (G && !G->ComponentHasTag(EtiquetaSoloChoque)) ? G->GetInstanceCount() : 0;
+	}
+	for (const UInstancedSkinnedMeshComponent* G : GruposEsqueleto)
 	{
 		Total += G ? G->GetInstanceCount() : 0;
 	}
@@ -148,6 +271,15 @@ void AArbolesCelda::CalcularDistanciaDibujo()
 			MaxCull = FMath::Max(MaxCull, (float)G->InstanceEndCullDistance);
 		}
 	}
+	for (UInstancedSkinnedMeshComponent* G : GruposEsqueleto)
+	{
+		if (G)
+		{
+			int32 Inicio = 0, Fin = 0;
+			G->GetCullDistances(Inicio, Fin);
+			MaxCull = FMath::Max(MaxCull, (float)Fin);
+		}
+	}
 	DistanciaDibujo = (MaxCull > 0.f ? MaxCull : 90000.f) + MargenDibujo;
 }
 
@@ -169,9 +301,10 @@ void AArbolesCelda::CalcularCaja()
 			}
 		}
 	}
-	if (!Caja.IsValid)
+	// Los arboles con esqueleto no se recorren: se cuenta el trozo entero (2 x 2 km alrededor de su centro)
+	if (!Caja.IsValid || GruposEsqueleto.Num() > 0)
 	{
-		Caja = FBox(GetActorLocation() - FVector(100000.f), GetActorLocation() + FVector(100000.f));
+		Caja += FBox(GetActorLocation() - FVector(100000.f), GetActorLocation() + FVector(100000.f));
 	}
 	Caja = Caja.ExpandBy(FVector(3000.f, 3000.f, 100000.f));
 }
@@ -179,6 +312,13 @@ void AArbolesCelda::CalcularCaja()
 void AArbolesCelda::PonerVisible(bool bVisible)
 {
 	for (UHierarchicalInstancedStaticMeshComponent* G : Grupos)
+	{
+		if (G && !G->ComponentHasTag(EtiquetaSoloChoque))
+		{
+			G->SetVisibility(bVisible);
+		}
+	}
+	for (UInstancedSkinnedMeshComponent* G : GruposEsqueleto)
 	{
 		if (G)
 		{
@@ -203,6 +343,10 @@ void AArbolesCelda::PrepararParaJuego()
 			G->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		}
 	}
+	for (UInstancedSkinnedMeshComponent* G : GruposEsqueleto)
+	{
+		ApagarTick(G);
+	}
 	PonerVisible(false);
 	CalcularDistanciaDibujo();
 	bDibujado = false;
@@ -224,6 +368,10 @@ void AArbolesCelda::PrepararParaEditor()
 			G->WorldPositionOffsetDisableDistance = DistanciaViento;
 			G->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		}
+	}
+	for (UInstancedSkinnedMeshComponent* G : GruposEsqueleto)
+	{
+		ApagarTick(G);
 	}
 	PonerVisible(false);
 	CalcularDistanciaDibujo();
@@ -256,6 +404,10 @@ void AArbolesCelda::BeginPlay()
 {
 	Super::BeginPlay();
 	PrepararParaJuego();
+	for (UInstancedSkinnedMeshComponent* G : GruposEsqueleto)
+	{
+		ApagarTick(G);
+	}
 	CalcularCaja();
 	Actualizar();
 	// Cada trozo mira cada medio segundo (con un desfase distinto para no ir todos a la vez)

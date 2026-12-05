@@ -75,7 +75,11 @@ Write-Host "==> Limitando las texturas gigantes (memoria de la tarjeta grafica)"
 & "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/optimizar_memoria.py -Modo Commandlet
 Write-Host "==> Choques de las rocas y hojas que no desaparecen de lejos"
 & "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/rocas_colision.py
+# Choque preciso de los troncos (capsulas por rodajas; mallas de choque de los Megaplant)
+& "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/choques_arboles.py -Modo Commandlet
 & "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/hojas_lejos.py -Modo Commandlet
+Write-Host "==> Tinendo de otono las hojas de los arboles de Fab (arce rojo, abedul amarillo, chopo naranja)"
+& "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/colores_otono.py -Modo Commandlet
 Write-Host "==> Preparando los materiales de plantas para el juego (si no, salen grises)"
 & "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/usos_materiales.py -Modo Commandlet
 

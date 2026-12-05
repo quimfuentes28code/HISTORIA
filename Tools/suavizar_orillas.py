@@ -34,6 +34,8 @@ PENDIENTE_PLAYA = 0.12     # metros de subida por metro en los primeros metros d
 ANCHO_PLAYA_M = 16.0
 ANCHO_M = 20.0             # hasta donde se suaviza el terreno (luego se mezcla con el original)
 MEZCLA_M = 25.0
+RAMPA_M = 10.0             # a cada lado de la orilla el terreno es una rampa exacta...
+RAMPA_MEZCLA_M = 10.0      # ...que se mezcla con el resto en estos metros
 SUAVIZADO_PX = 2.2         # cuanto se redondea el contorno de la orilla
 
 
@@ -58,9 +60,17 @@ def main():
     nuevo = h * (1 - w) + suave * w
     # Playa: en los primeros metros la tierra sube poco a poco desde el agua (sin escalon)
     cerca = (dist > 0) & (dist < ANCHO_PLAYA_M)
-    nuevo = np.where(cerca, np.minimum(nuevo, 0.05 + dist * PENDIENTE_PLAYA + np.maximum(nuevo - 3.0, 0) * dist / ANCHO_PLAYA_M), nuevo)
-    # El lado (tierra / agua) lo manda la orilla redondeada
-    nuevo = np.where(dist > 0, np.maximum(nuevo, 0.03), np.minimum(nuevo, -0.05))
+    nuevo = np.where(cerca, np.minimum(nuevo, dist * PENDIENTE_PLAYA + np.maximum(nuevo - 3.0, 0) * dist / ANCHO_PLAYA_M), nuevo)
+    # Rampa continua que cruza el nivel del agua (2026-12-04): la altura es proporcional a la distancia a la orilla
+    # redondeada, en tierra y en el agua. Antes todos los puntos de la franja quedaban casi iguales (+3 / -5 cm) y el
+    # borde del agua caia a mitad de cada cuadro de 8 m: se veia la rejilla en dientes de sierra.
+    rampa = dist * PENDIENTE_PLAYA
+    w_r = np.clip(1.0 - (np.abs(dist) - RAMPA_M) / RAMPA_MEZCLA_M, 0.0, 1.0)
+    w_r = np.where(dist > 0, w_r * (nuevo < rampa + 1.5), w_r)  # en tierra no se rellenan los pies de acantilado
+    nuevo = nuevo * (1 - w_r) + rampa * w_r
+    # El lado (tierra / agua) lo manda la orilla redondeada (lejos de la linea; junto a ella ya lo hace la rampa)
+    lejos = np.abs(dist) > 1.0
+    nuevo = np.where(lejos & (dist > 0), np.maximum(nuevo, 0.03), np.where(lejos & (dist < 0), np.minimum(nuevo, -0.05), nuevo))
 
     cambiado = np.abs(nuevo - h) > 0.01
     ys, xs = np.where(cambiado)

@@ -50,9 +50,8 @@ TINTES = {
 }
 
 
-# Arboles de hojas grandes en tarjetas: en modo voxel de Nanite se quedaban en ramas peladas a 40-80 m;
-# con "Preserve Area" conservan la copa (comprobado con capturas, 2026-12-04)
-AREA = ("tree_small_02", "jacaranda_tree")
+# Nanite de la vegetacion: "Preserve Area" en todas. En modo voxel los arboles se quedaban en ramas peladas
+# desde unos 50 m; con "Preserve Area" conservan la copa hasta 400 m (comprobado con capturas, 2026-12-04).
 
 
 def material_maestro():
@@ -241,6 +240,8 @@ def capsula_tronco(malla):
     centro = unreal.Vector((caja.min.x + caja.max.x) * 0.5, (caja.min.y + caja.max.y) * 0.5, caja.min.z + largo * 0.5)
     ag = bs.get_editor_property("agg_geom")
     sph = ag.get_editor_property("sphyl_elems")
+    if len(sph) >= 2:
+        return False  # ya tiene el choque preciso por rodajas (choques_arboles.py): no se toca
     if (len(sph) == 1 and not ag.get_editor_property("convex_elems") and not ag.get_editor_property("box_elems")
             and abs(sph[0].get_editor_property("radius") - radio) < 0.5
             and bs.get_editor_property("collision_trace_flag") == unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX):
@@ -319,9 +320,7 @@ def arreglar(ident, maestro):
         if ident in CON_TRONCO and capsula_tronco(malla):
             cambiada = True
         ajustes = malla.get_editor_property("nanite_settings")
-        forma = unreal.NaniteShapePreservation.VOXELIZE  # vegetacion: de lejos no se queda en palos
-        if ident in AREA:
-            forma = unreal.NaniteShapePreservation.PRESERVE_AREA  # en voxel estos se quedaban pelados de lejos
+        forma = unreal.NaniteShapePreservation.PRESERVE_AREA  # de lejos conserva la copa (en voxel se pelaba)
         if ident in CESPED:
             if ajustes.enabled:
                 ajustes.enabled = False

@@ -5,6 +5,7 @@ Lee SourceAssets/GranContinente/generado/agua.json (lo crea Tools/agua_mapa.py) 
     pantano y poza de la cascada), con la funcion C++ UHerramientasEditor::CopiarAlturasDesdePng;
     con {"solo_alturas": true} solo copia esas alturas y no toca el agua;
     con {"solo_poza": true} solo rehace la poza de la cascada;
+    con {"solo_colores": true} solo cambia los materiales (colores) del agua;
   - crea una zona de agua (WaterZone) que cubre todo el mapa y un oceano a Z = 0 que la llena;
   - crea un lago del plugin por cada masa de agua interior, con su color (el pantano, mas verdoso y turbio);
   - sustituye la poza de la cascada por un lago del plugin;
@@ -47,8 +48,11 @@ COLORES = {
     "lago":    dict(padre=MAT_LAGO, Absorption=(12, 170, 300, 8), Scattering=(0.9, 1.0, 1.1, 0.5)),
     "oasis":   dict(padre=MAT_LAGO, Absorption=(14, 260, 300, 8), Scattering=(0.8, 1.3, 1.3, 0.5)),
     "poza":    dict(padre=MAT_MALLA_PROPIA, Absorption=(12, 190, 320, 8), Scattering=(0.9, 1.1, 1.2, 0.5)),
-    # Pantano: agua estancada, azul verdosa oscura y turbia (no se ve el fondo aunque sea poco profunda)
-    "pantano": dict(padre=MAT_LAGO, Absorption=(2, 22, 26, 2), Scattering=(0.25, 0.75, 0.8, 0.5)),
+    # Pantano: agua estancada, oscura, verde oliva y marron, nada transparente (2026-12-05: antes se veia
+    # azul como las demas). El rojo y el verde llegan algo mas lejos que el azul -> tono marron verdoso.
+    # Ademas mas quieta: menos ondas pequenas en la superficie (escalares que contengan esas palabras).
+    "pantano": dict(padre=MAT_LAGO, Absorption=(5, 6, 1.2, 1), Scattering=(0.16, 0.15, 0.05, 0.5),
+                    escalares={"normal strength": 0.35, "foam opacity": 0.0, "foam boost": 0.0}),
 }
 PRIORIDAD = {"mar": 0, "lago": 10, "oasis": 10, "pantano": 20, "poza": 10}
 
@@ -63,6 +67,7 @@ def crear_mi(nombre, cfg, extra):
         mi = herr.create_asset("MI_Agua_%s" % nombre.capitalize(), CARPETA_MAT, unreal.MaterialInstanceConstant,
                                unreal.MaterialInstanceConstantFactoryNew())
     MEL.set_material_instance_parent(mi, padre)
+    MEL.clear_all_material_instance_parameters(mi)  # empieza de cero (se repite sin arrastrar cambios viejos)
     for p in ("Absorption", "Scattering"):
         base = MEL.get_material_instance_vector_parameter_value(padre, p)
         v = extra.get(p, cfg[p])
@@ -70,6 +75,17 @@ def crear_mi(nombre, cfg, extra):
         MEL.set_material_instance_vector_parameter_value(mi, p, color)
         hc.informar("  %s.%s: base (%.3f, %.3f, %.3f, %.3f) -> (%.3f, %.3f, %.3f)" % (
             nombre, p, base.r, base.g, base.b, base.a, color.r, color.g, color.b))
+    if cfg.get("escalares"):
+        # Factor sobre el valor del padre para cada parametro numerico cuyo nombre contenga la palabra
+        nombres = [str(n) for n in MEL.get_scalar_parameter_names(padre)]
+        hc.informar("  %s: parametros numericos del padre: %s" % (nombre, nombres))
+        for n in nombres:
+            for palabra, factor in cfg["escalares"].items():
+                if palabra in n.lower() and "speed" not in n.lower():
+                    base = MEL.get_material_instance_scalar_parameter_value(padre, n)
+                    MEL.set_material_instance_scalar_parameter_value(mi, n, base * factor)
+                    hc.informar("  %s.%s: %.3f -> %.3f" % (nombre, n, base, base * factor))
+                    break
     MEL.update_material_instance(mi)
     EAL.save_loaded_asset(mi)
     return mi
@@ -147,6 +163,12 @@ def poza(pz, esq, mi):
 
 def main():
     args = hc.argumentos()
+    if args.get("solo_colores"):
+        # Solo los materiales (colores) del agua: no toca los actores del mapa
+        extra = args.get("colores", {})
+        for k, c in COLORES.items():
+            crear_mi(k, c, extra.get(k, {}))
+        return
     with open(os.path.join(GEN, "agua.json"), encoding="utf-8") as f:
         datos = json.load(f)
     with open(os.path.join(GEN, "datos_unreal.json"), encoding="utf-8") as f:

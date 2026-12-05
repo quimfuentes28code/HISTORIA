@@ -191,6 +191,9 @@ Por origen:
   - Al añadir uno nuevo: apúntalo en `Tools/assets_fab.json` (enlace, carpeta, `obligatorio`). El aviso de inicio (`ComprobarPC.ps1 -Hook`) avisa al compañero si le falta.
   - Después: `Scripts/Python/organizar_fab.py` (lo mueve a `/Game/Assets/Fab/<nombre>`) y `Scripts/Python/preparar_texturas.py` (prepara las texturas una vez por PC; si no, se ven negras o grises).
   - Los árboles **Megaplant** (`/Game/Megaplant_Library`) no se mueven: se rompen.
+  - Los Megaplant tienen esqueleto y sus hojas son un ensamblado Nanite: necesitan `r.Nanite.Foliage=1` (ya en `Config/DefaultEngine.ini`) y se plantan con `AArbolesCelda::AnadirInstanciasEsqueleto`. Convertirlos a malla estática pierde las hojas.
+  - Choque de los troncos: `Scripts/Python/choques_arboles.py` pone cápsulas por rodajas que siguen el tronco real. Los Megaplant usan mallas invisibles en `/Game/Assets/Fab/MegaplantChoque`. Lo lanza `PrepararArboles.ps1`.
+  - Los grupos de Megaplant no deben "tickear" (ya apagado en `ArbolesCelda.cpp`): si tickean, el juego cae a 15 fps.
   - Regístralo en `ASSETS.md` con la licencia de Fab ("Fab Standard License").
 - **Meshy (IA)**: plugin Meshy. Requiere plan Pro o superior y gasta créditos: **pregunta siempre antes de generar**.
   - Exporta en FBX o GLB a `SourceAssets/Meshy/<nombre>/` e importa igual.

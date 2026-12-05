@@ -31,6 +31,7 @@ Content/Assets/Fab/
 Content/MSPresets/
 Content/Megaplant_Library/
 Content/BlackAlder/
+Content/EuropeanBeech/
 # Paquetes de Fab que se quedan donde los deja Fab (no se mueven).
 # Content/Fab/ es donde Fab mete los modelos normales (no Megascans) al pulsar "Add to project".
 Content/Fab/

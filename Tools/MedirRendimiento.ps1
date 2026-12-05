@@ -1,10 +1,11 @@
 # Mide el rendimiento del juego sin abrir el editor: arranca HISTORIA en modo juego (ventana 1920x1080),
 # sin ventana visible (-RenderOffScreen), espera, apunta la memoria de la tarjeta grafica (nvidia-smi) y los fps (CsvProfiler) y lo cierra.
 # Resultado en Saved/Historia/rendimiento.txt
-# Uso: powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/MedirRendimiento.ps1 [-Segundos 120]
+# Uso: powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/MedirRendimiento.ps1 [-Segundos 120] [-Fotogramas 3000]
 
 param(
     [int]$Segundos = 120,
+    [int]$Fotogramas = 3000,
     [string]$Extra = ''
 )
 
@@ -20,7 +21,9 @@ $proyecto = Join-Path $Raiz "HISTORIA.uproject"
 $csvDir = Join-Path $Raiz "Saved/Profiling/CSV"
 $antes = @(Get-ChildItem $csvDir -Filter *.csv -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
 
-$cmds = "CsvProfile Start"
+# Graba un numero fijo de fotogramas y guarda el archivo al acabar (si se cierra el juego antes, el archivo
+# queda a medias y solo tiene los primeros segundos de carga)
+$cmds = "CsvProfile Frames=$Fotogramas"
 $argumentos = @("`"$proyecto`"", "-game", "-windowed", "-ResX=1920", "-ResY=1080", "-nosplash", "-unattended", "-RenderOffScreen",
                 "-ExecCmds=`"$cmds`"") + ($Extra -split ' ' | Where-Object { $_ })
 $p = Start-Process -FilePath $editor -ArgumentList $argumentos -PassThru
