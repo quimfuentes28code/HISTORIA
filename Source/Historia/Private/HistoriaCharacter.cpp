@@ -3,6 +3,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -53,6 +54,11 @@ AHistoriaCharacter::AHistoriaCharacter()
 	Movimiento->bUseFlatBaseForFloorChecks = true;  // no resbala del borde de una roca
 	// Nadar: sin gravedad en el agua (la flotacion la lleva ActualizarAgua)
 	Movimiento->GetNavAgentPropertiesRef().bCanSwim = true;
+	// Agacharse (Ctrl): capsula mas baja para pasar bajo ramas y troncos; al soltar, se levanta si cabe
+	Movimiento->GetNavAgentPropertiesRef().bCanCrouch = true;
+	Movimiento->SetCrouchedHalfHeight(MediaAlturaAgachado);
+	Movimiento->MaxWalkSpeedCrouched = VelocidadAgachado;
+	Movimiento->bCanWalkOffLedgesWhenCrouching = true;
 	Movimiento->Buoyancy = 1.f;
 	Movimiento->MaxSwimSpeed = VelocidadNado;
 	Movimiento->BrakingDecelerationSwimming = 600.f;
@@ -95,6 +101,10 @@ AHistoriaCharacter::AHistoriaCharacter()
 	{
 		Cuerpo->SetSkeletalMesh(MallaAvatar.Object);
 		Cuerpo->SetAnimInstanceClass(AnimacionesAvatar.Class);
+		static ConstructorHelpers::FObjectFinder<UAnimMontage> AgachadoQuieto(TEXT("/Game/Personajes/ElCreadorMK/Animaciones/AM_Agachado_Quieto.AM_Agachado_Quieto"));
+		static ConstructorHelpers::FObjectFinder<UAnimMontage> AgachadoAndar(TEXT("/Game/Personajes/ElCreadorMK/Animaciones/AM_Agachado_Andar.AM_Agachado_Andar"));
+		MontajeAgachadoQuieto = AgachadoQuieto.Succeeded() ? AgachadoQuieto.Object : nullptr;
+		MontajeAgachadoAndar = AgachadoAndar.Succeeded() ? AgachadoAndar.Object : nullptr;
 		Cuerpo->SetRelativeLocation(FVector(0.0, 0.0, -96.0));
 		Cuerpo->SetRelativeRotation(FRotator(0.0, -90.0, 0.0));
 		bHayManiqui = true;
@@ -207,6 +217,13 @@ void AHistoriaCharacter::SiguienteFoto()
 		if (V.Num() >= 6 && FCString::Atoi(*V[5]) != 0)
 		{
 			GetCharacterMovement()->SetMovementMode(MOVE_Flying);  // foto desde el aire: se queda quieto
+		}
+		// 7o valor distinto de 0: agachado (para probar la postura); 0: de pie
+		UnCrouch();
+		if (V.Num() >= 7 && FCString::Atoi(*V[6]) != 0)
+		{
+			FTimerHandle Agacharse;
+			GetWorldTimerManager().SetTimer(Agacharse, [this]() { Crouch(); }, 2.f, false);
 		}
 		if (AController* C = GetController())
 		{
@@ -415,7 +432,8 @@ void AHistoriaCharacter::ActualizarPosturaNado(float DeltaSeconds)
 	if (!bNadando && FMath::Abs(InclinacionNado) < 0.2f)
 	{
 		InclinacionNado = 0.f;
-		Cuerpo->SetRelativeLocationAndRotation(CuerpoPosBase, CuerpoRotBase);
+		// Agachado la capsula es mas baja: el cuerpo sube lo mismo para que los pies sigan en el suelo
+		Cuerpo->SetRelativeLocationAndRotation(CuerpoPosBase + FVector(0.0, 0.0, BajadaCuerpoAgachado), CuerpoRotBase);
 		return;
 	}
 	// Gira el cuerpo alrededor del centro de la capsula
@@ -617,6 +635,75 @@ void AHistoriaCharacter::SoltarSalto()
 	PararPlaneo();
 }
 
+void AHistoriaCharacter::EmpezarBajar()
+{
+	bBajando = true;
+	// En el suelo, Ctrl agacha; volando o en el agua sigue sirviendo para bajar
+	if (!bVolando && !bNadando)
+	{
+		Crouch();
+	}
+}
+
+void AHistoriaCharacter::PararBajar()
+{
+	bBajando = false;
+	UnCrouch();  // si no cabe de pie, Unreal lo deja agachado hasta que salga del hueco
+}
+
+void AHistoriaCharacter::OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
+{
+	Super::OnStartCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
+	BajadaCuerpoAgachado = ScaledHalfHeightAdjust;
+}
+
+void AHistoriaCharacter::OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
+{
+	Super::OnEndCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
+	BajadaCuerpoAgachado = 0.f;
+}
+
+void AHistoriaCharacter::ActualizarAgachado()
+{
+	UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	if (!Anim)
+	{
+		return;
+	}
+	// Si empieza a volar o a nadar agachado, se levanta
+	if (bIsCrouched && (bVolando || bNadando))
+	{
+		UnCrouch();
+	}
+	UAnimMontage* Deseado = nullptr;
+	if (bIsCrouched)
+	{
+		const bool bAndando = GetCharacterMovement()->Velocity.Size2D() > 15.0;
+		Deseado = bAndando && MontajeAgachadoAndar ? MontajeAgachadoAndar : MontajeAgachadoQuieto;
+	}
+	if (Deseado != MontajeAgachadoActual)
+	{
+		if (MontajeAgachadoActual)
+		{
+			Anim->Montage_Stop(0.2f, MontajeAgachadoActual);
+		}
+		MontajeAgachadoActual = Deseado;
+		if (Deseado)
+		{
+			Anim->Montage_Play(Deseado, 1.f);
+			// En bucle: la seccion se repite a si misma
+			const FName Seccion = Deseado->GetSectionName(0);
+			Anim->Montage_SetNextSection(Seccion, Seccion, Deseado);
+		}
+	}
+	if (MontajeAgachadoActual == MontajeAgachadoAndar && MontajeAgachadoAndar)
+	{
+		// La animacion de andar agachado va al ritmo de la velocidad
+		const float Ritmo = FMath::Clamp(GetCharacterMovement()->Velocity.Size2D() / FMath::Max(VelocidadAgachado, 1.f), 0.4f, 1.3f);
+		Anim->Montage_SetPlayRate(MontajeAgachadoAndar, Ritmo);
+	}
+}
+
 void AHistoriaCharacter::EmpezarCorrer()
 {
 	bCorriendo = true;
@@ -695,6 +782,7 @@ void AHistoriaCharacter::Tick(float DeltaSeconds)
 	ActualizarAgua(DeltaSeconds);
 	ActualizarPosturaNado(DeltaSeconds);
 	ActualizarCuesta(DeltaSeconds);
+	ActualizarAgachado();
 
 	if (bVolando && (bSubiendo != bBajando))
 	{

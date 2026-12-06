@@ -26,7 +26,8 @@ Controles actuales:
 - WASD o stick izquierdo para moverse;
 - ratón o stick derecho para mirar;
 - Espacio o botón A para saltar (si se mantiene en el aire, planea);
-- Shift o gatillo izquierdo para correr.
+- Shift o gatillo izquierdo para correr;
+- Ctrl para agacharse (en el agua, bucear).
 
 ## Arquitectura
 

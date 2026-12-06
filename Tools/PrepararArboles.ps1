@@ -87,7 +87,11 @@ Write-Host "==> Preparando los materiales de plantas para el juego (si no, salen
 
 $plantados = [int](& python Tools/arboles_locales.py --contar)
 if (-not $Plantar -and $plantados -gt 0) {
-    Write-Host "==> Arboles lejanos (version simple que se ve hasta el horizonte)"
+    Write-Host "==> Fotos de cada arbol para los arboles lejanos (impostores)"
+    & "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/fotos_impostores.py
+    & python -c "import numpy, cv2" 2>$null
+    if ($LASTEXITCODE -ne 0) { & python -m pip install --quiet numpy opencv-python-headless }
+    & python Tools/componer_impostores.py
     & "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/arboles_lejanos.py
     & python Tools/arboles_locales.py
     Write-Host "[OK] Arboles, rocas y suelo listos ($plantados trozos de arboles plantados)."
@@ -101,7 +105,9 @@ if ($LASTEXITCODE -ne 0) { throw "Fallo arboles_mapa.py" }
 
 Write-Host "==> Plantando los arboles en L_GranContinente"
 & "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/colocar_arboles_mapa.py
-Write-Host "==> Arboles lejanos (version simple que se ve hasta el horizonte)"
+Write-Host "==> Fotos de cada arbol para los arboles lejanos (impostores)"
+& "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/fotos_impostores.py
+& python Tools/componer_impostores.py
 & "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/arboles_lejanos.py
 & python Tools/arboles_locales.py
 Write-Host "[OK] Arboles plantados."

@@ -16,6 +16,7 @@ class UInputMappingContext;
  * - WASD / stick izquierdo: moverse.      Raton / stick derecho: mirar.
  * - Espacio / boton A: saltar. Mantener Espacio en el aire: planear.
  * - Shift / gatillo izquierdo: correr.
+ * - Ctrl / boton B: agacharse (pasar por debajo de ramas y troncos bajos). Volando o buceando: bajar.
  * - V / boton Y: modo vuelo (para recorrer el mapa). Volando: Espacio sube, Ctrl baja, Shift va muy rapido.
  * - M / boton Vista: abrir o cerrar el mapa del mundo.
  * Los controles se crean en C++ (sin assets de Enhanced Input), para que no haya binarios que fusionar.
@@ -138,8 +139,22 @@ private:
 
 	void CambiarVuelo();
 	void CambiarMapa();
-	void EmpezarBajar() { bBajando = true; }
-	void PararBajar() { bBajando = false; }
+	void EmpezarBajar();
+	void PararBajar();
+	void ActualizarAgachado();
+
+	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
+	virtual void OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
+
+	/** Postura agachada (las crea Scripts/Python/animaciones_agachado.py); si no existen, solo baja la capsula */
+	UPROPERTY()
+	TObjectPtr<class UAnimMontage> MontajeAgachadoQuieto;
+
+	UPROPERTY()
+	TObjectPtr<class UAnimMontage> MontajeAgachadoAndar;
+
+	TObjectPtr<UAnimMontage> MontajeAgachadoActual;
+	float BajadaCuerpoAgachado = 0.f;
 
 	void EmpezarPlaneo();
 	void PararPlaneo();
@@ -204,6 +219,13 @@ private:
 	bool bVolando = false;
 	bool bSubiendo = false;
 	bool bBajando = false;
+
+	/** Mitad de la altura de la capsula agachado (de pie: 96): cabe por huecos de ~1,15 m */
+	UPROPERTY(EditAnywhere, Category = "Historia|Movimiento")
+	float MediaAlturaAgachado = 58.f;
+
+	UPROPERTY(EditAnywhere, Category = "Historia|Movimiento")
+	float VelocidadAgachado = 220.f;
 	bool bMapaAbierto = false;
 	bool bPlaneando = false;
 	bool bCorriendo = false;

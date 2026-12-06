@@ -12,6 +12,7 @@ y anade los lejanos a todos los trozos de arboles de L_GranContinente (AArbolesC
 Argumentos (JSON, opcionales): {"uno_de_cada": 2, "fin_m": 30000, "solo_assets": false}
 """
 
+import math
 import os
 import sys
 
@@ -225,6 +226,219 @@ def crear_assets():
     return {k: mallas["%s_%s" % (f, c)] for k, f, c in TABLA}
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# Impostores (2026-12-06): en vez de conos y bolas, laminas cruzadas con fotos del propio arbol (como SpeedTree).
+# Fotos: Scripts/Python/fotos_impostores.py; atlas: Tools/componer_impostores.py (en Saved/Historia/impostores).
+# Malla: 3 laminas verticales (0, 60 y 120 grados; cada cara muestra la foto de su lado) y una horizontal con la
+# foto desde arriba. El material elige la foto segun desde que lado se mire la lamina.
+# ---------------------------------------------------------------------------------------------------------------
+IMPOSTORES = os.path.join(RAIZ, "Saved", "Historia", "impostores")
+
+
+def importar_textura(png, nombre, srgb):
+    ruta = CARPETA + "/" + nombre
+    t = unreal.AssetImportTask()
+    t.filename = png
+    t.destination_path = CARPETA
+    t.destination_name = nombre
+    t.automated = True
+    t.replace_existing = True
+    t.save = False
+    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([t])
+    tex = EAL.load_asset(ruta)
+    if not tex:
+        return None
+    tex.set_editor_property("srgb", srgb)
+    tex.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_WORLD)
+    tex.set_editor_property("address_x", unreal.TextureAddress.TA_CLAMP)
+    tex.set_editor_property("address_y", unreal.TextureAddress.TA_CLAMP)
+    EAL.save_loaded_asset(tex)
+    return tex
+
+
+def material_impostor(tex_c, tex_n):
+    """tex_c / tex_n: texturas por defecto (la de normales tiene que ser lineal, si no el material no compila)."""
+    ruta = CARPETA + "/M_Impostor"
+    if EAL.does_asset_exist(ruta):
+        EAL.delete_asset(ruta)
+    m = unreal.AssetToolsHelpers.get_asset_tools().create_asset("M_Impostor", CARPETA, unreal.Material,
+                                                                 unreal.MaterialFactoryNew())
+
+    def e(clase, x, y, **props):
+        n = expr(m, clase, x, y)
+        for k, v in props.items():
+            n.set_editor_property(k, v)
+        return n
+
+    def c(a, sa, b, sb):
+        MEL.connect_material_expressions(a, sa, b, sb)
+
+    def op(clase, a, b, x, y, sa="", sb=""):
+        n = e(clase, x, y)
+        c(a, sa, n, "A")
+        c(b, sb, n, "B")
+        return n
+
+    def k(v, x, y):
+        return e(unreal.MaterialExpressionConstant, x, y, r=v)
+
+    def mascara(n, canales, x, y):
+        r = e(unreal.MaterialExpressionComponentMask, x, y, r="r" in canales, g="g" in canales, b="b" in canales,
+              a="a" in canales)
+        c(n, "", r, "")
+        return r
+
+    uv0 = e(unreal.MaterialExpressionTextureCoordinate, -2200, 0, coordinate_index=0)
+    uv1 = e(unreal.MaterialExpressionTextureCoordinate, -2200, 200, coordinate_index=1)  # foto de cada cara
+    uv2 = e(unreal.MaterialExpressionTextureCoordinate, -2200, 400, coordinate_index=2)  # hacia donde mira la lamina
+    u, v = mascara(uv0, "r", -2000, 0), mascara(uv0, "g", -2000, 80)
+    delante, detras = mascara(uv1, "r", -2000, 200), mascara(uv1, "g", -2000, 280)
+    # Lado desde el que se mira: direccion a la camara (en el espacio del arbol) contra el frente de la lamina
+    cam = e(unreal.MaterialExpressionCameraVectorWS, -2200, 600)
+    cam_l = e(unreal.MaterialExpressionTransform, -2000, 600,
+              transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD,
+              transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_LOCAL)
+    c(cam, "", cam_l, "")
+    frente = op(unreal.MaterialExpressionDotProduct, mascara(cam_l, "rg", -1850, 600), uv2, -1700, 500)
+    lado = e(unreal.MaterialExpressionSaturate, -1450, 500)
+    c(op(unreal.MaterialExpressionMultiply, frente, k(10000.0, -1700, 650), -1550, 500), "", lado, "")
+    foto = e(unreal.MaterialExpressionLinearInterpolate, -1300, 200)
+    c(detras, "", foto, "A")
+    c(delante, "", foto, "B")
+    c(lado, "", foto, "Alpha")
+    u_inv = e(unreal.MaterialExpressionOneMinus, -1800, -60)
+    c(u, "", u_inv, "")
+    u2 = e(unreal.MaterialExpressionLinearInterpolate, -1300, 0)
+    c(u_inv, "", u2, "A")
+    c(u, "", u2, "B")
+    c(lado, "", u2, "Alpha")
+    col = op(unreal.MaterialExpressionFmod, foto, k(4.0, -1300, 320), -1150, 200)
+    fila = e(unreal.MaterialExpressionFloor, -1000, 300)
+    c(op(unreal.MaterialExpressionDivide, foto, k(4.0, -1150, 420), -1150, 350), "", fila, "")
+    au = op(unreal.MaterialExpressionDivide, op(unreal.MaterialExpressionAdd, col, u2, -1000, 100), k(4.0, -1000, 0), -850, 100)
+    av = op(unreal.MaterialExpressionDivide, op(unreal.MaterialExpressionAdd, fila, v, -850, 300), k(2.0, -850, 400), -700, 300)
+    uv = op(unreal.MaterialExpressionAppendVector, au, av, -550, 200)
+    tc = e(unreal.MaterialExpressionTextureSampleParameter2D, -400, 0, parameter_name="Color",
+           sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, texture=tex_c)
+    c(uv, "", tc, "UVs")
+    tn = e(unreal.MaterialExpressionTextureSampleParameter2D, -400, 300, parameter_name="Normal",
+           sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR, texture=tex_n)
+    c(uv, "", tn, "UVs")
+    var = e(unreal.MaterialExpressionLinearInterpolate, -250, -150, const_a=0.85, const_b=1.1)
+    c(e(unreal.MaterialExpressionPerInstanceRandom, -400, -150), "", var, "Alpha")
+    base = op(unreal.MaterialExpressionMultiply, tc, var, -100, 0, "RGB", "")
+    MEL.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    # normales de la foto (del arbol, de 0..1 a -1..1) pasadas al mundo segun el giro de cada copia
+    n = op(unreal.MaterialExpressionSubtract, op(unreal.MaterialExpressionMultiply, tn, k(2.0, -250, 400), -150, 300, "RGB", ""),
+           k(1.0, -150, 420), -50, 300)
+    n_w = e(unreal.MaterialExpressionTransform, 100, 300,
+            transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL,
+            transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+    c(n, "", n_w, "")
+    MEL.connect_material_property(n_w, "", unreal.MaterialProperty.MP_NORMAL)
+    m.set_editor_property("tangent_space_normal", False)
+    MEL.connect_material_property(k(0.85, 100, 500), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(k(0.25, 100, 560), "", unreal.MaterialProperty.MP_SPECULAR)
+    # de cerca se recorta (ahi ya esta el arbol de verdad)
+    prof = e(unreal.MaterialExpressionPixelDepth, -400, 700)
+    r2 = e(unreal.MaterialExpressionSubtract, -250, 700, const_b=CERCA_CM)
+    c(prof, "", r2, "A")
+    d2 = e(unreal.MaterialExpressionDivide, -100, 700, const_b=TRANSICION_CM)
+    c(r2, "", d2, "A")
+    s2 = e(unreal.MaterialExpressionSaturate, 50, 700)
+    c(d2, "", s2, "")
+    MEL.connect_material_property(op(unreal.MaterialExpressionMultiply, tc, s2, 200, 650, "A", ""), "",
+                                  unreal.MaterialProperty.MP_OPACITY_MASK)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    m.set_editor_property("opacity_mask_clip_value", 0.45)
+    m.set_editor_property("two_sided", True)
+    for prop in ("used_with_instanced_static_meshes", "used_with_nanite"):
+        try:
+            m.set_editor_property(prop, True)
+        except Exception:  # noqa: BLE001
+            pass
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+    return m
+
+
+def malla_impostor():
+    """Laminas de 1 m de ancho y 1 m de alto, base en Z = 0 (la copia se escala al tamano del arbol)."""
+    V, U0, U1, U2, T = [], [], [], [], []
+
+    def lamina(esquinas, uvs, fotos, normal):
+        b = len(V)
+        V.extend(esquinas)
+        U0.extend(uvs)
+        U1.extend([fotos] * 4)
+        U2.extend([normal] * 4)
+        T.extend([(b, b + 1, b + 2), (b, b + 2, b + 3)])
+
+    for i in range(3):
+        a = math.radians(i * 60.0)
+        rx, ry = math.sin(a) * 50.0, -math.cos(a) * 50.0     # derecha en la foto de este lado
+        lamina([(-rx, -ry, 100.0), (rx, ry, 100.0), (rx, ry, 0.0), (-rx, -ry, 0.0)],
+               [(0, 0), (1, 0), (1, 1), (0, 1)], (float(i), float(i + 3)), (math.cos(a), math.sin(a)))
+    # desde arriba: en la foto, derecha = +Y y arriba = +X
+    z = 55.0
+    lamina([(50.0, -50.0, z), (50.0, 50.0, z), (-50.0, 50.0, z), (-50.0, -50.0, z)],
+           [(0, 0), (1, 0), (1, 1), (0, 1)], (6.0, 6.0), (0.0, 0.0))
+    dm = unreal.DynamicMesh()
+    buf = unreal.GeometryScriptSimpleMeshBuffers()
+    buf.set_editor_property("vertices", [unreal.Vector(*p) for p in V])
+    buf.set_editor_property("uv0", [unreal.Vector2D(*p) for p in U0])
+    buf.set_editor_property("uv1", [unreal.Vector2D(*p) for p in U1])
+    buf.set_editor_property("uv2", [unreal.Vector2D(*p) for p in U2])
+    buf.set_editor_property("triangles", [unreal.IntVector(*t) for t in T])
+    unreal.GeometryScript_MeshEdits.append_buffers_to_mesh(dm, buf, 0, False)
+    unreal.GeometryScript_Normals.recompute_normals(dm, unreal.GeometryScriptCalculateNormalsOptions())
+    return dm
+
+
+SUSTITUTOS = {
+    "fir_tree_01": ["Tree_Norway_Spruce"], "pine_tree_01": ["Tree_Baltic_Pine", "Tree_Norway_Spruce"],
+    "fir_sapling_medium": ["Tree_Norway_Spruce"], "pine_sapling_medium": ["Tree_Baltic_Pine", "Tree_Norway_Spruce"],
+    "EuropeanBeech": ["Tree_Hornbeam", "BlackAlder"], "searsia_burchellii": ["tree_small_02", "island_tree_0"],
+    "BlackAlder": ["Tree_Hornbeam"], "Tree_Hornbeam": ["BlackAlder"],
+}
+
+
+def crear_impostores():
+    """Clave de especie -> malla impostor, para las especies que tengan atlas en este PC."""
+    if not os.path.isdir(IMPOSTORES):
+        return {}
+    m = None
+    dm = None
+    salida = {}
+    for clave, _, _ in TABLA:
+        png_c = os.path.join(IMPOSTORES, "T_Imp_%s_C.png" % clave)
+        png_n = os.path.join(IMPOSTORES, "T_Imp_%s_N.png" % clave)
+        if not (os.path.exists(png_c) and os.path.exists(png_n)):
+            continue
+        tc = importar_textura(png_c, "T_Imp_%s_C" % clave, True)
+        tn = importar_textura(png_n, "T_Imp_%s_N" % clave, False)
+        if m is None:
+            m = material_impostor(tc, tn)
+            dm = malla_impostor()
+        ruta_mi = "%s/MI_Imp_%s" % (CARPETA, clave)
+        mi = EAL.load_asset(ruta_mi) if EAL.does_asset_exist(ruta_mi) else unreal.AssetToolsHelpers.get_asset_tools().create_asset(
+            "MI_Imp_" + clave, CARPETA, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        MEL.set_material_instance_parent(mi, m)
+        MEL.set_material_instance_texture_parameter_value(mi, "Color", tc)
+        MEL.set_material_instance_texture_parameter_value(mi, "Normal", tn)
+        MEL.update_material_instance(mi)
+        EAL.save_loaded_asset(mi)
+        salida[clave] = crear_malla("Imp_" + clave, dm, mi)
+    # Especies sin modelo en este PC: la foto de otra parecida (mejor que una forma redonda)
+    for clave, otras in SUSTITUTOS.items():
+        if clave not in salida:
+            for o in otras:
+                if o in salida:
+                    salida[clave] = salida[o]
+                    break
+    return salida
+
+
 def aplicar(tabla, uno_de_cada, fin_cm):
     total = 0
     trozos = 0
@@ -242,6 +456,10 @@ def main():
     a = hc.argumentos()
     tabla = crear_assets()
     hc.informar("Formas lejanas: %d modelos de arbol" % len(tabla))
+    if not a.get("sin_impostores"):
+        imp = crear_impostores()
+        tabla.update(imp)
+        hc.informar("Con fotos (impostores): %d especies; el resto, formas sencillas" % len(imp))
     if a.get("solo_assets"):
         return
     if not hc.abrir_mapa(RUTA_MAPA):

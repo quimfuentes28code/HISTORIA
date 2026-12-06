@@ -42,6 +42,9 @@ CORTEZA = ("bark", "trunk", "wood", "corteza", "tronco", "stem", "log")
 HOJAS = ("leaf", "leaves", "foliage", "needle", "twig", "frond", "flower", "blossom", "billboard", "card", "atlas")
 TRIANGULOS = 3000          # triangulos de la corteza simplificada (choque)
 TRIANGULOS_MIN = 400
+# Arboles que se plantan muy grandes (x3 a x4,5) y tienen ramas bajas por las que se pasa por debajo: con 3000
+# triangulos la corteza simplificada engordaba decimetros y tapaba los huecos. Estos casi sin simplificar.
+TRIANGULOS_GRANDES = {"island_tree": 20000, "jacaranda_tree": 12000, "dead_tree_trunk": 8000}
 
 
 def _q(lib, *nombres):
@@ -102,7 +105,8 @@ def corteza(malla):
     except Exception:  # noqa: BLE001
         pass
     antes = dm.get_triangle_count()
-    objetivo = max(TRIANGULOS_MIN, min(TRIANGULOS, antes))
+    tope = next((v for k, v in TRIANGULOS_GRANDES.items() if k in malla.get_name()), TRIANGULOS)
+    objetivo = max(TRIANGULOS_MIN, min(tope, antes))
     if antes > objetivo:
         op = unreal.GeometryScriptSimplifyMeshOptions()
         try:
