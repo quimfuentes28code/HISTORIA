@@ -311,14 +311,14 @@ def crear_material(cfg, texturas, pesos, color_biomas, tam_cm, lg=None, variante
         grietas = g.saturar(g.mul(g.resta(g.mul(r1, r2), g.constante(0.04)), g.constante(9.0)))
         grietas = g.resta(g.constante(1.0), grietas)                      # brilla entre las placas de costra
         fundida = g.rampa(m_lava, 0.9, 0.98)                              # lago del crater: todo fundido
-        brillo_l = g.saturar(g.suma(g.mul(grietas, g.rampa(m_lava, 0.25, 0.7)), fundida))
+        brillo_l = g.saturar(g.suma(g.mul(grietas, g.rampa(m_lava, 0.4, 0.75)), fundida))   # < 0,4: roca volcanica sin brillo
         pulso = g.suma(g.constante(0.85), g.mul(r2, g.constante(0.3)))
         emisivo = g.mul(g.mul(g.vector("ColorLava", (1.0, 0.22, 0.02, 1.0)), g.escalar("BrilloLava", 0.6), "RGB", ""),
                         g.mul(brillo_l, pulso))
         MEL.connect_material_property(emisivo, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
         costra = g.constante3((0.025, 0.02, 0.018))
-        final = g.lerp(final, costra, g.rampa(m_lava, 0.15, 0.5))
-        rugosidad = g.lerp(rugosidad, g.constante(0.55), g.rampa(m_lava, 0.15, 0.5))
+        final = g.lerp(final, costra, g.rampa(m_lava, 0.08, 0.3))
+        rugosidad = g.lerp(rugosidad, g.constante(0.55), g.rampa(m_lava, 0.08, 0.3))
     MEL.connect_material_property(final, "", unreal.MaterialProperty.MP_BASE_COLOR)
 
     # Flores y piedras: flores en la hierba; piedras donde la textura tiene roca (hierba rocosa, roca, roca roja)

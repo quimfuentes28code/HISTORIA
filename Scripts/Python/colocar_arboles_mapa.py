@@ -74,7 +74,7 @@ for _r in ROCAS:
     ESPECIES[_r] = (PH + _r, None, True)
 DIST_ROCA = (60000.0, 80000.0)
 # Distancias (cm) a las que empiezan a desvanecerse y desaparecen (tambien cuentan desde el aire, al planear)
-DIST_ARBOL = (95000.0, 115000.0)
+DIST_ARBOL = (130000.0, 150000.0)  # igual que REALES_M de arboles_lejanos.py
 DIST_ARBUSTO = (35000.0, 45000.0)
 # Tamano extra por especie, para alturas reales (medidas de los modelos con Scripts/Python/_medir_arboles.py):
 # pino y abeto adultos 18-25 m, pinos y abetos jovenes 10-15 m, cerezo (jacaranda) ~10 m, jungla 10-20 m,

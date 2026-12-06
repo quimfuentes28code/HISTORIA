@@ -156,6 +156,20 @@ private:
 	TObjectPtr<UAnimMontage> MontajeAgachadoActual;
 	float BajadaCuerpoAgachado = 0.f;
 
+	// --- Pies en el suelo: sobre troncos redondos, bordes y cuestas la capsula se apoya con su borde y los pies
+	// quedarian en el aire. Cada fotograma se mira el suelo real bajo cada pie y el cuerpo baja lo que falte. ---
+	void ActualizarPies(float DeltaSeconds);
+	FName HuesoPieIzq;
+	FName HuesoPieDer;
+	bool bHuesosPieBuscados = false;
+	/** Altura de la suela bajo el hueso del pie (cm), medida en la postura de reposo */
+	float AlturaSuela = -1.f;
+	/** Lo que se baja el cuerpo ahora (cm, negativo = abajo) */
+	float BajadaPies = 0.f;
+	/** Lo maximo que se baja el cuerpo para apoyar los pies (cm) */
+	UPROPERTY(EditAnywhere, Category = "Historia|Movimiento")
+	float BajadaPiesMax = 40.f;
+
 	void EmpezarPlaneo();
 	void PararPlaneo();
 

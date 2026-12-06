@@ -27,6 +27,7 @@ CARPETA = "/Game/Assets/Fab/ArbolesLejanos"
 MEL = unreal.MaterialEditingLibrary
 EAL = unreal.EditorAssetLibrary
 
+REALES_M = 1500.0       # hasta aqui se ven los arboles de verdad (se desvanecen en los ultimos 200 m)
 CERCA_CM = 85000.0      # a esta distancia de la camara el lejano ya no se ve (encogido del todo)
 TRANSICION_CM = 15000.0  # y aqui ya tiene su tamano entero (los arboles reales se desvanecen de 950 a 1150 m)
 
@@ -53,6 +54,20 @@ TABLA = [
     ("jacaranda_tree", "copa", "verde"), ("searsia_burchellii", "copa", "claro"),
 ]
 
+
+
+# Borra las laminas vistas de canto; la de arriba solo se ve mirando desde arriba (N = frente de la lamina)
+CODIGO_CANTO = """float arriba = 1.0 - saturate(length(N) * 4.0);
+float lado = saturate((abs(dot(CamL.xy, N)) - 0.3) / 0.3);
+float techo = saturate((abs(CamL.z) - 0.55) / 0.25);
+return lerp(lado, techo, arriba);"""
+
+
+def entrada(nombre):
+    """Entrada con nombre de un nodo Custom (HLSL)."""
+    ci = unreal.CustomInput()
+    ci.set_editor_property("input_name", nombre)
+    return ci
 
 def expr(m, clase, x, y):
     return MEL.create_material_expression(m, clase, x, y)
@@ -252,6 +267,12 @@ def importar_textura(png, nombre, srgb):
     tex.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_WORLD)
     tex.set_editor_property("address_x", unreal.TextureAddress.TA_CLAMP)
     tex.set_editor_property("address_y", unreal.TextureAddress.TA_CLAMP)
+    # Que de lejos (texturas pequenas) la copa no se adelgace ni se vuelva un borron
+    try:
+        tex.set_editor_property("do_scale_mips_for_alpha_coverage", True)
+        tex.set_editor_property("alpha_coverage_thresholds", unreal.Vector4(0.0, 0.0, 0.0, 0.45))
+    except Exception:  # noqa: BLE001
+        pass
     EAL.save_loaded_asset(tex)
     return tex
 
@@ -347,7 +368,15 @@ def material_impostor(tex_c, tex_n):
     c(r2, "", d2, "A")
     s2 = e(unreal.MaterialExpressionSaturate, 50, 700)
     c(d2, "", s2, "")
-    MEL.connect_material_property(op(unreal.MaterialExpressionMultiply, tc, s2, 200, 650, "A", ""), "",
+    # Laminas de canto (se verian como rayas o bloques): se borran; la de arriba solo se ve mirando desde arriba
+    canto = e(unreal.MaterialExpressionCustom, -100, 850, output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1,
+              description="CantoLaminas",
+              code=CODIGO_CANTO,
+              inputs=[entrada("CamL"), entrada("N")])
+    c(cam_l, "", canto, "CamL")
+    c(uv2, "", canto, "N")
+    vis = op(unreal.MaterialExpressionMultiply, s2, canto, 100, 800)
+    MEL.connect_material_property(op(unreal.MaterialExpressionMultiply, tc, vis, 200, 650, "A", ""), "",
                                   unreal.MaterialProperty.MP_OPACITY_MASK)
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
     m.set_editor_property("opacity_mask_clip_value", 0.45)
@@ -453,7 +482,10 @@ def aplicar(tabla, uno_de_cada, fin_cm):
 
 
 def main():
+    global CERCA_CM
     a = hc.argumentos()
+    reales_cm = float(a.get("arboles_reales_m", REALES_M)) * 100.0
+    CERCA_CM = reales_cm - 30000.0   # el lejano aparece mientras el de verdad se desvanece
     tabla = crear_assets()
     hc.informar("Formas lejanas: %d modelos de arbol" % len(tabla))
     if not a.get("sin_impostores"):
@@ -464,6 +496,9 @@ def main():
         return
     if not hc.abrir_mapa(RUTA_MAPA):
         return
+    grupos = sum(c.cambiar_distancia_arboles(reales_cm - 20000.0, reales_cm, 50000.0)
+                 for c in hc.actores().get_all_level_actors() if isinstance(c, unreal.ArbolesCelda))
+    hc.informar("Arboles de verdad hasta %.0f m (%d grupos)" % (reales_cm / 100.0, grupos))
     aplicar(tabla, int(a.get("uno_de_cada", 2)), float(a.get("fin_m", 30000)) * 100.0)
     hc.guardar_todo()
 

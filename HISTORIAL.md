@@ -3,6 +3,15 @@
 Cada vez que se sube un cambio a GitHub se añade aquí una versión nueva, arriba del todo, con lo que cambia para quien juega.
 La más reciente va primero. Entre paréntesis, el código del commit en GitHub.
 
+## Versión 0.15 · 6 de diciembre de 2026
+**Lava de verdad, terreno repasado y árboles bien plantados**
+- La lava baja por cauces excavados en la montaña, siempre cuesta abajo, entre orillas de roca volcánica oscura. Ya no es una lámina flotando: es una corriente espesa con placas de costra que se mueven (más rápido por el centro), grietas que brillan más o menos según lo caliente que está y bordes más fríos y oscuros.
+- Repaso de todo el mapa: se han redondeado las crestas en "dientes de sierra" y los pinchos de las laderas. Las costas, el mar y las montañas torre no se tocan.
+- La sombra de las montañas sobre el agua ya tiene el borde suave, sin escalones.
+- Todos los árboles y rocas se han vuelto a plantar en el suelo real: ya no flota ninguno.
+- Los pies del personaje se apoyan de verdad en troncos y cuestas (ya no se queda flotando encima), y su cuerpo choca algo más ajustado.
+- Árboles lejanos mejores: los árboles de verdad se ven hasta 1,5 km, y las fotos de los más lejanos tienen luz y sombra, así que ya no parecen recortes planos.
+
 ## Versión 0.14 · 6 de diciembre de 2026 (`54966a8`)
 **Agacharse y árboles lejanos de verdad**
 - Agacharse con Ctrl: el personaje se encoge, anda despacio agachado y cabe por debajo de troncos y ramas bajas.

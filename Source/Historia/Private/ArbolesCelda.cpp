@@ -8,6 +8,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
+#include "LandscapeProxy.h"
 #include "TimerManager.h"
 #include "UObject/Package.h"
 
@@ -265,6 +266,182 @@ void AArbolesCelda::ApuntarColision()
 	{
 		ColisionDeseada.Add(G && G->GetCollisionEnabled() != ECollisionEnabled::NoCollision);
 	}
+}
+
+namespace
+{
+	// Radio (cm, con escala 1) alrededor de la base donde se mira el suelo al plantar
+	constexpr double RadioBasePegar = 40.0;
+
+	// Altura del Landscape en (X, Y), ignorando todo lo demas (arboles, rocas, agua). false si no hay suelo.
+	bool AlturaSuelo(UWorld* Mundo, double X, double Y, double ZRef, double& OutZ)
+	{
+		TArray<FHitResult> Golpes;
+		FCollisionObjectQueryParams Tipos(ECC_WorldStatic);
+		FCollisionQueryParams Param(TEXT("PegarAlSuelo"), true);
+		Mundo->LineTraceMultiByObjectType(Golpes, FVector(X, Y, ZRef + 50000.0), FVector(X, Y, ZRef - 50000.0), Tipos, Param);
+		for (const FHitResult& G : Golpes)
+		{
+			if (Cast<ALandscapeProxy>(G.GetActor()))
+			{
+				OutZ = G.ImpactPoint.Z;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// Nueva Z de la base de una copia (Z actual, posicion y escala); devuelve false si no hay que moverla
+	bool NuevaAltura(UWorld* Mundo, const FVector& P, double Escala, double Radio, double Hundir, double EnterradoMax, double& OutZ)
+	{
+		double Centro = 0.0;
+		if (!AlturaSuelo(Mundo, P.X, P.Y, P.Z, Centro))
+		{
+			return false;
+		}
+		double Minimo = Centro;
+		const double R = FMath::Clamp(Radio * Escala, 20.0, 150.0);
+		for (int32 k = 0; k < 6; ++k)
+		{
+			const double A = k * UE_DOUBLE_PI / 3.0;
+			double Z = 0.0;
+			if (AlturaSuelo(Mundo, P.X + FMath::Cos(A) * R, P.Y + FMath::Sin(A) * R, P.Z, Z))
+			{
+				Minimo = FMath::Min(Minimo, Z);
+			}
+		}
+		const double Objetivo = Minimo - Hundir * Escala;
+		if (P.Z > Objetivo + 2.0)                            // flota (aunque sea un poco)
+		{
+			OutZ = Objetivo;
+			return true;
+		}
+		if (P.Z < Centro - EnterradoMax * FMath::Max(1.0, Escala))   // demasiado enterrado
+		{
+			OutZ = Objetivo;
+			return true;
+		}
+		return false;
+	}
+}
+
+int32 AArbolesCelda::PegarAlSuelo(float Hundir, float EnterradoMax)
+{
+	UWorld* Mundo = GetWorld();
+	if (!Mundo)
+	{
+		return 0;
+	}
+	int32 Movidos = 0;
+	const FTransform Actor = GetActorTransform();
+	for (UHierarchicalInstancedStaticMeshComponent* G : Grupos)
+	{
+		if (!G || EsLejano(G) || !G->GetStaticMesh() || G->GetInstanceCount() == 0)
+		{
+			continue;
+		}
+		const FString Nombre = G->GetStaticMesh()->GetName();
+		if (Nombre == TEXT("Cylinder"))
+		{
+			continue;  // cilindros de choque antiguos (estan desplazados hacia arriba): se dejan
+		}
+		// Radio de la base igual para todos: asi el tronco invisible de choque se mueve igual que su arbol
+		const double Radio = RadioBasePegar;
+		TArray<FTransform> Nuevas;
+		Nuevas.SetNum(G->GetInstanceCount());
+		bool bCambio = false;
+		for (int32 i = 0; i < Nuevas.Num(); ++i)
+		{
+			FTransform T;
+			G->GetInstanceTransform(i, T, true);
+			double Z = 0.0;
+			if (NuevaAltura(Mundo, T.GetLocation(), T.GetScale3D().Z, Radio, Hundir, EnterradoMax, Z))
+			{
+				T.SetLocation(FVector(T.GetLocation().X, T.GetLocation().Y, Z));
+				bCambio = true;
+				++Movidos;
+			}
+			Nuevas[i] = T;
+		}
+		if (bCambio)
+		{
+			Modify();
+			G->Modify();
+			G->BatchUpdateInstancesTransforms(0, Nuevas, true, true, true);
+		}
+	}
+	for (UInstancedSkinnedMeshComponent* G : GruposEsqueleto)
+	{
+		if (!G || !G->GetSkinnedAsset())
+		{
+			continue;
+		}
+		const double Radio = RadioBasePegar;
+		const int32 N = G->GetInstanceCount();
+		bool bCambio = false;
+		for (int32 i = 0; i < N; ++i)
+		{
+			const FPrimitiveInstanceId Id = G->GetInstanceId(i);
+			FTransform T;
+			if (!G->GetInstanceTransform(Id, T, true))
+			{
+				continue;
+			}
+			double Z = 0.0;
+			if (NuevaAltura(Mundo, T.GetLocation(), T.GetScale3D().Z, Radio, Hundir, EnterradoMax, Z))
+			{
+				if (!bCambio)
+				{
+					Modify();
+					G->Modify();
+					bCambio = true;
+				}
+				T.SetLocation(FVector(T.GetLocation().X, T.GetLocation().Y, Z));
+				G->SetInstanceTransform(Id, T, true);
+				++Movidos;
+			}
+		}
+		if (bCambio)
+		{
+			G->MarkRenderStateDirty();
+		}
+	}
+	Caja = FBox(ForceInit);
+	return Movidos;
+}
+
+int32 AArbolesCelda::CambiarDistanciaArboles(float DistanciaInicioDesvanecer, float DistanciaFin, float SoloSiFinMayorQue)
+{
+	int32 Cambiados = 0;
+	for (UHierarchicalInstancedStaticMeshComponent* G : Grupos)
+	{
+		if (!G || EsLejano(G) || G->ComponentHasTag(EtiquetaSoloChoque) || (float)G->InstanceEndCullDistance <= SoloSiFinMayorQue)
+		{
+			continue;
+		}
+		Modify();
+		G->Modify();
+		G->SetCullDistances((int32)DistanciaInicioDesvanecer, (int32)DistanciaFin);
+		++Cambiados;
+	}
+	for (UInstancedSkinnedMeshComponent* G : GruposEsqueleto)
+	{
+		int32 Inicio = 0, Fin = 0;
+		if (G)
+		{
+			G->GetCullDistances(Inicio, Fin);
+		}
+		if (!G || (float)Fin <= SoloSiFinMayorQue)
+		{
+			continue;
+		}
+		Modify();
+		G->Modify();
+		G->SetCullDistances((int32)DistanciaInicioDesvanecer, (int32)DistanciaFin);
+		++Cambiados;
+	}
+	CalcularDistanciaDibujo();
+	return Cambiados;
 }
 
 void AArbolesCelda::CalcularDistanciaDibujo()

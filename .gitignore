@@ -173,3 +173,6 @@ SourceAssets/GranContinente/generado/*_sin_nieve_pinar.*
 SourceAssets/GranContinente/generado/capas/*_sin_nieve_pinar.png
 SourceAssets/GranContinente/generado/vistas/
 *_sin_roca_torres.png
+# Copias intermedias de Tools/repaso_terreno.py (30 MB cada una; la "sin repaso" es el mapa de alturas del commit e04ad08)
+SourceAssets/GranContinente/generado/GranContinente_Alturas_sin_repaso_*.png
+SourceAssets/GranContinente/generado/GranContinente_Alturas_sin_cauces_*.png

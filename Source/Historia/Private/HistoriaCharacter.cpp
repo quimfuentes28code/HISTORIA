@@ -32,7 +32,8 @@ AHistoriaCharacter::AHistoriaCharacter()
 {
 	PrimaryActorTick.bCanEverTick = true;
 
-	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.f);
+	// Capsula del tamano del cuerpo (antes 42 de radio: sobre troncos redondos se apoyaba con el borde y flotaba)
+	GetCapsuleComponent()->InitCapsuleSize(34.f, 96.f);
 
 	// La camara gira con el raton; el personaje se orienta hacia donde camina.
 	bUseControllerRotationPitch = false;
@@ -433,13 +434,94 @@ void AHistoriaCharacter::ActualizarPosturaNado(float DeltaSeconds)
 	{
 		InclinacionNado = 0.f;
 		// Agachado la capsula es mas baja: el cuerpo sube lo mismo para que los pies sigan en el suelo
-		Cuerpo->SetRelativeLocationAndRotation(CuerpoPosBase + FVector(0.0, 0.0, BajadaCuerpoAgachado), CuerpoRotBase);
+		Cuerpo->SetRelativeLocationAndRotation(CuerpoPosBase + FVector(0.0, 0.0, BajadaCuerpoAgachado + BajadaPies), CuerpoRotBase);
 		return;
 	}
 	// Gira el cuerpo alrededor del centro de la capsula
 	const FQuat Giro = FQuat(FRotator(InclinacionNado, 0.f, Balanceo));
 	const FVector Pos = Giro.RotateVector(CuerpoPosBase) + FVector(0.0, 0.0, bNadando ? FMath::Sin(TiempoBrazada * 2.f) * 3.0 : 0.0);
 	Cuerpo->SetRelativeLocationAndRotation(Pos, Giro * FQuat(CuerpoRotBase));
+}
+
+void AHistoriaCharacter::ActualizarPies(float DeltaSeconds)
+{
+	USkeletalMeshComponent* Cuerpo = GetMesh();
+	UCharacterMovementComponent* Mov = GetCharacterMovement();
+	if (!Cuerpo || !Cuerpo->GetSkeletalMeshAsset() || !Mov)
+	{
+		return;
+	}
+	if (!bHuesosPieBuscados)
+	{
+		bHuesosPieBuscados = true;
+		// Huesos de los dedos del pie (VRoid: J_Bip_L_ToeBase); si no hay, el pie
+		TArray<FName> Nombres;
+		Cuerpo->GetBoneNames(Nombres);
+		auto Buscar = [&Nombres](const TCHAR* Lado, const TCHAR* Parte) -> FName
+		{
+			for (const FName& N : Nombres)
+			{
+				const FString S = N.ToString().ToLower();
+				if (S.Contains(Parte) && (S.Contains(FString::Printf(TEXT("_%s_"), Lado)) || S.EndsWith(FString::Printf(TEXT("_%s"), Lado))
+					|| S.Contains(Lado[0] == TEXT('l') ? TEXT("left") : TEXT("right"))))
+				{
+					return N;
+				}
+			}
+			return NAME_None;
+		};
+		HuesoPieIzq = Buscar(TEXT("l"), TEXT("toe"));
+		HuesoPieDer = Buscar(TEXT("r"), TEXT("toe"));
+		if (HuesoPieIzq.IsNone() || HuesoPieDer.IsNone())
+		{
+			HuesoPieIzq = Buscar(TEXT("l"), TEXT("foot"));
+			HuesoPieDer = Buscar(TEXT("r"), TEXT("foot"));
+		}
+	}
+	float Objetivo = 0.f;
+	const bool bEnSuelo = Mov->IsMovingOnGround() && !bNadando && !bVolando && !HuesoPieIzq.IsNone() && !HuesoPieDer.IsNone();
+	if (bEnSuelo)
+	{
+		const FVector PieI = Cuerpo->GetBoneLocation(HuesoPieIzq);
+		const FVector PieD = Cuerpo->GetBoneLocation(HuesoPieDer);
+		const double Base = GetActorLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		// Primera vez en suelo llano y quieto: cuanto queda el hueso por encima de la suela
+		if (AlturaSuela < 0.f && Mov->CurrentFloor.bBlockingHit && Mov->CurrentFloor.HitResult.ImpactNormal.Z > 0.97
+			&& Mov->Velocity.SizeSquared2D() < 1.f && FMath::Abs(BajadaPies) < 0.01f)
+		{
+			AlturaSuela = (float)FMath::Max(0.0, FMath::Min(PieI.Z, PieD.Z) - (Base - Mov->CurrentFloor.FloorDist));
+		}
+		if (AlturaSuela >= 0.f)
+		{
+			FCollisionQueryParams Param(TEXT("PiesSuelo"), false, this);
+			FCollisionResponseParams Resp;
+			GetCapsuleComponent()->InitSweepCollisionParams(Param, Resp);
+			const ECollisionChannel Canal = GetCapsuleComponent()->GetCollisionObjectType();
+			double Hueco = TNumericLimits<double>::Max();
+			for (const FVector& Pie : {PieI, PieD})
+			{
+				FHitResult Golpe;
+				const FVector Desde(Pie.X, Pie.Y, Base + 30.0);
+				const FVector Hasta(Pie.X, Pie.Y, Base - BajadaPiesMax - 30.0);
+				if (GetWorld()->LineTraceSingleByChannel(Golpe, Desde, Hasta, Canal, Param, Resp))
+				{
+					// Hueco entre la suela (sin la bajada actual) y el suelo bajo ese pie
+					const double Suela = Pie.Z - BajadaPies - AlturaSuela;
+					Hueco = FMath::Min(Hueco, Suela - Golpe.ImpactPoint.Z);
+				}
+				else
+				{
+					Hueco = FMath::Min(Hueco, (double)BajadaPiesMax);
+				}
+			}
+			// Solo baja (el pie que mas cerca esta del suelo se apoya); nunca sube por encima de la capsula
+			if (Hueco < TNumericLimits<double>::Max())
+			{
+				Objetivo = -(float)FMath::Clamp(Hueco, 0.0, (double)BajadaPiesMax);
+			}
+		}
+	}
+	BajadaPies = FMath::FInterpTo(BajadaPies, Objetivo, DeltaSeconds, 12.f);
 }
 
 void AHistoriaCharacter::CrearControles()
@@ -780,6 +862,7 @@ void AHistoriaCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	ActualizarAgua(DeltaSeconds);
+	ActualizarPies(DeltaSeconds);
 	ActualizarPosturaNado(DeltaSeconds);
 	ActualizarCuesta(DeltaSeconds);
 	ActualizarAgachado();

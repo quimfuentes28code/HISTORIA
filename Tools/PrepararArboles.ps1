@@ -105,6 +105,8 @@ if ($LASTEXITCODE -ne 0) { throw "Fallo arboles_mapa.py" }
 
 Write-Host "==> Plantando los arboles en L_GranContinente"
 & "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/colocar_arboles_mapa.py
+Write-Host "==> Plantando cada arbol en el suelo real (ninguno flotando)"
+& "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/pegar_arboles.py
 Write-Host "==> Fotos de cada arbol para los arboles lejanos (impostores)"
 & "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/fotos_impostores.py
 & python Tools/componer_impostores.py

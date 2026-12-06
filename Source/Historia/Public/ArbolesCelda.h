@@ -59,6 +59,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Historia|Arboles")
 	void BorrarLejanos();
 
+	/** Cambia hasta donde se ven los arboles de verdad (no los lejanos ni los choques). Solo toca los grupos que
+	 * ahora desaparecen mas alla de SoloSiFinMayorQue (asi no cambia plantas pequenas). Devuelve cuantos grupos. */
+	/** Vuelve a plantar cada arbol y roca en el suelo real (rayos contra el Landscape): si flota, baja hasta el punto
+	 * mas bajo del suelo alrededor de su base (asi en cuesta el lado de abajo no queda en el aire) y se hunde
+	 * Hundir cm (por escala). Si esta demasiado enterrado (por ejemplo tras subir el terreno), sube. Devuelve
+	 * cuantos se han movido. Llamar despues de cualquier cambio del terreno, con el mapa entero cargado. */
+	UFUNCTION(BlueprintCallable, Category = "Historia|Arboles")
+	int32 PegarAlSuelo(float Hundir = 15.f, float EnterradoMax = 600.f);
+
+	UFUNCTION(BlueprintCallable, Category = "Historia|Arboles")
+	int32 CambiarDistanciaArboles(float DistanciaInicioDesvanecer, float DistanciaFin, float SoloSiFinMayorQue);
+
 	/** Borra todas las instancias de este trozo. */
 	UFUNCTION(BlueprintCallable, Category = "Historia|Arboles")
 	void Vaciar();

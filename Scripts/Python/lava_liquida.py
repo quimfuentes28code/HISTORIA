@@ -2,10 +2,12 @@
 
 Antes la lava solo estaba pintada en el suelo. Unreal no trae un "plugin de lava" como el de agua (el plugin Water
 no dibuja bien superficies en cuestas ni a esa altura), asi que la lava es una superficie propia:
-  - una cinta por colada, pegada al terreno (generado/lava.json, lo crea Tools/lava_mapa.py --solo_liquida);
+  - una cinta por colada, dentro de su cauce (generado/lava.json, lo crea Tools/lava_mapa.py --cauces): plana de
+    lado a lado, siempre cuesta abajo y metida bajo el suelo en los bordes y en los extremos;
   - un disco por crater, que el borde del crater recorta;
-  - material M_LavaLiquida: placas de costra negra con grietas que brillan, que se mueven cuesta abajo sobre
-    la lava fundida (textura generado/T_LavaLiquida.png, Tools/textura_lava.py). Alumbra alrededor (Lumen).
+  - material M_LavaLiquida, sin texturas (codigo HLSL en nodos Custom): placas de costra (Voronoi deformado) con
+    grietas que brillan segun la temperatura (cuerpo negro), que bajan por la colada mas rapido en el centro;
+    bordes y frente mas frios, normales y relieve real de las placas (WPO). Alumbra alrededor (Lumen).
 Crea /Game/GranContinente/Lava/... y los actores "Lava_Coladas" y "Lava_Lagos" en L_GranContinente
 (etiqueta LavaLiquida; se puede repetir: borra los anteriores).
 """
@@ -29,139 +31,167 @@ MEL = unreal.MaterialEditingLibrary
 EAL = unreal.EditorAssetLibrary
 
 
-def importar_textura():
-    ruta = CARPETA + "/T_LavaLiquida"
-    t = unreal.AssetImportTask()
-    t.set_editor_property("filename", os.path.join(GEN, "T_LavaLiquida.png"))
-    t.set_editor_property("destination_path", CARPETA)
-    t.set_editor_property("destination_name", "T_LavaLiquida")
-    t.set_editor_property("replace_existing", True)
-    t.set_editor_property("automated", True)
-    t.set_editor_property("save", True)
-    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([t])
-    tex = unreal.load_asset(ruta)
-    tex.set_editor_property("srgb", False)
-    tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
-    EAL.save_loaded_asset(tex)
-    return tex
+# Funciones HLSL comunes de la lava (van dentro de cada nodo Custom: un "struct" con funciones)
+HLSL_LAVA = r"""
+struct Lava
+{
+    float h1(float2 p) { return frac(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453); }
+    float2 h2(float2 p) { p = float2(dot(p, float2(127.1, 311.7)), dot(p, float2(269.5, 183.3))); return frac(sin(p) * 43758.5453); }
+    float ruido(float2 p)
+    {
+        float2 i = floor(p); float2 f = frac(p); float2 u = f * f * (3.0 - 2.0 * f);
+        return lerp(lerp(h1(i), h1(i + float2(1, 0)), u.x), lerp(h1(i + float2(0, 1)), h1(i + float2(1, 1)), u.x), u.y);
+    }
+    float2 voronoi(float2 p)
+    {
+        float2 n = floor(p); float2 f = frac(p); float d1 = 8.0; float d2 = 8.0;
+        for (int j = -1; j <= 1; j++)
+        for (int i = -1; i <= 1; i++)
+        {
+            float2 g = float2(i, j); float2 r = g + h2(n + g) - f; float d = dot(r, r);
+            if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+        }
+        return float2(sqrt(d1), sqrt(d2));
+    }
+    // Costra en el punto q (metros): x = altura de la placa (0..1), y = grieta (1 = lava al rojo)
+    float2 costra(float2 q, float esc)
+    {
+        float2 w = q / esc;
+        w += (float2(ruido(w * 0.35), ruido(w * 0.35 + 17.3)) - 0.5) * 1.3;
+        float2 v = voronoi(w);
+        float borde = v.y - v.x;
+        float grieta = 1.0 - smoothstep(0.012, 0.085, borde);
+        float2 v2 = voronoi(w * 3.1 + 5.7);
+        float fina = 1.0 - smoothstep(0.006, 0.035, v2.y - v2.x);
+        float alto = smoothstep(0.0, 0.3, borde) * (0.7 + 0.3 * ruido(w * 2.3));
+        return float2(alto - fina * 0.15, saturate(grieta + fina * 0.3));
+    }
+    // Costra que fluye cuesta abajo (+P.x): mas rapida en el centro que en los bordes. Dos fases que se
+    // relevan (tecnica de "flow map"): asi la textura nunca se estira.
+    float2 flujo(float2 P, float e, float T, float vel, float esc)
+    {
+        float s = vel * (saturate(1.0 - pow(e / 0.62, 2.0)) + 0.04);
+        float ciclo = 7.0;
+        float f0 = frac(T / ciclo); float f1 = frac(T / ciclo + 0.5);
+        float2 a = costra(P - float2(s * f0 * ciclo, 0.0) + float2(0.0, floor(T / ciclo) * 4.7), esc);
+        float2 b = costra(P - float2(s * f1 * ciclo, 0.0) + float2(0.0, floor(T / ciclo + 0.5) * 4.7 + 13.1), esc);
+        float wa = 1.0 - abs(1.0 - 2.0 * f0);
+        return lerp(b, a, wa);
+    }
+    // Temperatura (0..1) de la superficie: grietas y chorro central calientes, bordes y frente enfriados
+    float temperatura(float2 c, float2 P, float e, float fin, float T, float vel)
+    {
+        float frio = saturate(smoothstep(0.32, 0.6, e) + (1.0 - fin) * 0.7);
+        float chorro = saturate(1.0 - e / 0.14) * (0.55 + 0.45 * ruido(float2(P.x / 9.0 - T * vel / 9.0, P.y / 4.0)));
+        return saturate(max(c.y * (1.0 - 0.8 * frio), chorro * 0.55 * (1.0 - frio)));
+    }
+};
+Lava L;
+"""
+
+# Nodo 1: x = temperatura, y = altura de la costra (0..1), z = grieta
+CODIGO_SUPERFICIE = HLSL_LAVA + r"""
+float2 c = L.flujo(P, E.x, T, Vel, Esc);
+float t = L.temperatura(c, P, E.x, E.y, T, Vel);
+float lejos = saturate(Depth / DistLejos);
+t = lerp(t, LejosCalor * (1.0 - saturate(smoothstep(0.32, 0.6, E.x))), lejos);
+return float3(t, c.x, c.y);
+"""
+
+# Nodo 2: normal (espacio tangente) a partir de la altura de la costra
+CODIGO_NORMAL = HLSL_LAVA + r"""
+float d = 0.12;
+float h0 = L.flujo(P, E.x, T, Vel, Esc).x;
+float hx = L.flujo(P + float2(d, 0), E.x, T, Vel, Esc).x;
+float hy = L.flujo(P + float2(0, d), E.x, T, Vel, Esc).x;
+float k = Relieve * (1.0 - saturate(Depth / 8000.0));
+return normalize(float3(-(hx - h0) / d * k, -(hy - h0) / d * k, 1.0));
+"""
+
+# Nodo 3: color de la luz de la lava segun la temperatura (de rojo oscuro a amarillo, como un cuerpo al rojo)
+CODIGO_BRILLO = r"""
+float3 c1 = float3(0.35, 0.015, 0.0);
+float3 c2 = float3(1.0, 0.22, 0.015);
+float3 c3 = float3(1.0, 0.62, 0.18);
+float3 col = t < 0.6 ? lerp(c1, c2, t / 0.6) : lerp(c2, c3, (t - 0.6) / 0.4);
+return col * Brillo * pow(saturate(t), 2.2);
+"""
 
 
-def crear_material(tex):
+
+def entrada(nombre):
+    """Entrada con nombre de un nodo Custom (HLSL)."""
+    ci = unreal.CustomInput()
+    ci.set_editor_property("input_name", nombre)
+    return ci
+
+def crear_material():
     ruta = CARPETA + "/M_LavaLiquida"
     if EAL.does_asset_exist(ruta):
         EAL.delete_asset(ruta)
     m = unreal.AssetToolsHelpers.get_asset_tools().create_asset("M_LavaLiquida", CARPETA, unreal.Material,
                                                                  unreal.MaterialFactoryNew())
 
-    def e(clase, x, y):
-        return MEL.create_material_expression(m, clase, x, y)
+    def e(clase, x, y, **props):
+        n = MEL.create_material_expression(m, clase, x, y)
+        for k, v in props.items():
+            n.set_editor_property(k, v)
+        return n
 
     def con(a, sa, b, sb):
         MEL.connect_material_expressions(a, sa, b, sb)
 
     def escalar(nombre, valor, x, y):
-        n = e(unreal.MaterialExpressionScalarParameter, x, y)
-        n.set_editor_property("parameter_name", nombre)
-        n.set_editor_property("default_value", valor)
+        return e(unreal.MaterialExpressionScalarParameter, x, y, parameter_name=nombre, default_value=valor)
+
+    def custom(codigo, entradas, tipo, x, y, desc):
+        n = e(unreal.MaterialExpressionCustom, x, y, code=codigo, output_type=tipo, description=desc,
+              inputs=[entrada(k) for k, _ in entradas])
+        for k, src in entradas:
+            con(src, "", n, k)
         return n
 
-    def vector(nombre, v, x, y):
-        n = e(unreal.MaterialExpressionVectorParameter, x, y)
-        n.set_editor_property("parameter_name", nombre)
-        n.set_editor_property("default_value", unreal.LinearColor(*v))
+    def mascara(src, canales, x, y):
+        n = e(unreal.MaterialExpressionComponentMask, x, y, r="r" in canales, g="g" in canales, b="b" in canales,
+              a="a" in canales)
+        con(src, "", n, "")
         return n
 
-    def op(clase, a, b, x, y, sa="", sb=""):
-        n = e(clase, x, y)
-        con(a, sa, n, "A")
-        con(b, sb, n, "B")
-        return n
-
-    def muestra(uv, x, y):
-        s = e(unreal.MaterialExpressionTextureSample, x, y)
-        s.set_editor_property("texture", tex)
-        s.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
-        con(uv, "", s, "UVs")
-        return s
-
-    uv = e(unreal.MaterialExpressionTextureCoordinate, -2000, 0)
-    escala = escalar("Escala", 0.35, -2000, 100)
-    uv_e = op(unreal.MaterialExpressionMultiply, uv, escala, -1850, 0)
-    tiempo = e(unreal.MaterialExpressionTime, -2000, 250)
-    vel = vector("Flujo", (0.045, 0.0, 0.0, 0.0), -2000, 350)   # cuanto avanza por segundo (en U = cuesta abajo)
-    mov3 = op(unreal.MaterialExpressionMultiply, tiempo, vel, -1850, 250)
-    mov = e(unreal.MaterialExpressionComponentMask, -1750, 250)  # solo X e Y: las UV son de 2 componentes
-    mov.set_editor_property("r", True)
-    mov.set_editor_property("g", True)
-    mov.set_editor_property("b", False)
-    mov.set_editor_property("a", False)
-    con(mov3, "", mov, "")
-    # segunda capa: mas lenta y mas grande (la lava de debajo avanza a otro ritmo)
-    c07 = e(unreal.MaterialExpressionConstant, -1850, 450)
-    c07.set_editor_property("r", 0.6)
-    mov2 = op(unreal.MaterialExpressionMultiply, mov, c07, -1700, 350)
-    uv1 = op(unreal.MaterialExpressionAdd, uv_e, mov, -1650, 0)
-    uv_g = op(unreal.MaterialExpressionMultiply, uv_e, c07, -1650, 150)
-    uv2 = op(unreal.MaterialExpressionAdd, uv_g, mov2, -1500, 150)
-    t1 = muestra(uv1, -1350, 0)
-    t2 = muestra(uv2, -1350, 250)
-    # costra: placas (R) de las dos capas; grieta = donde la placa vale poco
-    placa = op(unreal.MaterialExpressionMin, t1, t2, -1100, 0, "R", "R")
-    remolino = op(unreal.MaterialExpressionMultiply, t1, t2, -1100, 200, "G", "G")
-    # bordes de la colada (V cerca de 0 o 1): mas costra, la lava se enfria en los lados
-    v = e(unreal.MaterialExpressionComponentMask, -1850, 600)
-    v.set_editor_property("r", False)
-    v.set_editor_property("g", True)
-    con(uv, "", v, "")
-    medio = e(unreal.MaterialExpressionSubtract, -1700, 600)
-    medio.set_editor_property("const_b", 0.5)
-    con(v, "", medio, "A")
-    absv = e(unreal.MaterialExpressionAbs, -1550, 600)
-    con(medio, "", absv, "")
-    lados = e(unreal.MaterialExpressionMultiply, -1400, 600)
-    lados.set_editor_property("const_b", 2.0)
-    con(absv, "", lados, "A")
-    enfriado = op(unreal.MaterialExpressionMultiply, lados, escalar("CostraLados", 0.5, -1400, 700), -1250, 600)
-    # calor = grieta (1 - placa / ancho de grieta) + remolinos, menos el enfriado de los lados
-    ancho = escalar("AnchoGrieta", 0.32, -1100, 350)
-    div = op(unreal.MaterialExpressionDivide, placa, ancho, -950, 0)
-    sat = e(unreal.MaterialExpressionSaturate, -820, 0)
-    con(div, "", sat, "")
-    grieta = e(unreal.MaterialExpressionOneMinus, -700, 0)
-    con(sat, "", grieta, "")
-    rem = op(unreal.MaterialExpressionMultiply, remolino, escalar("Fundida", 0.55, -950, 300), -820, 200)
-    calor0 = op(unreal.MaterialExpressionAdd, grieta, rem, -580, 100)
-    calor1 = op(unreal.MaterialExpressionSubtract, calor0, enfriado, -460, 100)
-    calor_c = e(unreal.MaterialExpressionSaturate, -340, 100)
-    con(calor1, "", calor_c, "")
-    # De lejos las grietas finas se pierden (la textura se promedia) y la colada se veia negra: a partir de
-    # unos cientos de metros el calor se acerca a "LejosCalor" y la lava brilla entera.
-    prof = e(unreal.MaterialExpressionPixelDepth, -460, -350)
-    dist = op(unreal.MaterialExpressionDivide, prof, escalar("DistanciaBrillo", 60000.0, -460, -280), -340, -350)
-    lejos = e(unreal.MaterialExpressionSaturate, -240, -350)
-    con(dist, "", lejos, "")
-    calor = e(unreal.MaterialExpressionLinearInterpolate, -240, 100)
-    con(calor_c, "", calor, "A")
-    con(escalar("LejosCalor", 0.8, -340, 200), "", calor, "B")
-    con(lejos, "", calor, "Alpha")
-    calor2 = op(unreal.MaterialExpressionMultiply, calor, calor, -220, 100)
-    costra = vector("ColorCostra", (0.025, 0.02, 0.018, 1), -460, -200)
-    fundida = vector("ColorFundida", (0.9, 0.25, 0.03, 1), -460, -100)
-    base = e(unreal.MaterialExpressionLinearInterpolate, -100, -150)
-    con(costra, "", base, "A")
-    con(fundida, "", base, "B")
-    con(calor, "", base, "Alpha")
+    uv0 = e(unreal.MaterialExpressionTextureCoordinate, -2200, 0, coordinate_index=0)   # metros
+    uv1 = e(unreal.MaterialExpressionTextureCoordinate, -2200, 150, coordinate_index=1)  # borde, extremos
+    tiempo = e(unreal.MaterialExpressionTime, -2200, 300)
+    prof = e(unreal.MaterialExpressionPixelDepth, -2200, 400)
+    vel = escalar("Velocidad", 0.35, -2200, 500)        # m/s en el centro de la colada
+    esc = escalar("TamanoPlaca", 3.2, -2200, 600)       # m
+    comunes = [("P", uv0), ("E", uv1), ("T", tiempo), ("Vel", vel), ("Esc", esc), ("Depth", prof)]
+    sup = custom(CODIGO_SUPERFICIE, comunes + [("DistLejos", escalar("DistanciaLejos", 40000.0, -2200, 700)),
+                                               ("LejosCalor", escalar("LejosCalor", 0.3, -2200, 800))],
+                 unreal.CustomMaterialOutputType.CMOT_FLOAT3, -1700, 0, "LavaSuperficie")
+    nor = custom(CODIGO_NORMAL, comunes + [("Relieve", escalar("Relieve", 0.9, -2200, 900))],
+                 unreal.CustomMaterialOutputType.CMOT_FLOAT3, -1700, 400, "LavaNormal")
+    temp = mascara(sup, "r", -1400, 0)
+    alto = mascara(sup, "g", -1400, 120)
+    brillo = custom(CODIGO_BRILLO, [("t", temp), ("Brillo", escalar("Brillo", 4.0, -1700, 250))],
+                    unreal.CustomMaterialOutputType.CMOT_FLOAT3, -1200, 0, "LavaBrillo")
+    MEL.connect_material_property(brillo, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    # Color base: basalto casi negro (algo mas claro en lo alto de las placas); lo caliente, rojo oscuro
+    base = e(unreal.MaterialExpressionLinearInterpolate, -1000, 200)
+    con(e(unreal.MaterialExpressionConstant3Vector, -1200, 200, constant=unreal.LinearColor(0.022, 0.019, 0.017, 1)), "", base, "A")
+    con(e(unreal.MaterialExpressionConstant3Vector, -1200, 300, constant=unreal.LinearColor(0.25, 0.04, 0.01, 1)), "", base, "B")
+    con(temp, "", base, "Alpha")
     MEL.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
-    brillo = op(unreal.MaterialExpressionMultiply, vector("ColorBrillo", (1.0, 0.28, 0.04, 1), -340, 300),
-                escalar("Brillo", 22.0, -340, 400), -200, 300)
-    emis = op(unreal.MaterialExpressionMultiply, brillo, calor2, -60, 250)
-    MEL.connect_material_property(emis, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    rug = e(unreal.MaterialExpressionLinearInterpolate, -100, 450)
-    rug.set_editor_property("const_a", 0.85)
-    rug.set_editor_property("const_b", 0.35)
-    con(calor, "", rug, "Alpha")
+    rug = e(unreal.MaterialExpressionLinearInterpolate, -1000, 400, const_a=0.88, const_b=0.45)
+    con(temp, "", rug, "Alpha")
     MEL.connect_material_property(rug, "", unreal.MaterialProperty.MP_ROUGHNESS)
-    m.set_editor_property("two_sided", True)
+    MEL.connect_material_property(nor, "", unreal.MaterialProperty.MP_NORMAL)
+    # Relieve de verdad: las placas suben y las grietas bajan (en los bordes no, que siguen bajo el dique)
+    wpo = custom(r"""
+float borde = 1.0 - smoothstep(0.45, 0.6, E.x);
+return float3(0.0, 0.0, (H - 0.45) * Alto * borde * saturate(E.y * 3.0));
+""", [("H", alto), ("E", uv1), ("Alto", escalar("AltoPlaca", 30.0, -1400, 600))],
+        unreal.CustomMaterialOutputType.CMOT_FLOAT3, -1000, 600, "LavaRelieve")
+    MEL.connect_material_property(wpo, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    m.set_editor_property("two_sided", False)
     MEL.recompile_material(m)
     EAL.save_loaded_asset(m)
     return m
@@ -186,12 +216,14 @@ def crear_mi(m, nombre, valores):
     return mi
 
 
-def construir(vertices, uvs, triangulos):
+def construir(vertices, uvs, triangulos, uvs2=None):
     """Malla dinamica a partir de listas de Python (cm, UV y triangulos)."""
     dm = unreal.DynamicMesh()
     buf = unreal.GeometryScriptSimpleMeshBuffers()
     buf.set_editor_property("vertices", [unreal.Vector(*p) for p in vertices])
     buf.set_editor_property("uv0", [unreal.Vector2D(*u) for u in uvs])
+    if uvs2:
+        buf.set_editor_property("uv1", [unreal.Vector2D(*u) for u in uvs2])
     buf.set_editor_property("triangles", [unreal.IntVector(*t) for t in triangulos])
     unreal.GeometryScript_MeshEdits.append_buffers_to_mesh(dm, buf, 0, False)
     unreal.GeometryScript_Normals.recompute_normals(dm, unreal.GeometryScriptCalculateNormalsOptions())
@@ -235,12 +267,14 @@ def pegar_al_suelo(vertices, cols, esq):
 
 
 def mallas(datos, esq):
-    # Coladas: rejilla filas x 5 por cinta
-    V, U, T = [], [], []
+    # Coladas: rejilla densa (filas cada 2 m) por colada, ya ajustada al cauce (Tools/lava_mapa.py --cauces)
+    V, U, U2, T = [], [], [], []
     for c in datos["cintas"]:
         base = len(V)
-        V.extend(pegar_al_suelo(c["vertices"], c["columnas"], esq))
+        verts = c["vertices"] if not c.get("pegar", True) else pegar_al_suelo(c["vertices"], c["columnas"], esq)
+        V.extend(verts)
         U.extend(c["uv"])
+        U2.extend(c.get("uv2") or [[0.0, 1.0]] * len(verts))
         cols = c["columnas"]
         for f in range(c["filas"] - 1):
             for k in range(cols - 1):
@@ -248,24 +282,35 @@ def mallas(datos, esq):
                 b, cc, d = a + 1, a + cols, a + cols + 1
                 T.append((a, cc, b))
                 T.append((b, cc, d))
-    coladas = construir(V, U, T)
-    # Lagos: discos (UV = posicion / 30 m: la lava gira despacio)
-    V, U, T = [], [], []
+    coladas = construir(V, U, T, U2)
+    # Lagos de los crateres: discos con anillos (UV en metros; UV1.x = cuanto al borde, para la costra fria)
+    V, U, U2, T = [], [], [], []
     for l in datos["lagos"]:
         cx, cy = l["centro"]
         r, z = l["radio_cm"], l["z_cm"]
+        n, anillos = 64, 12
         base = len(V)
         V.append((cx, cy, z))
-        U.append((cx / 3000.0, cy / 3000.0))
-        n = 48
-        for i in range(n):
-            a = 2 * math.pi * i / n
-            x, y = cx + r * math.cos(a), cy + r * math.sin(a)
-            V.append((x, y, z))
-            U.append((x / 3000.0, y / 3000.0))
+        U.append((cx / 100.0, cy / 100.0))
+        U2.append((0.0, 1.0))
+        for k in range(1, anillos + 1):
+            rr = r * k / anillos
+            for i in range(n):
+                a = 2 * math.pi * i / n
+                x, y = cx + rr * math.cos(a), cy + rr * math.sin(a)
+                V.append((x, y, z))
+                U.append((x / 100.0, y / 100.0))
+                U2.append((0.62 * k / anillos, 1.0))
         for i in range(n):
             T.append((base, base + 1 + (i + 1) % n, base + 1 + i))
-    lagos = construir(V, U, T)
+        for k in range(1, anillos):
+            a0 = base + 1 + (k - 1) * n
+            a1 = base + 1 + k * n
+            for i in range(n):
+                j = (i + 1) % n
+                T.append((a0 + i, a1 + j, a1 + i))
+                T.append((a0 + i, a0 + j, a1 + j))
+    lagos = construir(V, U, T, U2)
     return coladas, lagos
 
 
@@ -274,13 +319,10 @@ def main():
         datos = json.load(f)
     if not EAL.does_directory_exist(CARPETA):
         EAL.make_directory(CARPETA)
-    tex = importar_textura()
-    m = crear_material(tex)
-    # Escala: V va de 0 a 1 de lado a lado de la colada (30-60 m): con 2,5 cada placa de costra mide unos metros.
-    # Brillo bajo: con mas, la camara se deslumbra y la colada se ve como una mancha amarilla sin placas.
-    mi_rio = crear_mi(m, "Colada", {"Brillo": 2.2, "Escala": 2.5, "AnchoGrieta": 0.2})
-    mi_lago = crear_mi(m, "Lago", {"Flujo": (0.012, 0.008, 0, 0), "CostraLados": 0.0, "Escala": 1.5, "Brillo": 3.0,
-                                   "AnchoGrieta": 0.22})
+    m = crear_material()
+    mi_rio = crear_mi(m, "Colada", {})
+    # En el crater la lava casi no corre (gira despacio) y tiene placas mas grandes
+    mi_lago = crear_mi(m, "Lago", {"Velocidad": 0.06, "TamanoPlaca": 5.0})
     # La lava pintada en el suelo (alrededor de la liquida) brillaba tanto que se veia amarilla y plana: ahora es
     # costra con un brillo tenue; la que brilla y se mueve es la liquida.
     mt = unreal.load_asset("/Game/GranContinente/Materiales/MI_TerrenoCapas")

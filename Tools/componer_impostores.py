@@ -157,6 +157,18 @@ def main():
             y1 = int(round((L + H) / 2 / L * tam))
             x0, y0 = max(0, x0), max(0, y0)
             x1, y1 = min(tam, max(x1, x0 + 2)), min(tam, max(y1, y0 + 2))
+            # Sombra interior (como la que tiene el arbol de verdad): las hojas mas hundidas en la copa, mas oscuras.
+            # Sale de la profundidad: lo que queda por delante del centro del arbol, claro; lo de detras, oscuro.
+            if vista == "arriba":
+                hundido = np.clip((prof - d["lejos"]) / max(d["alto"] * 0.6, 1.0), 0.0, 1.0)
+                sombra = 1.0 - 0.45 * hundido
+            else:
+                delante = np.clip((d["lejos"] - prof) / max(W * 0.5, 1.0), -1.0, 1.0)
+                sombra = 0.72 + 0.28 * delante          # 1 por fuera, 0.72 en el centro, 0.44 al fondo
+                alto_rel = np.linspace(1.0, 0.0, tam)[:, None]   # 1 arriba de la foto, 0 abajo
+                sombra = sombra * (0.82 + 0.18 * alto_rel)        # la parte baja de la copa, algo mas oscura
+            col = col.copy()
+            col[..., :3] *= np.clip(sombra, 0.3, 1.0)[..., None]
             col_r = rellenar(col[..., :3], mascara)
             nor_r = rellenar(nor[..., :3], mascara)
             trozo = lambda img: cv2.resize(img[y0:y1, x0:x1], (C, C), interpolation=cv2.INTER_AREA)  # noqa: E731
