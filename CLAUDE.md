@@ -70,6 +70,7 @@ Si el aviso de inicio (hook `Tools/ComprobarPC.ps1 -Hook`) dice que falta algo, 
 3. **Compilar** si has tocado C++ y corregir todos los errores.
 4. **Avisar al usuario** para que lo pruebe en Unreal: cerrar o abrir el editor y qué probar.
 5. **Cuando lo apruebe** → skill `guardar-cambios`:
+   - nueva versión arriba del todo en `HISTORIAL.md` (qué cambia para el jugador);
    - commit con un mensaje claro en español;
    - `git push`;
    - `git lfs unlock`.

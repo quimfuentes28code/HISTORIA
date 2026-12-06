@@ -1,0 +1,81 @@
+# Historial de versiones de HISTORIA
+
+Cada vez que se sube un cambio a GitHub se añade aquí una versión nueva, arriba del todo, con lo que cambia para quien juega.
+La más reciente va primero. Entre paréntesis, el código del commit en GitHub.
+
+## Versión 0.13 · 6 de diciembre de 2026 (`eef6c52`)
+**Lava líquida, pinar nevado y árboles hasta el horizonte**
+- La lava de los volcanes ya es líquida: costra negra que avanza despacio, grietas que brillan y lagos de lava en los cráteres.
+- El bosque del norte (el de la aldea nevada) tiene el suelo nevado, y las coníferas, escarcha.
+- El pantano tiene agua oscura de verdad (el mar del plugin de agua ya no la tapa).
+- El bosque se ve hasta unos 30 km. De lejos son formas sencillas, que de cerca desaparecen.
+- Las montañas torre de los cerezos ya no tienen caras triangulares y sus paredes son de roca.
+- Los árboles chocan con la forma real de su corteza, también los de varios troncos y los troncos caídos.
+- Arreglo: ya no salen hojas aplastadas que parecían charcos verdes.
+- Más fluido: unos 56 fps (antes 43).
+
+## Versión 0.12 · 5 de diciembre de 2026 (`5bfe1a3`)
+**Juego mucho más fluido y personaje corregido**
+- Rendimiento: de 15 a 43 fps (los árboles de Fab ya no se recalculan en cada fotograma).
+- El personaje ya no anda de puntillas ni con los pies hacia atrás. La capa y el pelo caen, ondean y chocan con el cuerpo.
+- Sube cuestas de hasta 52 grados. Si resbala, frena y se puede dirigir y saltar.
+- Choque de los troncos más preciso.
+- Los árboles de raíces anchas quedan bien apoyados en las cuestas y ya no flotan lajas de roca.
+- El pantano tiene agua marrón verdosa.
+- Árboles con hojas de verdad (Nanite) y colores de otoño.
+
+## Versión 0.11 · 4 de diciembre de 2026 (`36fee41`)
+**Orillas, lava, nadar y rocas sólidas**
+- Orillas suaves entre tierra y agua, sin dientes de sierra.
+- Cráteres y ríos de lava en los volcanes (pintados en el suelo).
+- Césped de verdad hasta 90 m, y color de césped en el suelo más allá.
+- Nadar: Ctrl bucea, mantener Espacio sube, Shift va más rápido y Espacio en la superficie salta fuera.
+- Rocas sólidas. Las pequeñas se pueden empujar.
+
+## Versión 0.10 · 4 de diciembre de 2026 (`080c530`)
+**Agua, suelo por zonas y jugar sin el editor**
+- Agua: mar, lago central, oasis, pantano con islitas y riachuelos.
+- El suelo cambia según la zona (sabana, pinar, jungla, cerezos, playa…).
+- Más especies de árboles, con su tamaño real.
+- Se puede pasar entre los árboles: solo choca el tronco.
+- `Jugar HISTORIA.cmd` abre el juego sin el editor, mucho más fluido.
+
+## Versión 0.9 · 3 de diciembre de 2026 (`2cb87b0`)
+**Brújula**
+- Brújula de fantasía arriba a la derecha, con la dirección escrita debajo (N, NE, E…). Se oculta al abrir el mapa.
+
+## Versión 0.8 · 3 de diciembre de 2026 (`3a5e2ca`)
+**Árboles más grandes y césped con viento**
+- Árboles entre 1,4 y 2 veces más grandes según la especie.
+- Césped más denso, con flores y hierbajos, y viento en hojas y hierba.
+- El suelo ya no sale a cuadros.
+
+## Versión 0.7 · 3 de diciembre de 2026 (`0b16889`)
+**El Gran Continente**
+- Mapa grande nuevo con terreno, agua, césped y árboles por zonas. Es el mapa del juego.
+- Mapa del mundo con la tecla M y modo vuelo con la V para recorrerlo.
+
+## Versión 0.6 · 3 de diciembre de 2026 (`eee1706`)
+**Personaje propio**
+- El jugador es el avatar "el creador MK" hecho en VRoid, con animaciones de andar, correr y saltar, y física del pelo y la capa.
+
+## Versión 0.5 · 2 de diciembre de 2026 (`4ba00af`)
+**Primeros árboles de Fab**
+- 30 alisos negros de Fab alrededor del inicio, con choque.
+- Los assets de Fab no se suben a GitHub: cada uno los añade una vez en su PC.
+
+## Versión 0.4 · 2 de diciembre de 2026 (`ef708f3`)
+**Generador del mapa grande**
+- El mapa 2D del autor se convierte en relieve 3D, zonas y datos para montarlo en Unreal.
+
+## Versión 0.3 · 2 de diciembre de 2026 (`80ae9cf`)
+**Primer mapa jugable**
+- Mapa de prueba con suelo, cielo, colinas, 3 lugares para descubrir y plantas.
+
+## Versión 0.2 · 2 de diciembre de 2026 (`ba62bfc`)
+- Ajustes gráficos: sombras virtuales (SM6).
+
+## Versión 0.1 · 2 de diciembre de 2026 (`d754285`)
+**Proyecto inicial**
+- Personaje en tercera persona que corre, salta y planea.
+- Lugares para descubrir, con contador y aviso en pantalla.

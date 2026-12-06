@@ -3,6 +3,7 @@
 Aventura de exploración en tercera persona hecha con **Unreal Engine 5.8** (C++).
 La desarrollan dos personas, cada una con su Claude Code. Todo el código, los assets y Git los gestiona Claude.
 
+- **Qué ha cambiado en cada versión**: [HISTORIAL.md](HISTORIAL.md).
 - **¿Eres el segundo desarrollador?** Lee [COLABORACION.md](COLABORACION.md).
 - **Instrucciones para Claude**: [CLAUDE.md](CLAUDE.md).
 - **Assets externos y licencias**: [ASSETS.md](ASSETS.md).
