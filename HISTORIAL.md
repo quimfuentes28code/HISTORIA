@@ -3,7 +3,7 @@
 Cada vez que se sube un cambio a GitHub se añade aquí una versión nueva, arriba del todo, con lo que cambia para quien juega.
 La más reciente va primero. Entre paréntesis, el código del commit en GitHub.
 
-## Versión 0.14 · 6 de diciembre de 2026
+## Versión 0.14 · 6 de diciembre de 2026 (`54966a8`)
 **Agacharse y árboles lejanos de verdad**
 - Agacharse con Ctrl: el personaje se encoge, anda despacio agachado y cabe por debajo de troncos y ramas bajas.
 - Los árboles grandes chocan con su forma real, también los arcos y troncos retorcidos: se puede pasar por debajo de las partes altas.
