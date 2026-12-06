@@ -6,6 +6,7 @@ Lee SourceAssets/GranContinente/generado/agua.json (lo crea Tools/agua_mapa.py) 
     con {"solo_alturas": true} solo copia esas alturas y no toca el agua;
     con {"solo_poza": true} solo rehace la poza de la cascada;
     con {"solo_colores": true} solo cambia los materiales (colores) del agua;
+    con {"solo_pantano": true} solo rehace la superficie propia del pantano (ver superficie_pantano);
   - crea una zona de agua (WaterZone) que cubre todo el mapa y un oceano a Z = 0 que la llena;
   - crea un lago del plugin por cada masa de agua interior, con su color (el pantano, mas verdoso y turbio);
   - sustituye la poza de la cascada por un lago del plugin;
@@ -51,7 +52,9 @@ COLORES = {
     # Pantano: agua estancada, oscura, verde oliva y marron, nada transparente (2026-12-05: antes se veia
     # azul como las demas). El rojo y el verde llegan algo mas lejos que el azul -> tono marron verdoso.
     # Ademas mas quieta: menos ondas pequenas en la superficie (escalares que contengan esas palabras).
-    "pantano": dict(padre=MAT_LAGO, Absorption=(5, 6, 1.2, 1), Scattering=(0.16, 0.15, 0.05, 0.5),
+    # (2026-12-05) Con el material de lago no se veia: en UE 5.8 el oceano (que llena todo a Z = 0) se dibuja
+    # encima de los lagos a nivel del mar. El pantano lleva su propia superficie (como la poza): material de mallas propias.
+    "pantano": dict(padre=MAT_MALLA_PROPIA, Absorption=(5, 6, 1.2, 1), Scattering=(0.16, 0.15, 0.05, 0.5),
                     escalares={"normal strength": 0.35, "foam opacity": 0.0, "foam boost": 0.0}),
 }
 PRIORIDAD = {"mar": 0, "lago": 10, "oasis": 10, "pantano": 20, "poza": 10}
@@ -161,8 +164,127 @@ def poza(pz, esq, mi):
     hc.informar("Poza de la cascada a +%.0f m (superficie propia)" % pz["agua_m"])
 
 
+def superficie_pantano(actor, mi, n):
+    """El pantano con su propia superficie plana (su contorno, 4 cm sobre el mar): asi se dibuja con su color
+    oscuro por encima del oceano, que en UE 5.8 tapaba los lagos a nivel del mar."""
+    sp = actor.get_water_spline()
+    loc = actor.get_actor_location()
+    pts = []
+    for i in range(sp.get_number_of_spline_points()):
+        p = sp.get_location_at_spline_point(i, unreal.SplineCoordinateSpace.WORLD)
+        pts.append(unreal.Vector2D(p.x - loc.x, p.y - loc.y))
+    dm = unreal.DynamicMesh()
+    t = unreal.Transform(unreal.Vector(0, 0, 4.0), unreal.Rotator(0, 0, 0), unreal.Vector(1, 1, 1))
+    unreal.GeometryScript_Primitives.append_triangulated_polygon(dm, unreal.GeometryScriptPrimitiveOptions(), t, pts, True)
+    ruta = "%s/SM_Superficie_Pantano_%02d" % (CARPETA_MAT, n)
+    if EAL.does_asset_exist(ruta):
+        sm = unreal.load_asset(ruta)
+        unreal.GeometryScript_AssetUtils.copy_mesh_to_static_mesh(
+            dm, sm, unreal.GeometryScriptCopyMeshToAssetOptions(), unreal.GeometryScriptMeshWriteLOD())
+    else:
+        op = unreal.GeometryScriptCreateNewStaticMeshAssetOptions()
+        for k, v in (("enable_nanite", False), ("enable_collision", False)):
+            try:
+                op.set_editor_property(k, v)
+            except Exception:  # noqa: BLE001
+                pass
+        r = unreal.GeometryScript_NewAssetUtils.create_new_static_mesh_asset_from_mesh(dm, ruta, op)
+        sm = r[0] if isinstance(r, tuple) else r
+    sm.set_material(0, mi)
+    EAL.save_loaded_asset(sm, only_if_is_dirty=False)
+    # 45 cm sobre el mar: las olas del oceano no asoman. Tampoco la superficie propia del plugin se dibuja encima del oceano: es una malla normal, con un
+    # material de agua estancada propio (opaca, oscura y lisa como un espejo, refleja el cielo y los arboles).
+    poner(actor.get_water_body_component(), "water_mesh_override", None)
+    sm.set_material(0, material_pantano())
+    EAL.save_loaded_asset(sm, only_if_is_dirty=False)
+    loc = actor.get_actor_location()
+    sup = hc.crear_actor(unreal.StaticMeshActor, unreal.Vector(loc.x, loc.y, loc.z + 45.0), None, ETIQUETA, CARPETA,
+                         "Superficie_pantano_%02d" % n)
+    c = sup.static_mesh_component
+    c.set_static_mesh(sm)
+    c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    c.set_editor_property("cast_shadow", False)
+    try:
+        sup.set_editor_property("is_spatially_loaded", False)
+    except Exception:  # noqa: BLE001
+        pass
+    hc.informar("Superficie propia del pantano %d: %d triangulos" % (n, dm.get_triangle_count()))
+
+
+def material_pantano():
+    ruta = CARPETA_MAT + "/M_AguaPantano"
+    if EAL.does_asset_exist(ruta):
+        EAL.delete_asset(ruta)
+    m = unreal.AssetToolsHelpers.get_asset_tools().create_asset("M_AguaPantano", CARPETA_MAT, unreal.Material,
+                                                                 unreal.MaterialFactoryNew())
+
+    def e(clase, x, y):
+        return MEL.create_material_expression(m, clase, x, y)
+    col = e(unreal.MaterialExpressionVectorParameter, -500, -200)
+    col.set_editor_property("parameter_name", "Color")
+    col.set_editor_property("default_value", unreal.LinearColor(0.022, 0.034, 0.016, 1))
+    MEL.connect_material_property(col, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    rug = e(unreal.MaterialExpressionScalarParameter, -500, 0)
+    rug.set_editor_property("parameter_name", "Rugosidad")
+    rug.set_editor_property("default_value", 0.07)
+    MEL.connect_material_property(rug, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    esp = e(unreal.MaterialExpressionConstant, -500, 100)
+    esp.set_editor_property("r", 0.5)
+    MEL.connect_material_property(esp, "", unreal.MaterialProperty.MP_SPECULAR)
+    # Ondas muy suaves y lentas (agua casi quieta): normal de ruido que se desplaza despacio
+    tex = unreal.load_asset("/Engine/EngineMaterials/Good64x64TilingNoiseHighFreq")
+    if tex:
+        pos = e(unreal.MaterialExpressionWorldPosition, -1100, 300)
+        xy = e(unreal.MaterialExpressionComponentMask, -950, 300)
+        xy.set_editor_property("b", False)
+        MEL.connect_material_expressions(pos, "", xy, "")
+        esc = e(unreal.MaterialExpressionDivide, -800, 300)
+        esc.set_editor_property("const_b", 900.0)
+        MEL.connect_material_expressions(xy, "", esc, "A")
+        pan = e(unreal.MaterialExpressionPanner, -650, 300)
+        pan.set_editor_property("speed_x", 0.004)
+        pan.set_editor_property("speed_y", 0.002)
+        MEL.connect_material_expressions(esc, "", pan, "Coordinate")
+        t = e(unreal.MaterialExpressionTextureSample, -500, 300)
+        t.set_editor_property("texture", tex)
+        MEL.connect_material_expressions(pan, "", t, "UVs")
+        # normal casi plana: (r - 0,5, g - 0,5) * 0,08 en X/Y, Z = 1
+        menos = e(unreal.MaterialExpressionSubtract, -350, 300)
+        menos.set_editor_property("const_b", 0.5)
+        MEL.connect_material_expressions(t, "", menos, "A")
+        fuerza = e(unreal.MaterialExpressionMultiply, -220, 300)
+        fuerza.set_editor_property("const_b", 0.08)
+        MEL.connect_material_expressions(menos, "", fuerza, "A")
+        rg = e(unreal.MaterialExpressionComponentMask, -100, 300)
+        rg.set_editor_property("b", False)
+        MEL.connect_material_expressions(fuerza, "", rg, "")
+        uno = e(unreal.MaterialExpressionConstant, -100, 420)
+        uno.set_editor_property("r", 1.0)
+        n = e(unreal.MaterialExpressionAppendVector, 30, 330)
+        MEL.connect_material_expressions(rg, "", n, "A")
+        MEL.connect_material_expressions(uno, "", n, "B")
+        MEL.connect_material_property(n, "", unreal.MaterialProperty.MP_NORMAL)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+    return m
+
+
 def main():
     args = hc.argumentos()
+    if args.get("solo_pantano"):
+        mi = crear_mi("pantano", COLORES["pantano"], args.get("colores", {}).get("pantano", {}))
+        if not hc.abrir_mapa(RUTA_MAPA):
+            return
+        n = 0
+        for a in hc.actores().get_all_level_actors():
+            if a.get_actor_label().startswith("Superficie_pantano_"):
+                hc.actores().destroy_actor(a)
+        for a in hc.actores().get_all_level_actors():
+            if a.get_actor_label().startswith("Agua_pantano_"):
+                n += 1
+                superficie_pantano(a, mi, n)
+        hc.guardar_todo()
+        return
     if args.get("solo_colores"):
         # Solo los materiales (colores) del agua: no toca los actores del mapa
         extra = args.get("colores", {})
@@ -245,7 +367,9 @@ def main():
         t = d["tipo"]
         n[t] = n.get(t, 0) + 1
         pts = [unreal.Vector(esq.x + p[0], esq.y + p[1], 0.0) for p in d["puntos_rel_cm"]]
-        lago("Agua_%s_%02d" % (t, n[t]), pts, d.get("nivel_cm", 0.0), mis[t], PRIORIDAD[t])
+        a = lago("Agua_%s_%02d" % (t, n[t]), pts, d.get("nivel_cm", 0.0), mis[t], PRIORIDAD[t])
+        if a and t == "pantano":
+            superficie_pantano(a, mis[t], n[t])
     hc.informar("Lagos del plugin: %s" % ", ".join("%s %d" % kv for kv in n.items()))
 
     poza(mapa["poza"], esq, mis["poza"])

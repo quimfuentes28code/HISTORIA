@@ -75,16 +75,20 @@ Write-Host "==> Limitando las texturas gigantes (memoria de la tarjeta grafica)"
 & "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/optimizar_memoria.py -Modo Commandlet
 Write-Host "==> Choques de las rocas y hojas que no desaparecen de lejos"
 & "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/rocas_colision.py
-# Choque preciso de los troncos (capsulas por rodajas; mallas de choque de los Megaplant)
+# Choque exacto de los arboles: su corteza simplificada (tambien las mallas de choque de los Megaplant)
 & "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/choques_arboles.py -Modo Commandlet
 & "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/hojas_lejos.py -Modo Commandlet
 Write-Host "==> Tinendo de otono las hojas de los arboles de Fab (arce rojo, abedul amarillo, chopo naranja)"
 & "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/colores_otono.py -Modo Commandlet
+Write-Host "==> Escarcha en los abetos y pinos del norte"
+& "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/nieve_arboles.py -Modo Commandlet
 Write-Host "==> Preparando los materiales de plantas para el juego (si no, salen grises)"
 & "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/usos_materiales.py -Modo Commandlet
 
 $plantados = [int](& python Tools/arboles_locales.py --contar)
 if (-not $Plantar -and $plantados -gt 0) {
+    Write-Host "==> Arboles lejanos (version simple que se ve hasta el horizonte)"
+    & "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/arboles_lejanos.py
     & python Tools/arboles_locales.py
     Write-Host "[OK] Arboles, rocas y suelo listos ($plantados trozos de arboles plantados)."
     exit 0
@@ -97,5 +101,7 @@ if ($LASTEXITCODE -ne 0) { throw "Fallo arboles_mapa.py" }
 
 Write-Host "==> Plantando los arboles en L_GranContinente"
 & "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/colocar_arboles_mapa.py
+Write-Host "==> Arboles lejanos (version simple que se ve hasta el horizonte)"
+& "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/arboles_lejanos.py
 & python Tools/arboles_locales.py
 Write-Host "[OK] Arboles plantados."

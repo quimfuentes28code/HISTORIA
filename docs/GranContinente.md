@@ -124,6 +124,23 @@ Los árboles se desvanecen a 700–900 m y los arbustos a 150–200 m, para que 
 
 El mar helado y el lago glaciar del norte siguen siendo hielo (tierra), no agua.
 
+### Paso 7: retoques de zonas, lava líquida y árboles lejanos (2026-12-06)
+
+Van **después** de `generar_todo.py` / `detalle_relieve.py`: si se vuelven a pasar esos, hay que repetir estos (en este orden).
+
+| Qué | Cómo |
+|---|---|
+| Montañas torre de los cerezos (sin caras triangulares) | `python Tools/suavizar_torres.py` y en Unreal `Scripts/Python/copiar_alturas.py` con `{"json": "torres.json"}` |
+| Pinar del norte nevado (suelo de nieve) | `python Tools/nieve_pinar.py` |
+| Roca en las paredes de las torres (sin césped encima) | `python Tools/roca_torres.py` |
+| Capas y material del suelo | `python Tools/generador_mapa/capas_material.py` y en Unreal `Scripts/Python/material_terreno.py` (reimporta también el color de zona). La nieve se aclara con el parámetro `TonoNieve` |
+| Lava líquida (cintas que fluyen y lagos de cráter) | `python Tools/lava_mapa.py --solo_liquida` y en Unreal `Scripts/Python/lava_liquida.py`. Cada vértice se pega al suelo real con rayos. La lava pintada del suelo queda como costra tenue (`BrilloLava` 0,6) |
+| Pantano oscuro | `Scripts/Python/agua_mapa.py` con `{"solo_pantano": true}`. En UE 5.8 el océano del plugin Water se dibuja encima de los lagos a nivel del mar, así que el pantano es una malla propia (opaca) 45 cm por encima |
+| Árboles lejanos (bosque visible hasta el horizonte) | `Scripts/Python/arboles_lejanos.py` (lo llama `Tools/PrepararArboles.ps1`). Formas sencillas por especie desde 850 m hasta 30 km. De cerca se recortan por distancia (máscara), no basta con encogerlas |
+| Choque de troncos (corteza real) y escarcha en coníferas | `choques_arboles.py` y `nieve_arboles.py` (los llama `PrepararArboles.ps1`) |
+
+Fotos dentro del juego, sin ventana: `Tools/FotoJuego.ps1 -Puntos "x,y,z,giro,cabeceo,volando;..." -Espera 40` → `Saved/Capturas/juego_ir_N.png`.
+
 ### Qué debe probar el usuario
 
 1. Abre `L_GranContinente` y mira desde arriba: el continente debe tener la forma del mapa 2D, con la cordillera nevada al norte, los volcanes al noroeste y el cañón rojo al sur.

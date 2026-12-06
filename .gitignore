@@ -166,3 +166,10 @@ Content/Assets/PolyHaven/dead_quiver_trunk/
 SourceAssets/PolyHaven/tree_stump_01/
 Content/Assets/PolyHaven/tree_stump_01/
 SourceAssets/GranContinente/generado/GranContinente_Alturas_sin_orillas_6351x4827.png
+
+# Copias de trabajo de Tools/suavizar_torres.py y Tools/nieve_pinar.py (cada PC las rehace)
+SourceAssets/GranContinente/generado/*_sin_torres_*.png
+SourceAssets/GranContinente/generado/*_sin_nieve_pinar.*
+SourceAssets/GranContinente/generado/capas/*_sin_nieve_pinar.png
+SourceAssets/GranContinente/generado/vistas/
+*_sin_roca_torres.png

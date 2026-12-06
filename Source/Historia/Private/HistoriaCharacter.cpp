@@ -21,6 +21,11 @@
 #include "GameFramework/PhysicsVolume.h"
 #include "WaterBodyActor.h"
 #include "WaterBodyComponent.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Paths.h"
+#include "TimerManager.h"
+#include "UnrealClient.h"
+#include "Kismet/KismetSystemLibrary.h"
 
 AHistoriaCharacter::AHistoriaCharacter()
 {
@@ -150,6 +155,66 @@ void AHistoriaCharacter::BeginPlay()
 	// La capsula no cambia sola de volumen (no hay volumenes de agua con forma en el mapa)
 	GetCapsuleComponent()->SetShouldUpdatePhysicsVolume(false);
 	Movimiento->MaxSwimSpeed = VelocidadNado;
+	PrepararFotos();
+}
+
+void AHistoriaCharacter::PrepararFotos()
+{
+	// Solo para pruebas: Tools/FotoJuego.ps1 abre el juego con -HistoriaIr=... y -HistoriaFoto=segundos.
+	// En cada punto (x,y,z en cm, giro y cabeceo de la camara en grados) espera, saca una foto
+	// (Saved/Capturas/juego_ir_<n>.png) y pasa al siguiente; al acabar cierra el juego.
+	FString Puntos;
+	if (!FParse::Value(FCommandLine::Get(), TEXT("HistoriaIr="), Puntos, false))
+	{
+		return;
+	}
+	Puntos.ParseIntoArray(PuntosFoto, TEXT(";"), true);
+	EsperaFoto = 25.f;
+	FParse::Value(FCommandLine::Get(), TEXT("HistoriaFoto="), EsperaFoto);
+	IndiceFoto = 0;
+	SiguienteFoto();
+}
+
+void AHistoriaCharacter::SiguienteFoto()
+{
+	if (IndiceFoto > 0 && !bFotoHecha)
+	{
+		// Primero la foto del punto anterior; el cambio de punto, un segundo despues (la foto se toma al
+		// final del fotograma: si se mueve ya, sale el sitio nuevo sin cargar)
+		const FString Archivo = FPaths::ProjectSavedDir() / TEXT("Capturas") / FString::Printf(TEXT("juego_ir_%d.png"), IndiceFoto - 1);
+		FScreenshotRequest::RequestScreenshot(Archivo, false, false);
+		bFotoHecha = true;
+		GetWorldTimerManager().SetTimer(TemporizadorFoto, this, &AHistoriaCharacter::SiguienteFoto, 1.f, false);
+		return;
+	}
+	bFotoHecha = false;
+	if (!PuntosFoto.IsValidIndex(IndiceFoto))
+	{
+		FTimerHandle Fin;
+		GetWorldTimerManager().SetTimer(Fin, [this]()
+		{
+			UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+		}, 3.f, false);
+		return;
+	}
+	TArray<FString> V;
+	PuntosFoto[IndiceFoto].ParseIntoArray(V, TEXT(","), true);
+	if (V.Num() >= 3)
+	{
+		const FVector Pos(FCString::Atod(*V[0]), FCString::Atod(*V[1]), FCString::Atod(*V[2]));
+		SetActorLocation(Pos, false, nullptr, ETeleportType::TeleportPhysics);
+		GetCharacterMovement()->StopMovementImmediately();
+		if (V.Num() >= 6 && FCString::Atoi(*V[5]) != 0)
+		{
+			GetCharacterMovement()->SetMovementMode(MOVE_Flying);  // foto desde el aire: se queda quieto
+		}
+		if (AController* C = GetController())
+		{
+			C->SetControlRotation(FRotator(V.Num() >= 5 ? FCString::Atof(*V[4]) : -10.f, V.Num() >= 4 ? FCString::Atof(*V[3]) : 0.f, 0.f));
+		}
+	}
+	++IndiceFoto;
+	GetWorldTimerManager().SetTimer(TemporizadorFoto, this, &AHistoriaCharacter::SiguienteFoto, EsperaFoto, false);
 }
 
 bool AHistoriaCharacter::SuperficieAgua(const FVector& Punto, double& OutZ) const

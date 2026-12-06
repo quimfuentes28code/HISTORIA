@@ -221,6 +221,12 @@ def crear_material(cfg, texturas, pesos, color_biomas, tam_cm, lg=None, variante
             n = g.lerp(n, g.textura(v_nor, uv_v, NORMAL), t_frac, pin_n, "RGB", canal_frac)
             pin_n = ""
             cm = g.lerp(cm, g.constante3(v_cfg["color_medio"]), t_frac, "", "", canal_frac)
+        if capa == "Nieve":
+            # La nieve gris (0,47) con el sol calido del mapa se veia beige, como arena: mas blanca y algo azul.
+            # Tambien su color medio, para que el color de zona no la vuelva a oscurecer.
+            tono = g.vector("TonoNieve", (1.65, 1.85, 2.3, 1.0))
+            c = g.mul(c, tono, "", "RGB")
+            cm = g.mul(cm, tono, "", "RGB")
         nodo_peso, canal = peso[capa]
         wc = g.mul(c, nodo_peso, "", canal)
         wn = g.mul(n, nodo_peso, pin_n, canal)
@@ -307,7 +313,7 @@ def crear_material(cfg, texturas, pesos, color_biomas, tam_cm, lg=None, variante
         fundida = g.rampa(m_lava, 0.9, 0.98)                              # lago del crater: todo fundido
         brillo_l = g.saturar(g.suma(g.mul(grietas, g.rampa(m_lava, 0.25, 0.7)), fundida))
         pulso = g.suma(g.constante(0.85), g.mul(r2, g.constante(0.3)))
-        emisivo = g.mul(g.mul(g.vector("ColorLava", (1.0, 0.22, 0.02, 1.0)), g.escalar("BrilloLava", 25.0), "RGB", ""),
+        emisivo = g.mul(g.mul(g.vector("ColorLava", (1.0, 0.22, 0.02, 1.0)), g.escalar("BrilloLava", 0.6), "RGB", ""),
                         g.mul(brillo_l, pulso))
         MEL.connect_material_property(emisivo, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
         costra = g.constante3((0.025, 0.02, 0.018))
@@ -480,7 +486,11 @@ def main():
                                 forzar=True)
         if not pesos[letra]:
             return
-    color_biomas = EAL.load_asset(BASE + "/Texturas/T_GranContinente_ColorBiomas")
+    # Se vuelve a importar siempre: la retocan otros scripts (Tools/nieve_pinar.py aclara el pinar nevado)
+    color_biomas = importar(os.path.join(GEN, "T_GranContinente_ColorBiomas.jpg"), BASE + "/Texturas",
+                            "T_GranContinente_ColorBiomas", True, clamp=True, forzar=True)
+    if not color_biomas:
+        return
     # La hierba del landscape dejaba el cesped y las piedras flotando en este mapa: ahora los pone el
     # dispersor C++ (ADispersorSuelo, Scripts/Python/dispersion_suelo.py). Poner True para volver a probarla.
     lg = crear_tipos_suelo() if USAR_HIERBA_DEL_LANDSCAPE else {}

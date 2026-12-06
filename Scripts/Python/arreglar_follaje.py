@@ -238,6 +238,11 @@ def capsula_tronco(malla):
     radio = min(max(alto * 0.012, 10.0), 40.0)
     largo = min(alto * 0.35, 450.0)
     centro = unreal.Vector((caja.min.x + caja.max.x) * 0.5, (caja.min.y + caja.max.y) * 0.5, caja.min.z + largo * 0.5)
+    try:
+        if malla.get_editor_property("complex_collision_mesh"):
+            return False  # ya choca con su corteza (choques_arboles.py): no se toca
+    except Exception:  # noqa: BLE001
+        pass
     ag = bs.get_editor_property("agg_geom")
     sph = ag.get_editor_property("sphyl_elems")
     if len(sph) >= 2:

@@ -45,6 +45,20 @@ public:
 	void AnadirInstanciasEsqueleto(USkinnedAsset* Malla, const TArray<FTransform>& Transformaciones,
 		float DistanciaInicioDesvanecer, float DistanciaFin, float RadioChoque, float AltoChoque, UStaticMesh* MallaChoque);
 
+	/**
+	 * Arboles lejanos: una version muy simple (cono o copa redonda con su color) de cada arbol del trozo, que se
+	 * ve de DistanciaInicio a DistanciaFin. Asi el bosque sigue viendose hasta el horizonte sin gastar casi nada.
+	 * Tabla: trozo de la ruta del modelo del arbol (p. ej. "Tree_Norway_Spruce") -> malla simple (tamano 1 m,
+	 * base en Z = 0). Cada copia toma el tamano y la posicion de la copa del arbol real. UnoDeCada: 1 = todos.
+	 * Borra antes los lejanos que hubiera. Devuelve cuantos crea.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Historia|Arboles")
+	int32 CrearLejanos(const TMap<FString, UStaticMesh*>& Tabla, float DistanciaInicio, float DistanciaFin, int32 UnoDeCada);
+
+	/** Borra los arboles lejanos de este trozo. */
+	UFUNCTION(BlueprintCallable, Category = "Historia|Arboles")
+	void BorrarLejanos();
+
 	/** Borra todas las instancias de este trozo. */
 	UFUNCTION(BlueprintCallable, Category = "Historia|Arboles")
 	void Vaciar();
@@ -99,13 +113,20 @@ private:
 	void CalcularDistanciaDibujo();
 	void CalcularCaja();
 	void PonerVisible(bool bVisible);
+	void PonerVisibleLejos(bool bVisible);
 	void Actualizar();
+	/** Vuelve a apagar el tick de los arboles con esqueleto (ver PonerVisible). */
+	void ApagarTickEsqueleto();
 
 	FBox Caja = FBox(ForceInit);
 	float DistanciaDibujo = 100000.f;
+	/** Distancia hasta la que se dibujan los arboles lejanos (0 = el trozo no tiene) */
+	float DistanciaLejos = 0.f;
 	bool bDibujado = true;
+	bool bDibujadoLejos = true;
 	bool bConColision = true;
 	bool bPreparado = false;
 	bool bPreparadoEditor = false;
 	FTimerHandle Temporizador;
+	FTimerHandle TemporizadorEsqueleto;
 };

@@ -14,6 +14,7 @@ Uso: python Tools/lava_mapa.py [--vista]
 """
 
 import argparse
+import json
 import os
 import sys
 
@@ -77,10 +78,11 @@ def coladas(forma_v):
     return cv2.resize(lienzo, (forma_v[1], forma_v[0]), interpolation=cv2.INTER_LINEAR)
 
 
-def rios_de_lava(h, lagos, mapa_v, rng):
+def rios_de_lava(h, lagos, mapa_v, rng, trazos=None):
     """Coladas que salen de cada crater y bajan por la ladera siguiendo la maxima pendiente (por las hondonadas).
     Salen hacia donde el mapa 2D dibuja lava cerca del volcan (si no, en direcciones al azar).
-    Devuelve una mascara en la rejilla de vertices (0..1)."""
+    Devuelve una mascara en la rejilla de vertices (0..1). Si se da la lista trazos, apunta en ella cada colada:
+    (puntos [(x, y) en vertices], anchos en vertices)."""
     suave = cv2.GaussianBlur(h, (0, 0), 2.0)
     gy, gx = np.gradient(suave)
     mascara = np.zeros(h.shape, np.float32)
@@ -119,6 +121,10 @@ def rios_de_lava(h, lagos, mapa_v, rng):
                 vx, vy = vx / k, vy / k
                 x, y = x + vx, y + vy
                 puntos.append((x, y))
+            if trazos is not None:
+                anchos = [max(1, int(round((3.2 - 2.2 * (i / max(1, len(puntos) - 1))) * (R / 150.0) + 0.5)))
+                          for i in range(len(puntos))]
+                trazos.append((puntos, anchos))
             for i in range(1, len(puntos)):
                 t = i / max(1, len(puntos) - 1)
                 ancho = max(1, int(round((3.2 - 2.2 * t) * (R / 150.0) + 0.5)))      # se estrecha al bajar
@@ -128,10 +134,80 @@ def rios_de_lava(h, lagos, mapa_v, rng):
     return mascara
 
 
+def altura(h, x, y):
+    """Altura (m) del terreno en un punto (en vertices), interpolada."""
+    x = min(max(x, 0.0), h.shape[1] - 1.001)
+    y = min(max(y, 0.0), h.shape[0] - 1.001)
+    ix, iy = int(x), int(y)
+    fx, fy = x - ix, y - iy
+    a = h[iy, ix] * (1 - fx) + h[iy, ix + 1] * fx
+    b = h[iy + 1, ix] * (1 - fx) + h[iy + 1, ix + 1] * fx
+    return float(a * (1 - fy) + b * fy)
+
+
+def malla_liquida(h, lagos, trazos):
+    """Superficie de la lava liquida (Scripts/Python/lava_liquida.py la convierte en mallas que fluyen):
+    una cinta por colada que se apoya en el terreno, y un disco por lago de crater. Coordenadas en cm, relativas
+    a la esquina noroeste del landscape; Z absoluta. U = metros a lo largo / ancho (la lava fluye en U)."""
+    s = PR.ESPACIADO_M * 100.0
+    sobre = 0.35                       # m por encima del terreno
+    cintas = []
+    for puntos, anchos in trazos:
+        idx = list(range(0, len(puntos), 2))
+        if idx[-1] != len(puntos) - 1:
+            idx.append(len(puntos) - 1)
+        if len(idx) < 3:
+            continue
+        verts, uvs = [], []
+        recorrido = 0.0
+        for j, i in enumerate(idx):
+            x, y = puntos[i]
+            a = idx[max(0, j - 1)]
+            b = idx[min(len(idx) - 1, j + 1)]
+            dx, dy = puntos[b][0] - puntos[a][0], puntos[b][1] - puntos[a][1]
+            n = max(1e-6, (dx * dx + dy * dy) ** 0.5)
+            nx, ny = -dy / n, dx / n
+            ancho = anchos[i] * 1.4   # algo mas ancha que la lava pintada: la tapa entera
+            if j:
+                px, py = puntos[idx[j - 1]]
+                recorrido += ((x - px) ** 2 + (y - py) ** 2) ** 0.5
+            fila = []
+            for k in range(5):
+                o = (k / 4.0 - 0.5) * ancho
+                vx, vy = x + nx * o, y + ny * o
+                # el borde de la colada baja un poco: se funde con la costra del terreno
+                # En Unreal el terreno sale algo mas alto que el PNG en las cuestas (su triangulacion): cuanto
+                # mas empinado, mas se levanta la lava (si no, queda escondida debajo del suelo)
+                gx = altura(h, vx + 1, vy) - altura(h, vx - 1, vy)
+                gy = altura(h, vx, vy + 1) - altura(h, vx, vy - 1)
+                inclin = ((gx * gx + gy * gy) ** 0.5) / (2 * PR.ESPACIADO_M)
+                z = altura(h, vx, vy) + (sobre + 0.9 + 2.2 * inclin if 0 < k < 4 else 0.2 + 1.4 * inclin)
+                fila.append([round(vx * s, 1), round(vy * s, 1), round(z * 100.0, 1)])
+                uvs.append([round(recorrido / max(1.0, anchos[0] * 1.4), 4), k / 4.0])
+            verts.extend(fila)
+        cintas.append({"vertices": verts, "uv": uvs, "filas": len(idx), "columnas": 5})
+    discos = []
+    for X, Y, rl, fondo in lagos:
+        discos.append({"centro": [round(X * s, 1), round(Y * s, 1)], "radio_cm": round(rl * s, 1),
+                       "z_cm": round((fondo + 1.5) * 100.0, 1)})
+    with open(os.path.join(A.GEN, "lava.json"), "w", encoding="utf-8") as f:
+        json.dump({"cintas": cintas, "lagos": discos}, f)
+    print("Lava liquida: %d coladas, %d lagos -> generado/lava.json" % (len(cintas), len(discos)))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--vista", action="store_true")
+    ap.add_argument("--solo_liquida", action="store_true",
+                    help="solo genera lava.json (lava liquida), sin tocar alturas ni T_Lava.png")
     a = ap.parse_args()
+    if a.solo_liquida:
+        h = A.a_metros(cv2.imread(A.ALTURAS, cv2.IMREAD_UNCHANGED).astype(np.float32))
+        lagos = craters(h)
+        trazos = []
+        rios_de_lava(h, lagos, coladas(h.shape), np.random.default_rng(11), trazos)
+        malla_liquida(h, lagos, trazos)
+        return
     v = cv2.imread(A.ALTURAS, cv2.IMREAD_UNCHANGED)
     h = A.a_metros(v.astype(np.float32))
     antes = h.copy()
@@ -142,7 +218,9 @@ def main():
 
     # Mascara de lava a la resolucion de T_Capas (mitad de la de vertices)
     forma = ((h.shape[0] + 1) // 2, (h.shape[1] + 1) // 2)
-    rios = rios_de_lava(h, lagos, coladas(h.shape), np.random.default_rng(11))
+    trazos = []
+    rios = rios_de_lava(h, lagos, coladas(h.shape), np.random.default_rng(11), trazos)
+    malla_liquida(h, lagos, trazos)
     lava = cv2.resize(rios, (forma[1], forma[0]), interpolation=cv2.INTER_AREA)
     lava = np.clip(lava * 1.2, 0, 1.0) * 0.85                       # coladas: lava con costra
     yy, xx = np.mgrid[0:forma[0], 0:forma[1]]

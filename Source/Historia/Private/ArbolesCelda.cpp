@@ -78,6 +78,13 @@ namespace
 {
 	// Etiqueta de los grupos de cilindros invisibles (solo choque) de los arboles con esqueleto
 	const FName EtiquetaSoloChoque(TEXT("SoloChoque"));
+	// Etiqueta de los grupos de arboles lejanos (version simple)
+	const FName EtiquetaLejano(TEXT("Lejano"));
+
+	bool EsLejano(const UPrimitiveComponent* G)
+	{
+		return G && G->ComponentHasTag(EtiquetaLejano);
+	}
 
 	// Los arboles con esqueleto no se animan: sin esto cada grupo recalcula sus limites (recorriendo todas
 	// sus copias) en cada fotograma, aunque este oculto. Con todo el mapa plantado el juego bajaba a 15 fps.
@@ -85,11 +92,10 @@ namespace
 	{
 		if (Grupo)
 		{
-			// Antes de registrarse: no llega a apuntarse al tick. Despues: se apaga.
-			if (!Grupo->IsRegistered())
-			{
-				Grupo->PrimaryComponentTick.bCanEverTick = false;
-			}
+			// El tick se deja apagado, pero puede encenderse un momento (PonerVisible): al hacerse visible el
+			// grupo necesita un fotograma con tick para mandar la postura de sus huesos a la tarjeta grafica.
+			// Sin ella, las hojas (ensamblado Nanite pegado a los huesos) caian todas al pie del tronco y se
+			// veian como charcos verdes en el suelo.
 			// Sus sombras no cambian: la tarjeta grafica las guarda en vez de redibujarlas cada fotograma
 			if (!Grupo->IsRegistered())
 			{
@@ -212,7 +218,7 @@ int32 AArbolesCelda::TotalInstancias() const
 	int32 Total = 0;
 	for (const UHierarchicalInstancedStaticMeshComponent* G : Grupos)
 	{
-		Total += (G && !G->ComponentHasTag(EtiquetaSoloChoque)) ? G->GetInstanceCount() : 0;
+		Total += (G && !G->ComponentHasTag(EtiquetaSoloChoque) && !EsLejano(G)) ? G->GetInstanceCount() : 0;
 	}
 	for (const UInstancedSkinnedMeshComponent* G : GruposEsqueleto)
 	{
@@ -264,9 +270,14 @@ void AArbolesCelda::ApuntarColision()
 void AArbolesCelda::CalcularDistanciaDibujo()
 {
 	float MaxCull = 0.f;
+	DistanciaLejos = 0.f;
 	for (UHierarchicalInstancedStaticMeshComponent* G : Grupos)
 	{
-		if (G)
+		if (EsLejano(G))
+		{
+			DistanciaLejos = FMath::Max(DistanciaLejos, (float)G->InstanceEndCullDistance + MargenDibujo);
+		}
+		else if (G)
 		{
 			MaxCull = FMath::Max(MaxCull, (float)G->InstanceEndCullDistance);
 		}
@@ -313,16 +324,45 @@ void AArbolesCelda::PonerVisible(bool bVisible)
 {
 	for (UHierarchicalInstancedStaticMeshComponent* G : Grupos)
 	{
-		if (G && !G->ComponentHasTag(EtiquetaSoloChoque))
+		if (G && !G->ComponentHasTag(EtiquetaSoloChoque) && !EsLejano(G))
 		{
 			G->SetVisibility(bVisible);
 		}
 	}
+	bool bHayEsqueleto = false;
 	for (UInstancedSkinnedMeshComponent* G : GruposEsqueleto)
 	{
 		if (G)
 		{
 			G->SetVisibility(bVisible);
+			if (bVisible)
+			{
+				// Tick encendido un momento: manda la postura de los huesos (ver ApagarTick)
+				G->PrimaryComponentTick.bCanEverTick = true;
+				G->SetComponentTickEnabled(true);
+				G->RefreshBoneTransforms();
+				bHayEsqueleto = true;
+			}
+			else
+			{
+				G->SetComponentTickEnabled(false);
+			}
+		}
+	}
+	UWorld* Mundo = GetWorld();
+	if (bHayEsqueleto && Mundo && Mundo->IsGameWorld())
+	{
+		Mundo->GetTimerManager().SetTimer(TemporizadorEsqueleto, this, &AArbolesCelda::ApagarTickEsqueleto, 1.5f, false);
+	}
+}
+
+void AArbolesCelda::ApagarTickEsqueleto()
+{
+	for (UInstancedSkinnedMeshComponent* G : GruposEsqueleto)
+	{
+		if (G)
+		{
+			G->SetComponentTickEnabled(false);
 		}
 	}
 }
@@ -339,7 +379,8 @@ void AArbolesCelda::PrepararParaJuego()
 	{
 		if (G)
 		{
-			G->WorldPositionOffsetDisableDistance = DistanciaViento;
+			// Los lejanos usan el desplazamiento de vertices para encogerse de cerca: siempre activo
+			G->WorldPositionOffsetDisableDistance = EsLejano(G) ? 0 : DistanciaViento;
 			G->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		}
 	}
@@ -348,8 +389,10 @@ void AArbolesCelda::PrepararParaJuego()
 		ApagarTick(G);
 	}
 	PonerVisible(false);
+	PonerVisibleLejos(false);
 	CalcularDistanciaDibujo();
 	bDibujado = false;
+	bDibujadoLejos = false;
 	bConColision = false;
 }
 
@@ -365,7 +408,8 @@ void AArbolesCelda::PrepararParaEditor()
 	{
 		if (G)
 		{
-			G->WorldPositionOffsetDisableDistance = DistanciaViento;
+			// Los lejanos usan el desplazamiento de vertices para encogerse de cerca: siempre activo
+			G->WorldPositionOffsetDisableDistance = EsLejano(G) ? 0 : DistanciaViento;
 			G->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		}
 	}
@@ -374,8 +418,10 @@ void AArbolesCelda::PrepararParaEditor()
 		ApagarTick(G);
 	}
 	PonerVisible(false);
+	PonerVisibleLejos(false);
 	CalcularDistanciaDibujo();
 	bDibujado = false;
+	bDibujadoLejos = false;
 }
 
 void AArbolesCelda::ActualizarEditor(bool bHayPunto, const FVector& Punto)
@@ -385,18 +431,26 @@ void AArbolesCelda::ActualizarEditor(bool bHayPunto, const FVector& Punto)
 		return;
 	}
 	bool bDibujar = false;
+	bool bLejos = false;
 	if (bHayPunto)
 	{
 		if (!Caja.IsValid)
 		{
 			CalcularCaja();
 		}
-		bDibujar = FVector::Dist2D(Caja.GetClosestPointTo(Punto), Punto) < DistanciaDibujo;
+		const float Dist = FVector::Dist2D(Caja.GetClosestPointTo(Punto), Punto);
+		bDibujar = Dist < DistanciaDibujo;
+		bLejos = Dist < DistanciaLejos;
 	}
 	if (bDibujar != bDibujado)
 	{
 		bDibujado = bDibujar;
 		PonerVisible(bDibujar);
+	}
+	if (bLejos != bDibujadoLejos)
+	{
+		bDibujadoLejos = bLejos;
+		PonerVisibleLejos(bLejos);
 	}
 }
 
@@ -417,6 +471,7 @@ void AArbolesCelda::BeginPlay()
 void AArbolesCelda::EndPlay(const EEndPlayReason::Type Motivo)
 {
 	GetWorldTimerManager().ClearTimer(Temporizador);
+	GetWorldTimerManager().ClearTimer(TemporizadorEsqueleto);
 	Super::EndPlay(Motivo);
 }
 
@@ -445,6 +500,12 @@ void AArbolesCelda::Actualizar()
 		bDibujado = bDibujar;
 		PonerVisible(bDibujar);
 	}
+	const bool bLejos = Dist < DistanciaLejos;
+	if (bLejos != bDibujadoLejos)
+	{
+		bDibujadoLejos = bLejos;
+		PonerVisibleLejos(bLejos);
+	}
 
 	const bool bColision = Dist < DistanciaColision;
 	if (bColision != bConColision)
@@ -458,4 +519,145 @@ void AArbolesCelda::Actualizar()
 			}
 		}
 	}
+}
+
+void AArbolesCelda::PonerVisibleLejos(bool bVisible)
+{
+	for (UHierarchicalInstancedStaticMeshComponent* G : Grupos)
+	{
+		if (EsLejano(G))
+		{
+			G->SetVisibility(bVisible);
+		}
+	}
+}
+
+void AArbolesCelda::BorrarLejanos()
+{
+	bool bHay = false;
+	for (int32 i = Grupos.Num() - 1; i >= 0; --i)
+	{
+		UHierarchicalInstancedStaticMeshComponent* G = Grupos[i];
+		if (EsLejano(G))
+		{
+			if (!bHay)
+			{
+				Modify();
+				bHay = true;
+			}
+			RemoveInstanceComponent(G);
+			G->DestroyComponent();
+			Grupos.RemoveAt(i);
+			if (ColisionDeseada.IsValidIndex(i))
+			{
+				ColisionDeseada.RemoveAt(i);
+			}
+		}
+	}
+	if (bHay)
+	{
+		CalcularDistanciaDibujo();
+	}
+}
+
+int32 AArbolesCelda::CrearLejanos(const TMap<FString, UStaticMesh*>& Tabla, float DistanciaInicio, float DistanciaFin, int32 UnoDeCada)
+{
+	BorrarLejanos();
+	ApuntarColision();
+	UnoDeCada = FMath::Max(1, UnoDeCada);
+	// Con menos copias, cada una algo mas ancha para tapar lo mismo
+	const float Ensanche = 0.85f * FMath::Sqrt((float)UnoDeCada);
+	TMap<UStaticMesh*, TArray<FTransform>> PorMalla;
+
+	auto Buscar = [&Tabla](const UObject* Modelo) -> UStaticMesh*
+	{
+		const FString Ruta = Modelo ? Modelo->GetPathName() : FString();
+		for (const TPair<FString, UStaticMesh*>& P : Tabla)
+		{
+			if (P.Value && Ruta.Contains(P.Key))
+			{
+				return P.Value;
+			}
+		}
+		return nullptr;
+	};
+	auto Anadir = [&](UStaticMesh* Simple, const FBox& B, const FTransform& T)
+	{
+		const FVector S = T.GetScale3D();
+		const FRotator Giro(0.f, T.Rotator().Yaw, 0.f);
+		const FVector C = B.GetCenter();
+		const FVector E = B.GetExtent();
+		const double Ancho = FMath::Max(E.X, E.Y) * 2.0 * Ensanche * FMath::Abs(S.X);
+		const double Alto = (B.Max.Z - FMath::Max(B.Min.Z, 0.0)) * FMath::Abs(S.Z);
+		if (Ancho < 50.0 || Alto < 100.0)
+		{
+			return;  // arbolitos: de lejos no se notan
+		}
+		const FVector Pos = T.GetLocation() + Giro.RotateVector(FVector(C.X * S.X, C.Y * S.Y, 0.0));
+		PorMalla.FindOrAdd(Simple).Add(FTransform(Giro, Pos, FVector(Ancho / 100.0, Ancho / 100.0, Alto / 100.0)));
+	};
+
+	int32 Contador = 0;
+	for (UHierarchicalInstancedStaticMeshComponent* G : Grupos)
+	{
+		if (!G || G->ComponentHasTag(EtiquetaSoloChoque) || EsLejano(G) || !G->GetStaticMesh())
+		{
+			continue;
+		}
+		UStaticMesh* Simple = Buscar(G->GetStaticMesh());
+		if (!Simple)
+		{
+			continue;
+		}
+		const FBox B = G->GetStaticMesh()->GetBoundingBox();
+		for (int32 i = 0; i < G->GetInstanceCount(); ++i)
+		{
+			FTransform T;
+			if ((Contador++ % UnoDeCada) == 0 && G->GetInstanceTransform(i, T, true))
+			{
+				Anadir(Simple, B, T);
+			}
+		}
+	}
+	for (UInstancedSkinnedMeshComponent* G : GruposEsqueleto)
+	{
+		if (!G || !G->GetSkinnedAsset())
+		{
+			continue;
+		}
+		UStaticMesh* Simple = Buscar(G->GetSkinnedAsset());
+		if (!Simple)
+		{
+			continue;
+		}
+		const FBox B = G->GetSkinnedAsset()->GetBounds().GetBox();
+		const FTransform Comp = G->GetComponentTransform();
+		for (const FSkinnedMeshInstanceData& D : G->GetInstanceData())
+		{
+			if ((Contador++ % UnoDeCada) == 0)
+			{
+				Anadir(Simple, B, FTransform(D.Transform) * Comp);
+			}
+		}
+	}
+
+	int32 Total = 0;
+	for (TPair<UStaticMesh*, TArray<FTransform>>& P : PorMalla)
+	{
+		const int32 Antes = Grupos.Num();
+		AnadirInstancias(P.Key, P.Value, DistanciaInicio, DistanciaFin, false);
+		Total += P.Value.Num();
+		for (int32 i = Antes; i < Grupos.Num(); ++i)
+		{
+			UHierarchicalInstancedStaticMeshComponent* G = Grupos[i];
+			G->ComponentTags.AddUnique(EtiquetaLejano);
+			G->SetCastShadow(false);
+			G->bVisibleInRayTracing = false;
+			G->WorldPositionOffsetDisableDistance = 0;
+		}
+	}
+	CalcularDistanciaDibujo();
+	bDibujadoLejos = true;
+	PonerVisibleLejos(true);
+	return Total;
 }

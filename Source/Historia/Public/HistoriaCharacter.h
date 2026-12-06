@@ -117,6 +117,15 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
+	// --- Pruebas automaticas (Tools/FotoJuego.ps1): -HistoriaIr=x,y,z,giro,cabeceo;... -HistoriaFoto=segundos ---
+	void PrepararFotos();
+	void SiguienteFoto();
+	TArray<FString> PuntosFoto;
+	int32 IndiceFoto = 0;
+	float EsperaFoto = 0.f;
+	bool bFotoHecha = false;
+	FTimerHandle TemporizadorFoto;
+
 	void CrearControles();
 	void ActivarControles();
 
