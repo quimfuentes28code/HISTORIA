@@ -2,6 +2,8 @@
 
 #include "Camera/CameraComponent.h"
 #include "EfectosLava.h"
+#include "RioVivo.h"
+#include "VistaBajoAgua.h"
 #include "Components/CapsuleComponent.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
@@ -78,6 +80,7 @@ AHistoriaCharacter::AHistoriaCharacter()
 	Camara->bUsePawnControlRotation = false;
 
 	EfectosLava = CreateDefaultSubobject<UEfectosLava>(TEXT("EfectosLava"));
+	VistaBajoAgua = CreateDefaultSubobject<UVistaBajoAgua>(TEXT("VistaBajoAgua"));
 
 	// Cuerpo: el maniqui de Epic (Quinn) con las animaciones de la plantilla
 	// (quieto, andar, correr, saltar, caer). Estan en /Game/Characters/Mannequins.
@@ -226,9 +229,10 @@ void AHistoriaCharacter::SiguienteFoto()
 		{
 			GetCharacterMovement()->SetMovementMode(MOVE_Falling);  // que caiga al suelo
 		}
-		// 7o valor distinto de 0: agachado (para probar la postura); 0: de pie
+		// 7o valor: 1 = agachado (para probar la postura), 2 = buceando sin moverse, 0 = de pie
 		UnCrouch();
-		if (V.Num() >= 7 && FCString::Atoi(*V[6]) != 0)
+		bBuceoPrueba = V.Num() >= 7 && FCString::Atoi(*V[6]) == 2;
+		if (V.Num() >= 7 && FCString::Atoi(*V[6]) == 1)
 		{
 			FTimerHandle Agacharse;
 			GetWorldTimerManager().SetTimer(Agacharse, [this]() { Crouch(); }, 2.f, false);
@@ -283,6 +287,46 @@ bool AHistoriaCharacter::SuperficieAgua(const FVector& Punto, double& OutZ) cons
 	return bHay;
 }
 
+bool AHistoriaCharacter::AlturaAguaCamara(const FVector& Punto, double& OutZ) const
+{
+	if (SuperficieAgua(Punto, OutZ))
+	{
+		return true;
+	}
+	for (const TWeakObjectPtr<ARioVivo>& Rio : Rios)
+	{
+		if (Rio.IsValid() && Rio->AlturaRio(Punto, OutZ))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void AHistoriaCharacter::ActualizarCamaraAgua(float DeltaSeconds)
+{
+	// El brazo de la camara sube al mirar hacia abajo. Buceando, se acorta lo justo para que la camara siga bajo el agua
+	float Largo = DistanciaCamara;
+	double Alto = 60.0;
+	double Baja = 0.0;
+	const double Cabeza = GetActorLocation().Z + GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - 12.0;
+	if (bNadando && bBuceando && Cabeza < SuperficieZ)
+	{
+		Alto = 25.0;
+		const double Cabe = SuperficieZ - 45.0 - GetActorLocation().Z - Alto;  // lo que puede subir la camara
+		const double Seno = FMath::Sin(FMath::DegreesToRadians(-GetControlRotation().GetNormalized().Pitch));
+		Largo = 320.f;
+		if (Seno > 0.05)
+		{
+			Largo = static_cast<float>(FMath::Clamp(Cabe / Seno, 130.0, 320.0));
+		}
+		Baja = FMath::Min(0.0, Cabe - FMath::Max(Seno, 0.0) * Largo);
+	}
+	BrazoCamara->TargetArmLength = FMath::FInterpTo(BrazoCamara->TargetArmLength, Largo, DeltaSeconds, 5.f);
+	BrazoCamara->SocketOffset.Z = FMath::FInterpTo(BrazoCamara->SocketOffset.Z, Alto, static_cast<double>(DeltaSeconds), 5.0);
+	BrazoCamara->TargetOffset.Z = FMath::FInterpTo(BrazoCamara->TargetOffset.Z, Baja, static_cast<double>(DeltaSeconds), 5.0);
+}
+
 void AHistoriaCharacter::EntrarAgua()
 {
 	if (bNadando || !VolumenAgua)
@@ -328,6 +372,11 @@ void AHistoriaCharacter::ActualizarAgua(float DeltaSeconds)
 		{
 			CuerposAgua.Add(*It);
 		}
+		Rios.Reset();
+		for (TActorIterator<ARioVivo> It(GetWorld()); It; ++It)
+		{
+			Rios.Add(*It);
+		}
 	}
 	if (bVolando)
 	{
@@ -368,7 +417,11 @@ void AHistoriaCharacter::ActualizarAgua(float DeltaSeconds)
 	const double Rapido = bCorriendo ? 1.7 : 1.0;
 	double VelDeseada = 0.0;
 	double Suavidad = 4.0;
-	if (bBajando)
+	if (bBuceoPrueba)
+	{
+		bBuceando = true;  // foto de prueba: quieto a esa profundidad
+	}
+	else if (bBajando)
 	{
 		bBuceando = true;
 		VelDeseada = -220.0 * Rapido;
@@ -881,6 +934,7 @@ void AHistoriaCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	ActualizarAgua(DeltaSeconds);
+	ActualizarCamaraAgua(DeltaSeconds);
 	ActualizarPies(DeltaSeconds);
 	ActualizarPosturaNado(DeltaSeconds);
 	ActualizarCuesta(DeltaSeconds);

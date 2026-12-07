@@ -75,6 +75,13 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Historia|Lava")
 	TObjectPtr<class UEfectosLava> EfectosLava;
 
+	/** Vista azulada y borrosa con la camara bajo el agua */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Historia|Agua")
+	TObjectPtr<class UVistaBajoAgua> VistaBajoAgua;
+
+	/** Altura del agua donde esta la camara (mar, lagos, pozas y rios del pueblo) */
+	bool AlturaAguaCamara(const FVector& Punto, double& OutZ) const;
+
 	// --- Ajustes (se pueden cambiar en el editor o en una subclase Blueprint) ---
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Historia|Movimiento", meta = (ClampMin = "0"))
 	float VelocidadAndar = 500.f;
@@ -216,6 +223,11 @@ private:
 	TObjectPtr<class APhysicsVolume> VolumenAgua;
 
 	TArray<TWeakObjectPtr<class AWaterBody>> CuerposAgua;
+	TArray<TWeakObjectPtr<class ARioVivo>> Rios;
+	/** Con la cabeza bajo el agua, la camara tambien baja (si no, se buceaba viendolo todo desde fuera) */
+	void ActualizarCamaraAgua(float DeltaSeconds);
+	/** Solo para las fotos de prueba: buceando y quieto */
+	bool bBuceoPrueba = false;
 	float TiempoBuscarAgua = 0.f;
 	/** Tras saltar fuera del agua, un momento sin volver a nadar. */
 	float EsperaNadar = 0.f;

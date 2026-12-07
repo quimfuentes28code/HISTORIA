@@ -3,6 +3,14 @@
 Cada vez que se sube un cambio a GitHub se añade aquí una versión nueva, arriba del todo, con lo que cambia para quien juega.
 La más reciente va primero. Entre paréntesis, el código del commit en GitHub.
 
+## Versión 0.22 · 7 de diciembre de 2026
+**Ciudad de la pagoda más realista, peces vivos y vista bajo el agua**
+- Casas, posada, templo, pagoda, torii, faroles y puentes rehechos: cada teja, tabla y piedra es una pieza, con madera, yeso y piedra de fotos reales, cantos gastados y pintura desconchada. Las calles no cambian.
+- Peces vivos con colores de carpa en el río y el estanque: nadan al azar, descansan, van en grupitos y huyen si te acercas.
+- Al meter la cabeza bajo el agua todo se ve azulado y algo borroso, también en el mar y los lagos.
+- Rendimiento: unos 71 fps en la calle, 65 en la plaza y de 54 a 59 junto al río. Lo próximo es optimizar.
+- **En el otro PC:** hay que volver a construir la ciudad una vez con `Tools/PrepararCiudades.ps1` (Claude lo hace al actualizar el juego).
+
 ## Versión 0.21 · 7 de diciembre de 2026
 **Cordillera volcánica entre el Oeste y el Norte (diseño de Eric)**
 - Los volcanes sueltos del noroeste son ahora una sola cordillera, del mar exterior al mar interior. No se puede rodear por tierra: todo su pie es un acantilado y sus dos puntas caen al mar.

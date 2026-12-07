@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Descarga de Poly Haven (CC0) las texturas del puente de las Ciudades Gemelas (puente_gemelas.py) y,
-de la Ciudad de la pagoda, las losas (material_terreno.py) y la corteza de los cerezos (pagoda_edificios.py)."""
+de la Ciudad de la pagoda, las losas (material_terreno.py) y las de edificios, puentes y cerezos (pagoda_edificios.py)."""
 
 import datetime
 import json
@@ -8,7 +8,9 @@ import os
 
 import descargar_texturas_terreno as T
 
-IDS = ("large_sandstone_blocks_01", "cobblestone_floor_08", "rock_tile_floor", "bark_brown_02")
+IDS = ("large_sandstone_blocks_01", "cobblestone_floor_08", "rock_tile_floor", "bark_brown_02",
+       "rough_wood", "wood_peeling_paint_weathered", "plastered_wall_03", "plaster_grey_04", "rock_face_03", "japanese_stone_wall",
+       "hessian_230")
 
 if __name__ == "__main__":
     for ident in IDS:

@@ -2,7 +2,7 @@
 
 El plano (que va en cada sitio) lo calcula Tools/ciudad_pagoda_plano.py y las mallas, Scripts/Python/pagoda_edificios.py.
 El relieve es de Tools/pagoda_terreno.py y las losas y caminos van pintados en el terreno (material_terreno.py).
-Aqui se colocan las copias (actores CiudadSector), el rio, el estanque (se puede nadar) y los petalos que caen.
+Aqui se colocan las copias (actores CiudadSector), el rio, el estanque (se puede nadar), sus peces (RioVivo) y los petalos que caen.
 Tools/PrepararCiudades.ps1 lo hace todo en orden. Se puede repetir: borra antes los actores con la etiqueta CiudadPagoda.
 Nada de esto va en Git: cada PC construye el pueblo y sale igual.
 Uso: Tools/EjecutarPython.ps1 -Script Scripts/Python/ciudad_pagoda.py
@@ -199,6 +199,103 @@ def agua(d, cen):
         raise RuntimeError("El estanque sigue con material del plugin (levantaria el mar, ver agua_mapa.py)")
 
 
+def buscar_pez(nombre):
+    return next((EAL.load_asset(r) for r in EAL.list_assets("/Game/Arapaima_Gigas", True, False) if r.split(".")[-1] == nombre), None)
+
+
+def material_pez(largo):
+    """Colores de carpa koi sobre el pez del pack: manchas distintas en cada uno (las elige RioVivo.cpp)."""
+    nombre = "M_PagodaKoi"
+    ruta = "%s/%s" % (CARPETA, nombre)
+    m = EAL.load_asset(ruta) if EAL.does_asset_exist(ruta) else unreal.AssetToolsHelpers.get_asset_tools().create_asset(
+        nombre, CARPETA, unreal.Material, unreal.MaterialFactoryNew())
+    MEL.delete_all_material_expressions(m)
+    m.set_editor_property("used_with_skeletal_mesh", True)
+
+    def e(clase, **props):
+        n = MEL.create_material_expression(m, getattr(unreal, "MaterialExpression" + clase), -600, 0)
+        for k, v in props.items():
+            n.set_editor_property(k, v)
+        return n
+    S = unreal.MaterialSamplerType
+    tex = {}
+    for t, tipo in (("BaseColor", None), ("Normal", S.SAMPLERTYPE_NORMAL), ("ORM", None)):
+        a = buscar_pez("T_Arapaima_" + t)
+        if not a:
+            raise RuntimeError("Falta T_Arapaima_" + t)
+        if not tipo:
+            tipo = S.SAMPLERTYPE_COLOR if a.get_editor_property("srgb") else (
+                S.SAMPLERTYPE_MASKS if a.get_editor_property("compression_settings") == unreal.TextureCompressionSettings.TC_MASKS else S.SAMPLERTYPE_LINEAR_COLOR)
+        tex[t] = e("TextureSample", texture=a, sampler_type=tipo)
+    pos = e("VertexInterpolator")
+    MEL.connect_material_expressions(e("PreSkinnedPosition"), "", pos, "")
+    ent = []
+    nodos = dict(C=(tex["BaseColor"], "RGB"), P=(pos, ""), S=(e("ScalarParameter", parameter_name="Semilla", default_value=3.0), ""),
+                 K=(e("ScalarParameter", parameter_name="Tipo", default_value=0.0), ""), L=(e("ScalarParameter", parameter_name="Largo", default_value=largo), ""))
+    for k in nodos:
+        ci = unreal.CustomInput()
+        ci.set_editor_property("input_name", k)
+        ent.append(ci)
+    c = e("Custom", inputs=ent, output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3, code="""
+float3 q = P / L * 7.0 + S * float3(1.0, 0.37, 0.71);
+float a = sin(q.x * 1.3 + 1.7 * sin(q.y * 1.1 + q.z * 0.9)) + sin(q.y * 1.9 + 1.3 * sin(q.x * 1.7 + S)) + 0.6 * sin(q.z * 2.9 + q.x * 2.3);
+float3 r = q * 1.9 + 11.3;
+float b = sin(r.x * 1.5 + 1.9 * sin(r.y * 1.2)) + sin(r.y * 1.6 + r.z + 1.2 * sin(r.x * 1.4 + S * 2.0));
+float l = dot(C, float3(0.3, 0.59, 0.11));
+float3 blanco = float3(0.82, 0.78, 0.70), rojo = float3(0.80, 0.13, 0.015), oro = float3(0.80, 0.42, 0.04), negro = float3(0.018, 0.017, 0.02);
+float m1 = smoothstep(0.05, 0.22, a), m2 = smoothstep(0.75, 0.92, b);
+float3 c = lerp(blanco, rojo, m1);
+if (K > 0.5 && K < 1.5) { c = lerp(c, negro, m2); }
+else if (K < 2.5 && K > 1.5) { c = lerp(rojo, float3(0.9, 0.30, 0.05), saturate(a * 0.4 + 0.4)); }
+else if (K < 3.5 && K > 2.5) { c = lerp(oro, float3(0.85, 0.62, 0.25), saturate(b * 0.4 + 0.3)); }
+else if (K > 3.5) { c = lerp(negro * 1.6, float3(0.10, 0.085, 0.06), saturate(a * 0.4 + 0.3)); }
+// Escamas y ojos: el dibujo de la foto
+return c * lerp(0.62, 1.15, saturate(l * 3.0)) * smoothstep(0.0, 0.012, l);
+""")
+    for k, (n, pin) in nodos.items():
+        if not MEL.connect_material_expressions(n, pin, c, k):
+            raise RuntimeError("Koi: no se pudo conectar %s" % k)
+    MEL.connect_material_property(c, "", MP.MP_BASE_COLOR)
+    MEL.connect_material_property(tex["Normal"], "RGB", MP.MP_NORMAL)
+    MEL.connect_material_property(e("Constant", r=0.32), "", MP.MP_ROUGHNESS)
+    MEL.connect_material_property(e("Constant", r=0.6), "", MP.MP_SPECULAR)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m, only_if_is_dirty=False)
+    return m
+
+
+def peces(d, cen):
+    """Peces vivos en el rio y el estanque. Sin el pack (Tools/assets_fab.json) el rio queda vacio, sin mas."""
+    malla, nadar, raiz = (buscar_pez(n) for n in ("SK_Arapaima", "A_Arapaima_Swim_Slow", "A_Arapaima_Swim_Root"))
+    if not (malla and nadar):
+        hc.informar("  AVISO: sin peces (falta el pack Arapaima, ver Tools/assets_fab.json)")
+        return
+    b = malla.get_bounds()
+    ext, cm = b.box_extent, b.origin
+    # Hacia donde mira el modelo: hacia donde avanza en la animacion que se desplaza
+    giro = -90.0 if ext.y > ext.x else 0.0
+    if raiz:
+        hueso = unreal.AnimationLibrary.get_animation_track_names(raiz)[0]
+        p0, p1 = (unreal.AnimationLibrary.get_bone_pose_for_time(raiz, hueso, t, False).translation for t in (0.0, raiz.get_play_length() * 0.95))
+        av = p1 - p0
+        hc.informar("Pez: %.0f x %.0f x %.0f cm, avanza hacia (%.0f, %.0f, %.0f)" % (ext.x * 2, ext.y * 2, ext.z * 2, av.x, av.y, av.z))
+        if math.hypot(av.x, av.y) > 5.0:
+            giro = -math.degrees(math.atan2(av.y, av.x))
+    largo = 2 * max(ext.x, ext.y)
+    mat = material_pez(largo)
+    es = d["estanque"]
+    a = hc.crear_actor(hc.clase_cpp("RioVivo"), unreal.Vector(cen.x, cen.y, 25000.0), None, ETIQUETA, OUTLINER, "Pagoda_Peces")
+    k = 100.0 / largo
+    # Algo mas alto y ancho que el del pack: mas parecido a una carpa
+    for p, v in dict(recorrido=[unreal.Vector(cen.x + x * 100, cen.y + y * 100, z * 100) for x, y, z in d["rio"]],
+                     estanque=unreal.Vector(cen.x + es["x"] * 100, cen.y + es["y"] * 100, es["nivel"] * 100),
+                     radios_estanque=unreal.Vector2D(es["rx"] * 100, es["ry"] * 100), malla=malla, nadar=nadar, material=mat,
+                     escala_un_metro=unreal.Vector(k, k * 1.25, k * 1.3) if ext.x > ext.y else unreal.Vector(k * 1.25, k, k * 1.3),
+                     giro_malla=giro, centro_malla=cm, is_spatially_loaded=False).items():
+        a.set_editor_property(p, v)
+    hc.informar("Peces en %d tramos de rio y en el estanque" % len(d["rio"]))
+
+
 def petalos(cen):
     sm = EAL.load_asset(CARPETA + "/SM_Pagoda_Petalos")
     # El material lleva los petalos alrededor de la camara: la caja de la malla tiene que cubrir todo el pueblo
@@ -274,6 +371,7 @@ def main():
         copias += act.total_copias()
     hc.informar("Pueblo: %d copias en %d sectores" % (copias, len(sectores)))
     agua(d, cen)
+    peces(d, cen)
     petalos(cen)
 
     # El lugar descubrible, en la plaza

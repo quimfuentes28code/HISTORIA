@@ -1,6 +1,7 @@
 #include "AguaSubsystem.h"
 
 #include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
 #include "WaterBodyActor.h"
 #include "WaterBodyComponent.h"
 #include "WaterZoneActor.h"
@@ -9,6 +10,11 @@ void UAguaSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
 	Super::OnWorldBeginPlay(InWorld);
 	EngancharAgua();
+	// El plugin pone su propio efecto bajo el agua en el mar y los lagos: sumado al nuestro (VistaBajoAgua) queda casi negro
+	if (IConsoleVariable* Efecto = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Water.EnableUnderwaterPostProcess")))
+	{
+		Efecto->Set(0, ECVF_SetByCode);
+	}
 }
 
 void UAguaSubsystem::Tick(float DeltaTime)

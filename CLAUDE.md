@@ -42,6 +42,8 @@ Controles actuales:
 | `.../HistoriaGameMode.*` | Une personaje, HUD y GameState. Es el GameMode por defecto (`Config/DefaultEngine.ini`) |
 | `.../EfectosLava.*` | Al pisar la lava: fuego en los pies, chispas y luz. También las burbujas cercanas. Solo visual (aún no hay vida) |
 | `.../CiudadSector.*` | Trozo de ciudad: miles de casas y adornos como copias de pocas mallas. Lo rellena `ciudad_pagoda.py` |
+| `.../RioVivo.*` | Peces vivos del río y el estanque de la pagoda. Lo coloca `ciudad_pagoda.py` |
+| `.../VistaBajoAgua.*` | Vista azulada y algo borrosa con la cámara bajo el agua, en todas las aguas. Material de `bajo_agua.py` |
 | `.../AguaSubsystem.*` | Arreglo del plugin Water: engancha cada trozo de agua a su zona (si no, en UE 5.8 a veces no se dibuja) |
 | `Config/` | Ajustes. Mapa por defecto `/Game/Mapas/L_Mundo` |
 | `Scripts/Python/` | Scripts del editor para crear mapas, importar assets, colocar objetos y sacar capturas. Ayudantes en `historia_comun.py` |

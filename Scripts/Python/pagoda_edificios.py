@@ -2,14 +2,16 @@
 Nanite con choque exacto en /Game/Ciudades/Pagoda.
 
 Las formas son propias: las calcula "python Scripts/Python/pagoda_modelos.py --guardar" (fuera de Unreal, que no trae numpy)
-y las deja en Saved/Historia/pagoda/formas.json. Las texturas de madera, piedra y corteza son del pack gratuito de Fab
-"Stylized Eastern Village"; por eso el resultado no va a Git: cada PC lo crea con Tools/PrepararCiudades.ps1.
+y las deja en Saved/Historia/pagoda/formas.bin. Las texturas son fotos de Poly Haven (CC0): madera vieja, pintura descascarillada,
+yeso, roca, muro japones y tela; estan en SourceAssets/PolyHaven. Las mallas pesan mucho y no van a Git: cada PC las crea con
+Tools/PrepararCiudades.ps1.
 El viento de las flores NO usa el centro del objeto: con miles de copias ese centro no es el de cada arbol y los arboles del
 pack flotaban y giraban (fallo de la primera version).
 Argumentos (JSON, opcionales): {"solo": ["Machiya1"]}, {"materiales": true} solo rehace los materiales
 Uso: Tools/EjecutarPython.ps1 -Script Scripts/Python/pagoda_edificios.py
 """
 
+import array
 import json
 import os
 import sys
@@ -21,26 +23,40 @@ sys.path.append(os.path.join(RAIZ, "Scripts", "Python"))
 import historia_comun as hc  # noqa: E402
 
 CARPETA = "/Game/Ciudades/Pagoda"
-TEX = "/Game/Asian_Village/textures"
 FORMAS = os.path.join(RAIZ, "Saved", "Historia", "pagoda", "formas.json")
 EAL = unreal.EditorAssetLibrary
 MEL = unreal.MaterialEditingLibrary
 MP = unreal.MaterialProperty
-B = TEX + "/building_textures/base_textures/"
-# material: (textura, tamano en m, color, contraste de la textura, rugosidad, brillo propio, variacion entre copias)
+# Valores de fabrica de cada pieza y lo que cambia en cada material:
+#   tam = metros que ocupa la textura (a lo ancho, a lo largo de la veta)   gira = la veta de la foto va tumbada
+#   foto = cuanto color propio de la foto se conserva    pieza / copia = diferencia entre piezas / entre edificios
+#   gasto = cantos comidos y, con pintura, trozos pelados    sucio = barro cerca del suelo    musgo = verde en lo que mira arriba
+BASE = dict(tam=(1.0, 1.0), gira=0, color=(0.5, 0.5, 0.5), foto=0.6, contraste=1.0, rugosidad=1.0, relieve=1.0, brillo=0.0, pieza=0.15, copia=0.10,
+            gasto=0.0, sucio=0.5, musgo=0.0, metal=0.0, pintura=0.0)
+VIEJA = dict(tex="rough_wood", tam=(0.8, 1.7), gasto=0.5, pieza=0.28)
 PIEZAS = {
-    "Piedra": (B + "stone_tiles/T_stone_tiles_02", 2.4, (0.30, 0.29, 0.27), 0.8, 0.9, 0.0, 0.06),
-    "Viga": (B + "wood/T_wood_01", 1.6, (0.060, 0.036, 0.024), 0.8, 0.75, 0.0, 0.25),
-    "Madera": (B + "wooden_board/T_wooden_board_01", 2.0, (0.125, 0.068, 0.040), 0.9, 0.75, 0.0, 0.30),
-    "MaderaRoja": (B + "wooden_board/T_wooden_board_01", 2.0, (0.20, 0.052, 0.034), 0.9, 0.7, 0.0, 0.25),
-    "Papel": (B + "concrete/T_concrete_01", 3.0, (0.82, 0.68, 0.47), 0.15, 0.85, 0.30, 0.15),
-    "Tela": (B + "concrete/T_concrete_01", 1.0, (0.045, 0.075, 0.19), 0.3, 0.95, 0.0, 0.30),
-    "Enlucido": (B + "concrete/T_concrete_01", 3.0, (0.66, 0.59, 0.48), 0.6, 0.9, 0.0, 0.12),
-    "Teja": (B + "concrete/T_concrete_02", 2.2, (0.072, 0.084, 0.105), 0.9, 0.55, 0.0, 0.30),
-    "Farol": (B + "concrete/T_concrete_01", 1.0, (0.85, 0.09, 0.04), 0.1, 0.7, 1.6, 0.05),
-    "Bermellon": (B + "wood/T_wood_01", 2.0, (0.56, 0.060, 0.028), 0.35, 0.55, 0.0, 0.05),
-    "Oro": (B + "concrete/T_concrete_01", 1.0, (0.80, 0.50, 0.14), 0.3, 0.35, 0.0, 0.0),
-    "Corteza": ("bark_brown_02", 1.0, (0.095, 0.062, 0.052), 1.0, 0.9, 0.0, 0.25),
+    "Viga": dict(VIEJA, color=(0.066, 0.043, 0.030), copia=0.15),
+    "Madera": dict(VIEJA, color=(0.150, 0.088, 0.052), copia=0.22),
+    "MaderaRoja": dict(VIEJA, color=(0.165, 0.062, 0.040), copia=0.18),
+    "Tablon": dict(VIEJA, color=(0.21, 0.165, 0.125), foto=0.9, gasto=0.7, sucio=0.0, musgo=0.12),
+    "Bambu": dict(VIEJA, tam=(0.5, 2.2), color=(0.36, 0.25, 0.115), contraste=0.6, pieza=0.35, sucio=0.2),
+    "Bermellon": dict(tex="wood_peeling_paint_weathered", tam=(1.3, 1.9), gira=1, color=(0.43, 0.052, 0.022), pintura=1.0, gasto=0.28, pieza=0.12, rugosidad=0.85),
+    "Piedra": dict(tex="rock_face_03", tam=(1.5, 1.5), color=(0.215, 0.205, 0.185), foto=0.25, pieza=0.30, gasto=0.35, musgo=0.55, copia=0.05),
+    "PiedraMuro": dict(tex="japanese_stone_wall", tam=(1.9, 1.9), color=(0.175, 0.17, 0.155), foto=0.6, musgo=0.6, pieza=0.0, sucio=0.7, relieve=1.3),
+    "Enlucido": dict(tex="plastered_wall_03", tam=(2.6, 2.6), color=(0.60, 0.53, 0.42), foto=0.7, contraste=0.9, pieza=0.05, sucio=0.8, copia=0.10),
+    "Teja": dict(tex="plaster_grey_04", tam=(1.1, 1.1), color=(0.088, 0.096, 0.108), foto=0.5, contraste=1.1, rugosidad=0.72, pieza=0.34, musgo=0.30, sucio=0.0, copia=0.12),
+    "Papel": dict(tex="plastered_wall_03", tam=(1.6, 1.6), color=(0.60, 0.50, 0.35), foto=0.3, contraste=0.6, relieve=0.3, brillo=0.06, pieza=0.10, sucio=0.2),
+    "Farol": dict(tex="hessian_230", tam=(0.5, 0.5), color=(0.62, 0.040, 0.018), foto=0.1, contraste=0.6, relieve=0.5, brillo=0.45, pieza=0.08, sucio=0.0),
+    "Tela": dict(tex="hessian_230", tam=(0.27, 0.27), color=(0.030, 0.052, 0.135), foto=0.15, contraste=0.8, copia=0.25, sucio=0.0),
+    "TelaRoja": dict(tex="hessian_230", tam=(0.27, 0.27), color=(0.36, 0.035, 0.025), foto=0.15, contraste=0.8, sucio=0.0),
+    "TelaClara": dict(tex="hessian_230", tam=(0.27, 0.27), color=(0.64, 0.58, 0.47), foto=0.2, contraste=0.7, sucio=0.0),
+    "Paja": dict(VIEJA, tam=(0.35, 1.0), color=(0.46, 0.34, 0.16), gasto=0.0, sucio=0.0),
+    "Metal": dict(tex="plaster_grey_04", tam=(0.6, 0.6), color=(0.17, 0.20, 0.145), foto=0.6, contraste=1.4, rugosidad=0.65, metal=0.65, sucio=0.0, pieza=0.1),
+    "Oro": dict(tex="plaster_grey_04", tam=(0.8, 0.8), color=(0.80, 0.50, 0.16), foto=0.1, contraste=0.6, rugosidad=0.5, metal=0.9, sucio=0.0, pieza=0.08),
+    "Caqui": dict(tex="plaster_grey_04", color=(0.72, 0.20, 0.025), foto=0.1, contraste=0.5, rugosidad=0.5, sucio=0.0),
+    "Manzana": dict(tex="plaster_grey_04", color=(0.45, 0.035, 0.025), foto=0.1, contraste=0.5, rugosidad=0.45, sucio=0.0),
+    "Col": dict(tex="plaster_grey_04", color=(0.16, 0.27, 0.06), foto=0.1, contraste=0.8, rugosidad=0.7, sucio=0.0),
+    "Corteza": dict(tex="bark_brown_02", tam=(1.0, 1.0), color=(0.095, 0.062, 0.052), foto=0.2, copia=0.25, pieza=0.0, musgo=0.0, sucio=0.0),
 }
 
 
@@ -100,64 +116,102 @@ class Grafo:
         return self.m
 
 
-def importar(nombre, archivo=None, normal=False):
+def importar(nombre, archivo=None, tipo="color"):
     t = unreal.AssetImportTask()
     t.filename = archivo or os.path.join(RAIZ, "SourceAssets", "Pagoda", nombre + ".png")
     t.destination_path, t.destination_name = CARPETA, nombre
     t.automated, t.replace_existing, t.save = True, True, False
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([t])
     x = EAL.load_asset("%s/%s" % (CARPETA, nombre))
-    x.set_editor_property("srgb", not normal)
-    if normal:
+    if not x:
+        raise RuntimeError("No se pudo importar %s" % t.filename)
+    x.set_editor_property("srgb", tipo == "color")
+    if tipo == "normal":
         x.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
+        x.set_editor_property("flip_green_channel", True)         # las de Poly Haven vienen en formato OpenGL
+    elif tipo == "gris":
+        x.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_GRAYSCALE)
     EAL.save_loaded_asset(x, only_if_is_dirty=False)
     return x
 
 
+def poly(ident):
+    """Color, relieve y rugosidad de una textura de Poly Haven."""
+    d = os.path.join(RAIZ, "SourceAssets", "PolyHaven", ident, "textures", ident)
+    return [importar("T_%s_%s" % (ident, n), "%s_%s_2k.jpg" % (d, corto), tipo)
+            for n, corto, tipo in (("BaseColor", "diff", "color"), ("Normal", "nor_gl", "normal"), ("Rugosidad", "rough", "gris"))]
+
+
 def material_piezas():
-    """Padre de todas las piezas. El color lo pone el parametro y la textura solo aporta el dibujo (asi combinan todas)."""
+    """Padre de todas las piezas. El parametro Color es el tono medio; la foto aporta dibujo, manchas, relieve y brillo.
+    Encima: cada pieza con su tono, cantos gastados, pintura pelada, barro abajo y musgo arriba."""
+    texturas = {t: poly(t) for t in sorted({d["tex"] for d in PIEZAS.values()})}
     g = Grafo("M_PagodaPieza")
     S = unreal.MaterialSamplerType
-    uv0 = g.e("TextureCoordinate")
-    uv = g.codigo("return UV / T;", 2, UV=uv0, T=g.num("Tamano", 2.0))
-    base = EAL.load_asset(B + "concrete/T_concrete_01_BaseColor")
-    nor = EAL.load_asset(B + "concrete/T_concrete_01_Normal")
-    c = g.e("TextureSampleParameter2D", parameter_name="Textura", texture=base, sampler_type=S.SAMPLERTYPE_COLOR)
-    g.une(uv, "", c, "UVs")
-    # La media de la textura: su version mas pequena
-    med = g.e("TextureSampleParameter2D", parameter_name="Textura", texture=base, sampler_type=S.SAMPLERTYPE_COLOR,
-              mip_value_mode=unreal.TextureMipValueMode.TMVM_MIP_LEVEL, const_mip_value=12)
-    g.une(uv, "", med, "UVs")
-    n = g.e("TextureSampleParameter2D", parameter_name="Relieve", texture=nor, sampler_type=S.SAMPLERTYPE_NORMAL)
-    g.une(uv, "", n, "UVs")
-    color = g.codigo("""
+    uv = g.codigo("return (G > 0.5 ? UV.yx : UV) / (G > 0.5 ? float2(TV, TU) : float2(TU, TV));", 2, UV=g.e("TextureCoordinate"),
+                  G=g.num("Gira", 0), TU=g.num("TamanoU", 1), TV=g.num("TamanoV", 1))
+    mundo = g.codigo("P = fmod(P, 100000.0); return float2(P.x + P.y * 0.83, P.z * 0.9 + P.x * 0.21) / 430.0;", 2, P=g.e("WorldPosition"))
+    base, nor, rug = texturas["rough_wood"]
+
+    def foto(nombre, tex, tipo, coord, **k):
+        n = g.e("TextureSampleParameter2D", parameter_name=nombre, texture=tex, sampler_type=tipo, **k)
+        g.une(coord, "", n, "UVs")
+        return n
+    c = foto("Textura", base, S.SAMPLERTYPE_COLOR, uv)
+    # La media de la textura: su version mas pequena. Las manchas grandes: otra textura, estirada y fija en el mundo
+    med = foto("Textura", base, S.SAMPLERTYPE_COLOR, uv, mip_value_mode=unreal.TextureMipValueMode.TMVM_MIP_LEVEL, const_mip_value=12)
+    man = foto("Manchas", texturas["plaster_grey_04"][2], S.SAMPLERTYPE_LINEAR_GRAYSCALE, mundo)
+    n = foto("Relieve", nor, S.SAMPLERTYPE_NORMAL, uv)
+    r = foto("TexRugosidad", rug, S.SAMPLERTYPE_LINEAR_GRAYSCALE, uv)
+    uv1, uv2 = g.e("TextureCoordinate", coordinate_index=1), g.e("TextureCoordinate", coordinate_index=2)
+    # Mascaras: x = canto o madera al aire, y = musgo, z = barro
+    masc = g.codigo("""
 float l = dot(C, float3(0.3, 0.59, 0.11)) / max(dot(M, float3(0.3, 0.59, 0.11)), 0.01);
-float3 c = K * lerp(1.0, l, F) * (1.0 + V * (R - 0.5) * 2.0);
-float calido = frac(R * 7.31) - 0.5;
-return saturate(c * (1.0 + V * calido * float3(0.6, 0.0, -0.6)));
-""", 3, C=(c, "RGB"), M=(med, "RGB"), K=(g.col("Color", (0.5, 0.5, 0.5)), "RGB"), F=g.num("Contraste", 0.8), V=g.num("Variacion", 0.1),
-                     R=g.e("PerInstanceRandom"))
+float m = saturate((N - 0.62) * 3.2 + 0.5);
+float canto = smoothstep(0.84, 1.0, abs(A.y * 2.0 - 1.0)) * saturate(0.35 + m * 0.9);
+float pelado = smoothstep(0.015, 0.09, C.r - C.b) * smoothstep(0.55 - G * 0.5, 1.05 - G * 0.5, m * 0.8 + frac(A.x * 5.3) * 0.35);
+float x = P > 0.5 ? saturate(pelado + canto * 0.45 * smoothstep(0.7, 1.2, l + m * 0.3)) : canto * G;
+float bajo = saturate(1.0 - H.x / 1.6);
+float y = V * saturate(saturate(W.z * 1.6 - 0.25) + bajo * 0.6) * smoothstep(0.55, 0.95, m * 0.75 + (1.0 - saturate(l * 0.7)) * 0.6 + bajo * 0.15);
+float z = B * saturate(1.0 - (H.x - 0.15) / (0.5 + m * 1.3)) * (0.5 + 0.5 * m);
+return saturate(float3(x, y, z));
+""", 3, C=(c, "RGB"), M=(med, "RGB"), N=(man, "R"), A=uv1, H=uv2, W=g.e("VertexNormalWS"), G=g.num("Gasto", 0), P=g.num("Pintura", 0),
+                    V=g.num("Musgo", 0), B=g.num("Sucio", 0))
+    color = g.codigo("""
+float3 peso = float3(0.3, 0.59, 0.11);
+float l = dot(C, peso) / max(dot(M, peso), 0.01);
+float3 dibujo = lerp(l.xxx, C / max(M, 0.01), F * (1.0 - P));
+dibujo = max(lerp(1.0, dibujo, T), 0.04);
+float tono = 1.0 + VP * (frac(A.x * 13.7) - 0.5) * 2.0 + VC * (R - 0.5) * 2.0;
+float calido = (frac(A.x * 37.1) - 0.5) * VP + (frac(R * 7.31) - 0.5) * VC;
+float3 c = K * dibujo * tono * (1.0 + calido * float3(0.5, 0.0, -0.5));
+c *= lerp(0.78, 1.16, saturate((N - 0.62) * 3.2 + 0.5));
+float3 gastado = P > 0.5 ? float3(0.125, 0.078, 0.048) * l : c * 1.7 + 0.015;
+c = lerp(c, gastado, Q.x);
+c = lerp(c, c * float3(0.46, 0.40, 0.33) + float3(0.012, 0.009, 0.005), Q.z);
+c = lerp(c, float3(0.060, 0.075, 0.022) * (0.6 + 0.6 * l), Q.y);
+return saturate(c);
+""", 3, C=(c, "RGB"), M=(med, "RGB"), N=(man, "R"), A=uv1, Q=masc, K=(g.col("Color", (0.5, 0.5, 0.5)), "RGB"), F=g.num("Foto", 0.6), T=g.num("Contraste", 1),
+                     P=g.num("Pintura", 0), VP=g.num("Pieza", 0.1), VC=g.num("Copia", 0.1), R=g.e("PerInstanceRandom"))
     g.a(color, MP.MP_BASE_COLOR)
-    g.a(n, MP.MP_NORMAL, "RGB")
-    g.a(g.num("Rugosidad", 0.8), MP.MP_ROUGHNESS)
-    g.a(g.e("Constant", r=0.3), MP.MP_SPECULAR)
+    g.a(g.codigo("return normalize(float3(N.xy * F * (1.0 - 0.4 * Q.y), N.z));", 3, N=(n, "RGB"), F=g.num("FuerzaRelieve", 1), Q=masc), MP.MP_NORMAL)
+    g.a(g.codigo("return clamp(lerp(R * K, 0.95, max(Q.y, Q.z * 0.7)), 0.18, 1.0);", 1, R=(r, "R"), K=g.num("Rugosidad", 1), Q=masc), MP.MP_ROUGHNESS)
+    g.a(g.e("Constant", r=0.4), MP.MP_SPECULAR)
+    g.a(g.codigo("return K * (1.0 - max(Q.y, Q.z));", 1, K=g.num("Metalico", 0), Q=masc), MP.MP_METALLIC)
     g.a(g.codigo("return C * B;", 3, C=color, B=g.num("Brillo", 0.0)), MP.MP_EMISSIVE_COLOR)
     padre = g.fin()
     mats = {}
-    for nombre, (tex, tam, col, con, rug, bri, var) in PIEZAS.items():
+    for nombre, dif in PIEZAS.items():
+        d = dict(BASE, **dif)
         mi = activo("MI_Pagoda_" + nombre, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        MEL.clear_all_material_instance_parameters(mi)
         MEL.set_material_instance_parent(mi, padre)
-        for p, suf in (("Textura", "_BaseColor"), ("Relieve", "_Normal")):
-            if tex.startswith("/"):
-                t = EAL.load_asset(tex + suf)
-            else:                                              # Poly Haven (CC0)
-                corto = "_nor_gl_2k.jpg" if suf == "_Normal" else "_diff_2k.jpg"
-                t = importar("T_" + tex + suf, os.path.join(RAIZ, "SourceAssets", "PolyHaven", tex, "textures", tex + corto), suf == "_Normal")
-            if not t:
-                raise RuntimeError("Falta la textura %s (pack Stylized Eastern Village, docs/PacksFab.md)" % (tex + suf))
+        for p, t in zip(("Textura", "Relieve", "TexRugosidad"), texturas[d["tex"]]):
             MEL.set_material_instance_texture_parameter_value(mi, p, t)
-        MEL.set_material_instance_vector_parameter_value(mi, "Color", unreal.LinearColor(col[0], col[1], col[2], 1))
-        for p, v in (("Tamano", tam), ("Contraste", con), ("Rugosidad", rug), ("Brillo", bri), ("Variacion", var)):
+        MEL.set_material_instance_vector_parameter_value(mi, "Color", unreal.LinearColor(*d["color"], 1))
+        for p, v in (("TamanoU", d["tam"][0]), ("TamanoV", d["tam"][1]), ("Gira", d["gira"]), ("Foto", d["foto"]), ("Contraste", d["contraste"]), ("Rugosidad", d["rugosidad"]),
+                     ("FuerzaRelieve", d["relieve"]), ("Brillo", d["brillo"]), ("Pieza", d["pieza"]), ("Copia", d["copia"]), ("Gasto", d["gasto"]), ("Sucio", d["sucio"]),
+                     ("Musgo", d["musgo"]), ("Metalico", d["metal"]), ("Pintura", d["pintura"])):
             MEL.set_material_instance_scalar_parameter_value(mi, p, v)
         MEL.update_material_instance(mi)
         EAL.save_loaded_asset(mi, only_if_is_dirty=False)
@@ -208,6 +262,8 @@ def resta(g, a, b):
 
 def material_petalo():
     """Petalos que caen siempre alrededor de la camara, solo dentro del pueblo y su bosque."""
+    with open(os.path.join(RAIZ, "SourceAssets", "GranContinente", "generado", "pagoda_terreno.json")) as f:
+        es = json.load(f)["estanque"]
     g = Grafo("M_PagodaPetalo")
     m = g.m
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
@@ -236,23 +292,37 @@ float3 e1 = float3(cos(a), sin(a) * cos(b), sin(a) * sin(b));
 float3 e2 = float3(-sin(a), cos(a) * cos(b), cos(a) * sin(b));
 float borde = saturate((2200.0 - length(rel.xy)) / 500.0) * saturate((length(rel) - 60.0) / 60.0);
 float zona = saturate((RADIO - length(A.xy)) / 8000.0);
-float tam = (6.0 + 4.0 * s.y) * borde * step(s.z, zona);
+float2 est = (A.xy + rel.xy - E.xy) / RE.xy;
+float seco = dot(est, est) < 1.0 && CC.z + rel.z < E.z + 8.0 ? 0.0 : 1.0;          // ninguno dentro del estanque
+float tam = (6.0 + 4.0 * s.y) * borde * step(s.z, zona) * seco;
 return CP + rel + (e1 * q.x + e2 * q.y) * tam;
 """, 3, UV=g.e("TextureCoordinate"), L=g.e("PreSkinnedPosition"), T=g.e("Time"), C=cam, CP=resta(g, cam, pos), A=resta(g, cam, act),
-                 RADIO=g.num("Radio", 130000.0)), MP.MP_WORLD_POSITION_OFFSET)
+                 CC=cam, E=(g.col("Estanque", (es["x"] * 100, es["y"] * 100, es["nivel"] * 100)), "RGB"),
+                 RE=(g.col("RadiosEstanque", (es["rx"] * 115, es["ry"] * 115, 1)), "RGB"), RADIO=g.num("Radio", 130000.0)), MP.MP_WORLD_POSITION_OFFSET)
     return g.fin(False)
 
 
-def malla(nombre, partes, mats, nanite):
+def leer(f, sitio, tipo, grupo):
+    """Una lista de numeros de formas.bin, en grupos de 2 o 3."""
+    f.seek(sitio[0])
+    a = array.array(tipo)
+    a.frombytes(f.read(sitio[1]))
+    it = iter(a)
+    return zip(*[it] * grupo)
+
+
+def malla(nombre, partes, mats, nanite, f):
     dm = unreal.DynamicMesh()
-    orden = list(partes)
+    orden, total = list(partes), 0
     for i, mat in enumerate(orden):
-        v, uv, tri, nor = partes[mat]
+        v, uv, tri, nor, uv1, uv2 = partes[mat]
         b = unreal.GeometryScriptSimpleMeshBuffers()
-        b.set_editor_property("vertices", [unreal.Vector(p[0] * 100.0, p[1] * 100.0, p[2] * 100.0) for p in v])
-        b.set_editor_property("normals", [unreal.Vector(*p) for p in nor])
-        b.set_editor_property("uv0", [unreal.Vector2D(*p) for p in uv])
-        b.set_editor_property("triangles", [unreal.IntVector(*t) for t in tri])
+        b.set_editor_property("vertices", [unreal.Vector(x * 100.0, y * 100.0, z * 100.0) for x, y, z in leer(f, v, "f", 3)])
+        b.set_editor_property("normals", [unreal.Vector(*p) for p in leer(f, nor, "f", 3)])
+        for campo, sitio in (("uv0", uv), ("uv1", uv1), ("uv2", uv2)):
+            b.set_editor_property(campo, [unreal.Vector2D(*p) for p in leer(f, sitio, "f", 2)])
+        b.set_editor_property("triangles", [unreal.IntVector(*t) for t in leer(f, tri, "i", 3)])
+        total += tri[1] // 12
         unreal.GeometryScript_MeshEdits.append_buffers_to_mesh(dm, b, i, False)
     ruta = "%s/SM_Pagoda_%s" % (CARPETA, nombre)
     if EAL.does_asset_exist(ruta):
@@ -286,7 +356,7 @@ def malla(nombre, partes, mats, nanite):
         sme.enable_section_collision(sm, False, 0, orden.index("Flor"))       # las flores no chocan; el tronco y las ramas, si
     sm.get_editor_property("body_setup").set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
     EAL.save_loaded_asset(sm, only_if_is_dirty=False)
-    hc.informar("%s: %d triangulos, Nanite %d, materiales %s" % (nombre, sum(len(p[2]) for p in partes.values()), sm.get_num_nanite_triangles(),
+    hc.informar("%s: %d triangulos, Nanite %d, materiales %s" % (nombre, total, sm.get_num_nanite_triangles(),
                                                               [s.material_interface.get_name() for s in sm.static_materials]))
 
 
@@ -303,9 +373,10 @@ def main():
         return
     with open(FORMAS) as f:
         formas = json.load(f)
-    for nombre, partes in formas.items():
-        if not a.get("solo") or nombre in a["solo"]:
-            malla(nombre, partes, mats, nombre != "Petalos")
+    with open(FORMAS[:-4] + "bin", "rb") as f:
+        for nombre, partes in formas.items():
+            if not a.get("solo") or nombre in a["solo"]:
+                malla(nombre, partes, mats, nombre != "Petalos", f)
 
 
 try:

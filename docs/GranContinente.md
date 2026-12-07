@@ -167,15 +167,20 @@ Un pueblo japonés dentro de un bosque de cerezos gigantes. `Tools/PrepararCiuda
 
 - **Relieve** (`Tools/pagoda_terreno.py`, sí va en Git): las montañas del este bajan poco a poco hacia el pueblo y la tundra. Talla el río, el estanque, la plaza y la colina de la pagoda. Parte de una copia `_sin_pagoda_` que no va en Git. Después, en Unreal: `copiar_alturas.py` con `{"json": "pagoda_terreno.json"}`.
 - **Modelos** (`Scripts/Python/pagoda_modelos.py` y `pagoda_cerezos.py`): casas, posada, templo, pagoda, torii, faroles, puentes, puestos y cerezos de 21 a 27 m, propios y hechos con código. Unreal no trae numpy: se calculan fuera con `--guardar` y `pagoda_edificios.py` los importa.
+  - Cada teja, tabla, viga y piedra es una pieza aparte, con los cantos gastados (Nanite). El material `M_PagodaPieza` usa fotos de Poly Haven y añade tono distinto por pieza, pintura desconchada, barro y musgo.
+  - El plano usa las medidas fijas de `SourceAssets/Pagoda/medidas_plano.json`: cambiar un modelo no mueve las calles.
+  - Para rehacer solo algunos modelos o los materiales: `pagoda_edificios.py` con `{"solo": ["Puente"]}` o `{"materiales": true}`.
 - **Plano** (`Tools/ciudad_pagoda_plano.py`): los caminos (`CAMINOS`) son curvas que vienen del bosque, y las casas se ponen a su vera. Juntas y con losas en el centro; sueltas y con caminos de tierra hacia fuera.
 - **Suelo**: losas, tierra y pétalos caídos van pintados en el material del terreno (`material_terreno.py`, máscara `T_PagodaSuelo`). Si cambia el plano: `material_terreno.py` con `{"solo_mascara": true}`. `Content/DatosJuego/suelo_pagoda.bin` le dice a `ADispersorSuelo` dónde no poner césped.
 - **Agua** (`ciudad_pagoda.py`): río y estanque con superficie propia; en el estanque se puede nadar (lago del plugin sin material, como la poza de la cascada).
+- **Peces** (C++ `ARioVivo`, lo coloca `ciudad_pagoda.py`): 64 peces a menos de 45 m del jugador, en el río y el estanque. Nadan a puntos al azar, descansan, van en grupitos y huyen si te acercas. El modelo es el pack gratuito «Arapaima Gigas» con colores de carpa koi; si falta el pack, el río queda sin peces.
+- **Vista bajo el agua** (C++ `UVistaBajoAgua`, material `M_BajoAgua` de `bajo_agua.py`): vale para todas las aguas del juego. `AguaSubsystem` apaga el efecto propio del plugin Water, porque sumado al nuestro el mar quedaba casi negro.
 - **Trampas resueltas**:
   - las plantas del pack flotaban y giraban: su viento usa el centro del objeto, que en las copias no es el de cada planta. Las plantas del pack van sin viento (`bViento` en `ACiudadSector::AnadirCopias`) y los cerezos llevan uno propio de pocos centímetros;
   - volver a asignar el material al terreno guarda todos sus trozos (170 MB) sin cambios reales: no subirlos (`git restore`);
   - un solo cristal transparente saca la casa entera de Nanite: todos los materiales son opacos o recortados.
   - un material de agua no se puede rehacer vaciando sus nodos (queda el del agua repetido y sale gris): se borra y se crea otra vez.
-- **Rendimiento** a 1080p: unos 86 fps en la calle principal, 73 en el bosque, 64 junto al río y 65 volando por encima.
+- **Rendimiento** a 1080p, de pie en el suelo: unos 71 fps en la calle, 65 en la plaza, 70 ante la pagoda, 68 entre las casas de las afueras y de 54 a 59 junto al río. Los 86 fps de la versión anterior no sirven para comparar: aquel punto de medida puede caer dentro de una casa (hacer siempre una foto del punto).
 
 ### Paso 10: Cordillera volcánica entre el Oeste y el Norte (2026-12-07)
 
