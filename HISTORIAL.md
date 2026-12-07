@@ -3,7 +3,20 @@
 Cada vez que se sube un cambio a GitHub se añade aquí una versión nueva, arriba del todo, con lo que cambia para quien juega.
 La más reciente va primero. Entre paréntesis, el código del commit en GitHub.
 
-## Versión 0.15 · 6 de diciembre de 2026
+## Versión 0.16 · 7 de diciembre de 2026
+**Puente entre las ciudades gemelas, cráteres de lava líquida, bosques tupidos y agua nivelada**
+- Puente de piedra de 543 m entre la Ciudad gemela norte y la Ciudad gemela sur, con arcos, pretil y una puerta con torres en cada extremo. Cruza un brazo de mar nuevo: antes las dos ciudades estaban unidas por tierra.
+- Cráteres: la lava llena casi toda la cima. Es un líquido que gira y se pliega, con burbujas que crecen y revientan, y el borde es redondeado.
+- Se puede andar sobre la lava: sale fuego de los pies mientras se pisa y se apaga al salir. Por ahora quemarse solo se ve, no quita vida.
+- Las coladas acaban al pie del volcán en un frente de roca redondeado, sin formas rotas.
+- Bosques del este, cerezos, jungla y ciudad colgante tan tupidos como el pinar nevado. A lo lejos se ve cada árbol, sin bloques, en todas las zonas.
+- Mar nivelado: ya no hay "tsunami" junto al Faro de la bahía ni charcos en tierra. Los dos fallos venían de la poza de la cascada, que ahora tiene su propia agua transparente.
+- Las montañas torre del norte del faro tienen los bordes lisos.
+- Lista de packs gratuitos de Fab por zona del mapa, para empezar las ciudades: `docs/PacksFab.md`.
+- Rendimiento: unos 45 fps (antes, unos 50), porque hay un 25 % más de árboles.
+- **En el otro PC:** hay que volver a plantar los árboles una vez con `Tools/PrepararArboles.ps1 -Plantar` (pídeselo a Claude).
+
+## Versión 0.15 · 6 de diciembre de 2026 (`31711c9`)
 **Lava de verdad, terreno repasado y árboles bien plantados**
 - La lava baja por cauces excavados en la montaña, siempre cuesta abajo, entre orillas de roca volcánica oscura. Ya no es una lámina flotando: es una corriente espesa con placas de costra que se mueven (más rápido por el centro), grietas que brillan más o menos según lo caliente que está y bordes más fríos y oscuros.
 - Repaso de todo el mapa: se han redondeado las crestas en "dientes de sierra" y los pinchos de las laderas. Las costas, el mar y las montañas torre no se tocan.

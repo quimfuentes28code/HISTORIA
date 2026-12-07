@@ -144,6 +144,21 @@ Van **después** de `generar_todo.py` / `detalle_relieve.py`: si se vuelven a pa
 | Árboles lejanos con fotos (impostores, como SpeedTree o Fortnite) | `Scripts/Python/fotos_impostores.py` (editor: fotografía cada especie desde 6 lados y desde arriba, en `Saved/Historia/impostores/`), `python Tools/componer_impostores.py` (arma un atlas de 4 × 2 fotos por especie, con sombreado según la profundidad) y `arboles_lejanos.py` (crea el material `M_Impostor` y unas láminas cruzadas por especie). El material elige la foto según el lado desde el que se mira. Las especies sin modelo en el PC usan la foto de una parecida (`SUSTITUTOS`). Los árboles de verdad se ven hasta 1,5 km (`REALES_M`); más allá, las fotos. Todo lo hace `PrepararArboles.ps1`; no va a Git |
 | Choque de troncos (corteza real) y escarcha en coníferas | `choques_arboles.py` y `nieve_arboles.py` (los llama `PrepararArboles.ps1`) |
 
+### Paso 8: estrecho y puente, cráteres llenos y bosques densos (2026-12-07)
+
+| Qué | Cómo |
+|---|---|
+| Torres de los cerezos lisas y estrecho entre las ciudades gemelas | Los hace `Tools/repaso_terreno.py` (`alisar_torres` y `abrir_estrecho`), en la misma cadena del paso 7 |
+| Puente de las ciudades gemelas | `Scripts/Python/puente_gemelas.py` (forma en `puente_geometria.py`, texturas con `Tools/descargar_texturas_puente.py`). 543 m de largo y 13 m de ancho, con choque exacto. Si cambia el terreno de las orillas, se vuelve a pasar |
+| Cráteres llenos de lava líquida | `Tools/lava_mapa.py --cauces` redondea el borde y `lava_liquida.py` llena el cráter (`M_LavaLago`, código en `lava_hlsl.py`). Los materiales de burbujas y fuego no se rehacen si ya existen: el C++ los tiene cargados y Unreal se cierra |
+| Andar sobre la lava | C++ `UEfectosLava`: fuego en los pies, chispas, luz y burbujas cerca. Quemarse solo se ve: el juego aún no tiene vida |
+| Poza de la cascada | Malla propia con `M_AguaPoza`; el lago del plugin queda oculto y solo sirve para nadar (`agua_mapa.py` con `{"solo_poza": true}`). Como lago del plugin tapaba unos 16 km: de ahí salían los charcos en tierra y el escalón del mar junto al faro |
+| Bosques | Densidades en `Tools/arboles_mapa.py`. Los árboles lejanos (`arboles_lejanos.py`) son una lámina por árbol que gira hacia la cámara y mezcla las fotos más cercanas. `pegar_arboles.py` quita los árboles que quedan bajo el mar del estrecho |
+
+Al cambiar el terreno o las densidades, **cada PC tiene que replantar**: `Tools/PrepararArboles.ps1 -Plantar`.
+
+Packs gratuitos de Fab por zona: `docs/PacksFab.md`.
+
 Fotos dentro del juego, sin ventana: `Tools/FotoJuego.ps1 -Puntos "x,y,z,giro,cabeceo,volando;..." -Espera 40` → `Saved/Capturas/juego_ir_N.png`.
 
 ### Qué debe probar el usuario

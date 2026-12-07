@@ -4,12 +4,15 @@ Antes la lava solo estaba pintada en el suelo. Unreal no trae un "plugin de lava
 no dibuja bien superficies en cuestas ni a esa altura), asi que la lava es una superficie propia:
   - una cinta por colada, dentro de su cauce (generado/lava.json, lo crea Tools/lava_mapa.py --cauces): plana de
     lado a lado, siempre cuesta abajo y metida bajo el suelo en los bordes y en los extremos;
-  - un disco por crater, que el borde del crater recorta;
+  - un lago por crater, que lo llena casi entero (el borde del crater lo recorta), con M_LavaLago: lava fundida que
+    gira y se pliega, con oleaje lento y burbujas que crecen, revientan y dejan un anillo al rojo;
+  - se puede andar por encima (choca solo con el personaje y la camara). El fuego de los pies y las burbujas
+    grandes de cerca los pone UEfectosLava (C++), con los materiales M_FuegoPies y M_LavaBurbuja de aqui;
   - material M_LavaLiquida, sin texturas (codigo HLSL en nodos Custom): placas de costra (Voronoi deformado) con
     grietas que brillan segun la temperatura (cuerpo negro), que bajan por la colada mas rapido en el centro;
     bordes y frente mas frios, normales y relieve real de las placas (WPO). Alumbra alrededor (Lumen).
 Crea /Game/GranContinente/Lava/... y los actores "Lava_Coladas" y "Lava_Lagos" en L_GranContinente
-(etiqueta LavaLiquida; se puede repetir: borra los anteriores).
+(etiqueta LavaLiquida; se puede repetir: borra los anteriores). Con {"solo_materiales": true} no toca el mapa.
 """
 
 import json
@@ -22,6 +25,7 @@ import unreal
 RAIZ = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 sys.path.append(os.path.join(RAIZ, "Scripts", "Python"))
 import historia_comun as hc  # noqa: E402
+import lava_hlsl as LH  # noqa: E402
 
 RUTA_MAPA = "/Game/GranContinente/Mapas/L_GranContinente"
 CARPETA = "/Game/GranContinente/Lava"
@@ -64,6 +68,8 @@ struct Lava
         float2 v2 = voronoi(w * 3.1 + 5.7);
         float fina = 1.0 - smoothstep(0.006, 0.035, v2.y - v2.x);
         float alto = smoothstep(0.0, 0.3, borde) * (0.7 + 0.3 * ruido(w * 2.3));
+        // Grano de la roca: de cerca la costra es aspera, no lisa
+        alto += (ruido(w * 11.0) - 0.5) * 0.10 + (ruido(w * 25.0 + 3.0) - 0.5) * 0.05;
         return float2(alto - fina * 0.15, saturate(grieta + fina * 0.3));
     }
     // Costra que fluye cuesta abajo (+P.x): mas rapida en el centro que en los bordes. Dos fases que se
@@ -78,12 +84,22 @@ struct Lava
         float wa = 1.0 - abs(1.0 - 2.0 * f0);
         return lerp(b, a, wa);
     }
+    // Al salir del crater aun es lava fundida, como la del lago: la costra se va formando en los primeros 250 m
+    float recien(float2 P, float e, float T, float vel)
+    {
+        float k = 1.0 - smoothstep(90.0, 330.0, P.x);
+        float2 q = float2(P.x / 14.0 - T * vel / 14.0, P.y / 5.0);
+        q += (float2(ruido(q * 0.7 + 3.1), ruido(q * 0.7 + 9.4)) - 0.5) * 2.4;
+        float n = ruido(q) * 0.6 + ruido(q * 2.3 + 5.0) * 0.4;
+        return k * saturate(0.22 + 0.72 * n) * (1.0 - smoothstep(0.42, 0.66, e));
+    }
     // Temperatura (0..1) de la superficie: grietas y chorro central calientes, bordes y frente enfriados
     float temperatura(float2 c, float2 P, float e, float fin, float T, float vel)
     {
         float frio = saturate(smoothstep(0.32, 0.6, e) + (1.0 - fin) * 0.7);
+        float fuente = recien(P, e, T, vel);
         float chorro = saturate(1.0 - e / 0.14) * (0.55 + 0.45 * ruido(float2(P.x / 9.0 - T * vel / 9.0, P.y / 4.0)));
-        return saturate(max(c.y * (1.0 - 0.8 * frio), chorro * 0.55 * (1.0 - frio)));
+        return saturate(max(max(c.y * (1.0 - 0.8 * frio), chorro * 0.55 * (1.0 - frio)), fuente));
     }
 };
 Lava L;
@@ -94,7 +110,8 @@ CODIGO_SUPERFICIE = HLSL_LAVA + r"""
 float2 c = L.flujo(P, E.x, T, Vel, Esc);
 float t = L.temperatura(c, P, E.x, E.y, T, Vel);
 float lejos = saturate(Depth / DistLejos);
-t = lerp(t, LejosCalor * (1.0 - saturate(smoothstep(0.32, 0.6, E.x))), lejos);
+float calor = lerp(LejosCalor, 0.56, 1.0 - smoothstep(90.0, 330.0, P.x));
+t = lerp(t, calor * (1.0 - saturate(smoothstep(0.32, 0.6, E.x))), lejos);
 return float3(t, c.x, c.y);
 """
 
@@ -176,14 +193,18 @@ def crear_material():
     MEL.connect_material_property(brillo, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     # Color base: basalto casi negro (algo mas claro en lo alto de las placas); lo caliente, rojo oscuro
     base = e(unreal.MaterialExpressionLinearInterpolate, -1000, 200)
-    con(e(unreal.MaterialExpressionConstant3Vector, -1200, 200, constant=unreal.LinearColor(0.022, 0.019, 0.017, 1)), "", base, "A")
+    con(e(unreal.MaterialExpressionConstant3Vector, -1200, 200, constant=unreal.LinearColor(0.009, 0.008, 0.0075, 1)), "", base, "A")
     con(e(unreal.MaterialExpressionConstant3Vector, -1200, 300, constant=unreal.LinearColor(0.25, 0.04, 0.01, 1)), "", base, "B")
     con(temp, "", base, "Alpha")
     MEL.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
-    rug = e(unreal.MaterialExpressionLinearInterpolate, -1000, 400, const_a=0.88, const_b=0.45)
+    rug = e(unreal.MaterialExpressionLinearInterpolate, -1000, 400, const_a=0.97, const_b=0.45)
     con(temp, "", rug, "Alpha")
     MEL.connect_material_property(rug, "", unreal.MaterialProperty.MP_ROUGHNESS)
     MEL.connect_material_property(nor, "", unreal.MaterialProperty.MP_NORMAL)
+    # El basalto apenas refleja: con el brillo normal, a pleno sol las placas se veian de color arena
+    esp = e(unreal.MaterialExpressionLinearInterpolate, -1000, 500, const_a=0.08, const_b=0.5)
+    con(temp, "", esp, "Alpha")
+    MEL.connect_material_property(esp, "", unreal.MaterialProperty.MP_SPECULAR)
     # Relieve de verdad: las placas suben y las grietas bajan (en los bordes no, que siguen bajo el dique)
     wpo = custom(r"""
 float borde = 1.0 - smoothstep(0.45, 0.6, E.x);
@@ -195,6 +216,122 @@ return float3(0.0, 0.0, (H - 0.45) * Alto * borde * saturate(E.y * 3.0));
     MEL.recompile_material(m)
     EAL.save_loaded_asset(m)
     return m
+
+
+F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
+F3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
+F4 = unreal.CustomMaterialOutputType.CMOT_FLOAT4
+MP = unreal.MaterialProperty
+
+
+# NO_REHACER: M_LavaBurbuja y M_FuegoPies los carga el C++ (UEfectosLava) al arrancar y Unreal se cierra si se vacian.
+# Para cambiarlos: borra el .uasset de Content/GranContinente/Lava con el editor cerrado y vuelve a pasar este script.
+class Taller:
+    """Crea un material (o lo vacia y lo rehace, sin cambiar de asset) y ayuda a poner nodos."""
+
+    def __init__(self, nombre):
+        ruta = "%s/%s" % (CARPETA, nombre)
+        if EAL.does_asset_exist(ruta):
+            self.m = unreal.load_asset(ruta)
+            MEL.delete_all_material_expressions(self.m)
+        else:
+            self.m = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
+                nombre, CARPETA, unreal.Material, unreal.MaterialFactoryNew())
+        self.y = 0
+
+    def e(self, clase, **props):
+        self.y += 120
+        n = MEL.create_material_expression(self.m, clase, -1400, self.y)
+        for k, v in props.items():
+            n.set_editor_property(k, v)
+        return n
+
+    def une(self, a, b, pin):
+        if not MEL.connect_material_expressions(a, "", b, pin):
+            hc.error("%s: no se pudo conectar %s" % (self.m.get_name(), pin))
+
+    def sale(self, n, prop):
+        if not MEL.connect_material_property(n, "", prop):
+            hc.error("%s: no se pudo conectar la salida %s" % (self.m.get_name(), prop))
+
+    def custom(self, codigo, entradas, tipo, desc):
+        n = self.e(unreal.MaterialExpressionCustom, code=codigo, output_type=tipo, description=desc,
+                   inputs=[entrada(k) for k, _ in entradas])
+        for k, src in entradas:
+            self.une(src, n, k)
+        return n
+
+    def mascara(self, src, canales):
+        n = self.e(unreal.MaterialExpressionComponentMask, r="r" in canales, g="g" in canales, b="b" in canales,
+                   a="a" in canales)
+        self.une(src, n, "")
+        return n
+
+    def datos_instancia(self, cuantos):
+        """Numeros que manda el C++ con cada pieza (solo se leen en el vertice: pasan al pixel interpolados)."""
+        previo = self.e(unreal.MaterialExpressionPerInstanceCustomData, data_index=0)
+        for i in range(1, cuantos):
+            u = self.e(unreal.MaterialExpressionAppendVector)
+            self.une(previo, u, "A")
+            self.une(self.e(unreal.MaterialExpressionPerInstanceCustomData, data_index=i), u, "B")
+            previo = u
+        v = self.e(unreal.MaterialExpressionVertexInterpolator)
+        self.une(previo, v, "")
+        return v
+
+    def lava(self, t):
+        """Color, rugosidad y brillo de la lava segun su temperatura."""
+        self.sale(self.custom(CODIGO_BRILLO, [("t", t), ("Brillo", self.e(
+            unreal.MaterialExpressionScalarParameter, parameter_name="Brillo", default_value=3.4))], F3, "LavaBrillo"),
+            MP.MP_EMISSIVE_COLOR)
+        self.sale(self.custom("return lerp(float3(0.03, 0.018, 0.014), float3(0.30, 0.05, 0.01), saturate(t * 1.4));",
+                              [("t", t)], F3, "LavaBase"), MP.MP_BASE_COLOR)
+        self.sale(self.custom("return lerp(0.55, 0.28, saturate(t * 1.3));", [("t", t)], F1, "LavaRugosidad"),
+                  MP.MP_ROUGHNESS)
+
+    def guardar(self):
+        MEL.recompile_material(self.m)
+        EAL.save_loaded_asset(self.m, only_if_is_dirty=False)
+        return self.m
+
+
+def material_lago():
+    w = Taller("M_LavaLago")
+    com = [("P", w.e(unreal.MaterialExpressionTextureCoordinate, coordinate_index=0)),
+           ("T", w.e(unreal.MaterialExpressionTime))]
+    borde = ("E", w.e(unreal.MaterialExpressionTextureCoordinate, coordinate_index=1))
+    prof = ("Depth", w.e(unreal.MaterialExpressionPixelDepth))
+    w.lava(w.mascara(w.custom(LH.LAGO, com + [borde, prof], F3, "LagoSuperficie"), "r"))
+    w.sale(w.custom(LH.LAGO_NORMAL, com + [prof], F3, "LagoNormal"), MP.MP_NORMAL)
+    w.sale(w.custom(LH.LAGO_OLAS, com + [borde], F3, "LagoOlas"), MP.MP_WORLD_POSITION_OFFSET)
+    return w.guardar()
+
+
+def material_burbuja():
+    if EAL.does_asset_exist(CARPETA + "/M_LavaBurbuja"):
+        return unreal.load_asset(CARPETA + "/M_LavaBurbuja")     # ver NO_REHACER
+    w = Taller("M_LavaBurbuja")
+    w.m.set_editor_property("used_with_instanced_static_meshes", True)
+    w.lava(w.custom(LH.BURBUJA, [("UV", w.e(unreal.MaterialExpressionTextureCoordinate)),
+                                 ("T", w.e(unreal.MaterialExpressionTime)), ("D", w.datos_instancia(2)),
+                                 ("N", w.e(unreal.MaterialExpressionVertexNormalWS)),
+                                 ("C", w.e(unreal.MaterialExpressionCameraVectorWS))], F1, "Burbuja"))
+    return w.guardar()
+
+
+def material_fuego():
+    if EAL.does_asset_exist(CARPETA + "/M_FuegoPies"):
+        return unreal.load_asset(CARPETA + "/M_FuegoPies")     # ver NO_REHACER
+    w = Taller("M_FuegoPies")
+    for k, v in (("used_with_instanced_static_meshes", True), ("two_sided", True),
+                 ("blend_mode", unreal.BlendMode.BLEND_ALPHA_COMPOSITE),
+                 ("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)):
+        w.m.set_editor_property(k, v)
+    f = w.custom(LH.FUEGO, [("UV", w.e(unreal.MaterialExpressionTextureCoordinate)),
+                            ("T", w.e(unreal.MaterialExpressionTime)), ("D", w.datos_instancia(3))], F4, "Fuego")
+    w.sale(w.mascara(f, "rgb"), MP.MP_EMISSIVE_COLOR)
+    w.sale(w.mascara(f, "a"), MP.MP_OPACITY)
+    return w.guardar()
 
 
 def crear_mi(m, nombre, valores):
@@ -246,6 +383,16 @@ def guardar(dm, nombre, mi):
         r = unreal.GeometryScript_NewAssetUtils.create_new_static_mesh_asset_from_mesh(dm, ruta, op)
         sm = r[0] if isinstance(r, tuple) else r
     sm.set_material(0, mi)
+    # UV en metros: con la precision normal (16 bits) el dibujo sale deformado lejos del origen
+    sme = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    aj = sme.get_lod_build_settings(sm, 0)
+    for k, v in (("use_full_precision_u_vs", True), ("recompute_normals", False), ("recompute_tangents", True),
+                 ("generate_lightmap_u_vs", False)):
+        aj.set_editor_property(k, v)
+    sme.set_lod_build_settings(sm, 0, aj)
+    # Choque con la forma exacta, para andar por encima
+    sm.get_editor_property("body_setup").set_editor_property(
+        "collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
     EAL.save_loaded_asset(sm, only_if_is_dirty=False)
     return sm
 
@@ -266,41 +413,120 @@ def pegar_al_suelo(vertices, cols, esq):
     return salida
 
 
+def suelo_z(x, y):
+    """Altura del terreno (cm), sin contar rocas ni arboles."""
+    fuera = []
+    for _ in range(6):
+        h = hc.trazar_suelo(x, y, ignorar=fuera)
+        if not h:
+            return None
+        if h[2] is None or "Landscape" in h[2].get_class().get_name():
+            return h[0].z
+        fuera.append(h[2])
+    return None
+
+
+def hundir_en_lagos(verts, lagos):
+    """Dentro del crater la colada va por debajo del lago y asoma justo en la orilla. A la misma altura se
+    mezclaban las dos superficies y la union salia en dientes de sierra."""
+    for i, (x, y, z) in enumerate(verts):
+        for l in lagos:
+            q = math.hypot(x - l["centro"][0], y - l["centro"][1]) / l["radio_cm"]
+            if q < 0.985:
+                k = min(1.0, (0.985 - q) / 0.045)
+                verts[i] = (x, y, z + (min(z, l["z_cm"] - 250.0) - z) * k * k * (3 - 2 * k))
+                break
+    return verts
+
+
+FRENTE = 45          # filas del final de la colada que se rehacen con mas detalle
+VISIBLE = 0.62       # parte de la malla (del centro al borde) que asoma del suelo
+
+
+def frente(c, verts, esq, V, U, U2, T):
+    """El final de la colada: un lobulo redondeado de mas de un metro de grueso, de contorno irregular, apoyado en el
+    terreno. (Antes la lava se metia en el suelo poco a poco y parecia una lamina recortada.)"""
+    cols, ini, sub_f, sub_c = c["columnas"], c["filas"] - 1 - FRENTE, 2, 4
+    nf, nc = FRENTE * sub_f + 1, (cols - 1) * sub_c + 1
+    fase = verts[0][0] * 0.001 + c["filas"]
+
+    def mezcla(lista, f, k):
+        f0, k0 = min(int(f), c["filas"] - 2), min(int(k), cols - 2)
+        a, b = f - f0, k - k0
+        p = [lista[(f0 + i) * cols + k0 + j] for i in (0, 1) for j in (0, 1)]
+        return [(p[0][n] * (1 - b) + p[1][n] * b) * (1 - a) + (p[2][n] * (1 - b) + p[3][n] * b) * a
+                for n in range(len(p[0]))]
+
+    base = len(V)
+    for i in range(nf):
+        f = ini + i / sub_f
+        u = max(0.0, (f - (c["filas"] - 1 - 18)) / 14.0)     # 0 hasta empezar la punta, 1 en la punta
+        for j in range(nc):
+            k = j / sub_c
+            x, y, z = mezcla(verts, f, k)
+            uv, uv2 = mezcla(c["uv"], f, k), mezcla(c["uv2"], f, k)
+            rho = math.hypot(uv2[0] / VISIBLE, u)
+            m = (uv[0] / 100.0, uv[1] / 100.0)
+            rho *= 1.0 + 0.07 * math.sin(m[0] * 19 + fase) * math.cos(m[1] * 23 + fase * 1.7) \
+                + 0.03 * math.sin(m[0] * 37 + m[1] * 31 + fase)
+            suelo = suelo_z(esq.x + x, esq.y + y) if i else None
+            if suelo is not None:
+                grueso = 140.0 * math.sqrt(1.0 - rho ** 4) if rho < 1.0 else -min(120.0, (rho - 1.0) * 500.0)
+                # Entra poco a poco al principio: la primera fila coincide con la de la colada
+                w = min(1.0, i / 24.0)
+                lob = suelo + grueso
+                # Donde la colada ya se hunde en el suelo manda el lobulo; en el cauce, la superficie de la colada
+                alto = max(z, lob) if rho < 1.0 else (lob if u > 0 else min(z, lob))
+                z = z + (alto - z) * w
+            V.append((x, y, z))
+            U.append(uv)
+            U2.append((min(1.0, max(uv2[0], VISIBLE * rho * min(1.0, u * 2))), max(uv2[1], 0.45)))
+    for i in range(nf - 1):
+        for j in range(nc - 1):
+            a = base + i * nc + j
+            T.append((a, a + nc, a + 1))
+            T.append((a + 1, a + nc, a + nc + 1))
+
+
 def mallas(datos, esq):
     # Coladas: rejilla densa (filas cada 2 m) por colada, ya ajustada al cauce (Tools/lava_mapa.py --cauces)
     V, U, U2, T = [], [], [], []
     for c in datos["cintas"]:
         base = len(V)
         verts = c["vertices"] if not c.get("pegar", True) else pegar_al_suelo(c["vertices"], c["columnas"], esq)
+        verts = hundir_en_lagos([tuple(p) for p in verts], datos["lagos"])
         V.extend(verts)
         U.extend(c["uv"])
         U2.extend(c.get("uv2") or [[0.0, 1.0]] * len(verts))
         cols = c["columnas"]
-        for f in range(c["filas"] - 1):
+        for f in range(c["filas"] - 1 - FRENTE):
             for k in range(cols - 1):
                 a = base + f * cols + k
                 b, cc, d = a + 1, a + cols, a + cols + 1
                 T.append((a, cc, b))
                 T.append((b, cc, d))
+        frente(c, verts, esq, V, U, U2, T)
     coladas = construir(V, U, T, U2)
-    # Lagos de los crateres: discos con anillos (UV en metros; UV1.x = cuanto al borde, para la costra fria)
+    # Lagos de los crateres: discos con anillos (UV en metros; UV1.x = 0 centro, 1 orilla)
     V, U, U2, T = [], [], [], []
     for l in datos["lagos"]:
         cx, cy = l["centro"]
         r, z = l["radio_cm"], l["z_cm"]
-        n, anillos = 64, 12
+        n, anillos = 160, 48
         base = len(V)
         V.append((cx, cy, z))
-        U.append((cx / 100.0, cy / 100.0))
+        U.append((0.0, 0.0))
         U2.append((0.0, 1.0))
         for k in range(1, anillos + 1):
             rr = r * k / anillos
+            # Los dos ultimos anillos se hunden: donde el crater se abre, el lago se mete bajo la colada que sale
+            zz = z - {anillos - 1: 50.0, anillos: 120.0}.get(k, 0.0)
             for i in range(n):
                 a = 2 * math.pi * i / n
-                x, y = cx + rr * math.cos(a), cy + rr * math.sin(a)
-                V.append((x, y, z))
-                U.append((x / 100.0, y / 100.0))
-                U2.append((0.62 * k / anillos, 1.0))
+                x, y = rr * math.cos(a), rr * math.sin(a)
+                V.append((cx + x, cy + y, zz))
+                U.append((x / 100.0, y / 100.0))      # metros desde el centro del lago
+                U2.append((k / anillos, 1.0))
         for i in range(n):
             T.append((base, base + 1 + (i + 1) % n, base + 1 + i))
         for k in range(1, anillos):
@@ -321,8 +547,11 @@ def main():
         EAL.make_directory(CARPETA)
     m = crear_material()
     mi_rio = crear_mi(m, "Colada", {})
-    # En el crater la lava casi no corre (gira despacio) y tiene placas mas grandes
-    mi_lago = crear_mi(m, "Lago", {"Velocidad": 0.06, "TamanoPlaca": 5.0})
+    mi_lago = crear_mi(material_lago(), "Lago", {})
+    material_burbuja()
+    material_fuego()
+    if hc.argumentos().get("solo_materiales"):
+        return
     # La lava pintada en el suelo (alrededor de la liquida) brillaba tanto que se veia amarilla y plana: ahora es
     # costra con un brillo tenue; la que brilla y se mueve es la liquida.
     mt = unreal.load_asset("/Game/GranContinente/Materiales/MI_TerrenoCapas")
@@ -347,7 +576,13 @@ def main():
                            "GranContinente/Lava", nombre)
         comp = a.static_mesh_component
         comp.set_static_mesh(sm)
-        comp.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+        # Solida solo para el personaje y la camara. De tipo "dinamico": los rayos que buscan el suelo para plantar
+        # arboles, cesped y piedras solo miran lo estatico y la atraviesan.
+        comp.set_collision_enabled(unreal.CollisionEnabled.QUERY_ONLY)
+        comp.set_collision_object_type(unreal.CollisionChannel.ECC_WORLD_DYNAMIC)
+        comp.set_collision_response_to_all_channels(unreal.CollisionResponseType.ECR_IGNORE)
+        for canal in (unreal.CollisionChannel.ECC_PAWN, unreal.CollisionChannel.ECC_CAMERA):
+            comp.set_collision_response_to_channel(canal, unreal.CollisionResponseType.ECR_BLOCK)
         comp.set_editor_property("cast_shadow", False)
         try:
             a.set_editor_property("is_spatially_loaded", False)

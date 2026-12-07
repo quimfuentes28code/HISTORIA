@@ -43,8 +43,9 @@ def argumentos():
     try:
         return json.loads(crudo)
     except ValueError:
-        error("HISTORIA_ARGUMENTOS no es JSON valido: " + crudo)
-        return {}
+        # Parar: sin argumentos muchos scripts rehacen TODO el mapa (paso el 2026-12-07 por unas comillas mal puestas)
+        error("HISTORIA_ARGUMENTOS no es JSON valido, no se hace nada: " + crudo)
+        raise
 
 
 _estado_terminar = {"llamado": False}

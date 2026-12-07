@@ -34,8 +34,7 @@ CARPETA_MAT = "/Game/GranContinente/Materiales/Agua"
 GEN = os.path.join(RAIZ, "SourceAssets", "GranContinente", "generado")
 MAT_OCEANO = "/Water/Materials/WaterSurface/Water_Material_Ocean"
 MAT_LAGO = "/Water/Materials/WaterSurface/Water_Material_Lake"
-# La poza esta a +55 m: la malla de agua comun del plugin no la dibuja a esa altura (en UE 5.8 solo sale el agua
-# a nivel del mar), asi que lleva su propia superficie: un ovalo fino con el material de agua para mallas propias.
+# La poza esta a +55 m y no puede mezclarse con el mar del plugin: lleva su propia superficie (ver poza()).
 MAT_MALLA_PROPIA = "/Water/Materials/WaterSurface/Water_Material_CustomMesh"
 EAL = unreal.EditorAssetLibrary
 MEL = unreal.MaterialEditingLibrary
@@ -48,7 +47,6 @@ COLORES = {
     "mar":     dict(padre=MAT_OCEANO, Absorption=(8, 130, 330, 8), Scattering=(1.0, 1.0, 1.0, 0.5)),
     "lago":    dict(padre=MAT_LAGO, Absorption=(12, 170, 300, 8), Scattering=(0.9, 1.0, 1.1, 0.5)),
     "oasis":   dict(padre=MAT_LAGO, Absorption=(14, 260, 300, 8), Scattering=(0.8, 1.3, 1.3, 0.5)),
-    "poza":    dict(padre=MAT_MALLA_PROPIA, Absorption=(12, 190, 320, 8), Scattering=(0.9, 1.1, 1.2, 0.5)),
     # Pantano: agua estancada, oscura, verde oliva y marron, nada transparente (2026-12-05: antes se veia
     # azul como las demas). El rojo y el verde llegan algo mas lejos que el azul -> tono marron verdoso.
     # Ademas mas quieta: menos ondas pequenas en la superficie (escalares que contengan esas palabras).
@@ -137,31 +135,131 @@ def lago(nombre, puntos, z, mi, prioridad):
     return a
 
 
-def poza(pz, esq, mi):
-    """Poza de la cascada: lago del plugin (para nadar) con su propia superficie ovalada."""
+def poza(pz, esq):
+    """Poza de la cascada (+55 m): un lago del plugin SIN dibujo (solo para nadar) y su propia superficie ovalada.
+
+    Importante (2026-12-07): la poza no puede entrar en la textura de alturas del agua del plugin. Antes el lago
+    llevaba una escala de casi 800 y el plugin ensancha cada lago 20 m EN SU ESCALA: eran 16 km de agua invisible a
+    +55 m, que levantaba el mar junto al faro (parecia un tsunami) y dejaba charcos en toda la tierra de alrededor.
+    Sin material de agua, el plugin no la dibuja ni la mezcla con el mar; y la escala es 1."""
     c = pz["centro_rel_cm"]
     centro = unreal.Vector(esq.x + c[0], esq.y + c[1], pz["agua_m"] * 100.0)
-    a = hc.crear_actor(unreal.WaterBodyLake, centro, None, ETIQUETA, CARPETA, "Agua_poza_cascada")
+    rx, ry = pz["diametros_m"][0] * 50.0, pz["diametros_m"][1] * 50.0
+    ovalo = [(rx * math.cos(2 * math.pi * i / 64), ry * math.sin(2 * math.pi * i / 64)) for i in range(64)]
+    a = lago("Agua_poza_cascada", [unreal.Vector(centro.x + x, centro.y + y, 0.0) for x, y in ovalo[::2]],
+             centro.z, None, PRIORIDAD["poza"])
     if not a:
         return
-    comp = preparar_cuerpo(a, mi, PRIORIDAD["poza"])
-    # El cilindro basico mide 1 m de diametro: escala = diametro en metros; 2 cm de grosor
-    a.set_actor_scale3d(unreal.Vector(pz["diametros_m"][0], pz["diametros_m"][1], 0.02))
-    rx, ry = pz["diametros_m"][0] * 50.0, pz["diametros_m"][1] * 50.0
-    sp = a.get_water_spline()
-    sp.clear_spline_points(False)
-    for i in range(32):
-        t = 2 * math.pi * i / 32
-        sp.add_spline_point(unreal.Vector(centro.x + rx * math.cos(t), centro.y + ry * math.sin(t), centro.z),
-                            unreal.SplineCoordinateSpace.WORLD, False)
-    sp.set_closed_loop(True, False)
-    sp.update_spline()
-    poner(comp, "water_mesh_override", unreal.load_asset("/Engine/BasicShapes/Cylinder"))
-    try:
-        comp.on_water_body_changed(True)
-    except Exception:  # noqa: BLE001
-        pass
-    hc.informar("Poza de la cascada a +%.0f m (superficie propia)" % pz["agua_m"])
+    comp = a.get_water_body_component()
+    poner(comp, "shape_dilation", 0.0)
+    # Un lago sin material ensena su malla de relleno con el material gris de error: oculto (nadar no depende de esto)
+    comp.set_visibility(False)
+    comp.set_hidden_in_game(True)
+    comp.on_water_body_changed(True)
+    for k in a.get_components_by_class(unreal.StaticMeshComponent):
+        k.set_visibility(False)
+        k.set_hidden_in_game(True)
+    if comp.get_editor_property("water_material"):
+        hc.error("La poza sigue con material del plugin: volveria el tsunami")
+
+    dm = unreal.DynamicMesh()
+    unreal.GeometryScript_Primitives.append_triangulated_polygon(
+        dm, unreal.GeometryScriptPrimitiveOptions(), unreal.Transform(),
+        [unreal.Vector2D(x, y) for x, y in ovalo], True)
+    sm = guardar_superficie(dm, "SM_Superficie_Poza", material_poza())
+    sup = hc.crear_actor(unreal.StaticMeshActor, centro, None, ETIQUETA, CARPETA, "Superficie_poza_cascada")
+    k = sup.static_mesh_component
+    k.set_static_mesh(sm)
+    k.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    k.set_editor_property("cast_shadow", False)
+    sup.set_editor_property("is_spatially_loaded", False)
+    hc.informar("Poza de la cascada a +%.0f m (superficie propia, fuera del mar del plugin)" % pz["agua_m"])
+
+
+def material_poza():
+    """Agua de la poza (modelo "Single Layer Water" de Unreal): transparente en la orilla, azul verdosa en lo hondo.
+    El material del plugin Water no vale para una malla normal (sale gris)."""
+    ruta = CARPETA_MAT + "/M_AguaPoza"
+    if EAL.does_asset_exist(ruta):
+        m = unreal.load_asset(ruta)
+        MEL.delete_all_material_expressions(m)
+    else:
+        m = unreal.AssetToolsHelpers.get_asset_tools().create_asset("M_AguaPoza", CARPETA_MAT, unreal.Material,
+                                                                     unreal.MaterialFactoryNew())
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_SINGLE_LAYER_WATER)
+
+    def e(clase, x, y, **props):
+        n = MEL.create_material_expression(m, clase, x, y)
+        for k, v in props.items():
+            n.set_editor_property(k, v)
+        return n
+
+    def valor(v, prop, y):
+        n = e(unreal.MaterialExpressionConstant, -300, y, r=v)
+        MEL.connect_material_property(n, "", prop)
+    negro = e(unreal.MaterialExpressionConstant3Vector, -300, -200, constant=unreal.LinearColor(0, 0, 0, 1))
+    MEL.connect_material_property(negro, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    valor(0.0, unreal.MaterialProperty.MP_OPACITY, -100)
+    valor(0.255, unreal.MaterialProperty.MP_SPECULAR, 0)
+    valor(0.06, unreal.MaterialProperty.MP_ROUGHNESS, 100)
+    # Cuanta luz se come y cuanta devuelve el agua por cm (rojo, verde, azul)
+    sal = e(unreal.MaterialExpressionSingleLayerWaterMaterialOutput, -300, 300)
+    for nombre, col, y in (("ScatteringCoefficients", (0.00006, 0.00022, 0.00025), 300),
+                           ("AbsorptionCoefficients", (0.0060, 0.0011, 0.0009), 400)):
+        c = e(unreal.MaterialExpressionConstant3Vector, -600, y, constant=unreal.LinearColor(col[0], col[1], col[2], 1))
+        if not MEL.connect_material_expressions(c, "", sal, nombre):
+            hc.error("M_AguaPoza: no se pudo conectar " + nombre)
+    # Ondas suaves: tres capas de ruido en movimiento, calculadas (sin texturas)
+    pos = e(unreal.MaterialExpressionWorldPosition, -1200, 600)
+    t = e(unreal.MaterialExpressionTime, -1200, 700)
+    prof = e(unreal.MaterialExpressionPixelDepth, -1200, 800)
+    entradas = []
+    for k in ("P", "T", "Depth"):
+        ci = unreal.CustomInput()
+        ci.set_editor_property("input_name", k)
+        entradas.append(ci)
+    n = e(unreal.MaterialExpressionCustom, -800, 600, description="OndasPoza", inputs=entradas,
+          output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3, code=r"""
+float2 p = fmod(P.xy, 100000.0) / 100.0;
+float2 g = 0;
+float a = 0.55; float f = 0.9; float ang = 0.4;
+for (int i = 0; i < 7; i++)
+{
+    float2 d = float2(cos(ang), sin(ang));
+    float fase = dot(p, d) * f + T * sqrt(9.8 * f) * 0.45 + 1.3 * sin(dot(p, d.yx) * f * 0.37 + i);
+    g += d * cos(fase) * a * 0.055;
+    f *= 1.71; a *= 0.86; ang += 2.4;
+}
+g *= 1.0 / (1.0 + Depth / 6000.0);
+return normalize(float3(-g, 1.0));
+""")
+    for src, k in ((pos, "P"), (t, "T"), (prof, "Depth")):
+        MEL.connect_material_expressions(src, "", n, k)
+    MEL.connect_material_property(n, "", unreal.MaterialProperty.MP_NORMAL)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m, only_if_is_dirty=False)     # rehacer los nodos no lo marca como cambiado
+    return m
+
+
+def guardar_superficie(dm, nombre, mi):
+    """Guarda una malla plana de agua como asset (o actualiza la que ya hay)."""
+    ruta = "%s/%s" % (CARPETA_MAT, nombre)
+    if EAL.does_asset_exist(ruta):
+        sm = unreal.load_asset(ruta)
+        unreal.GeometryScript_AssetUtils.copy_mesh_to_static_mesh(
+            dm, sm, unreal.GeometryScriptCopyMeshToAssetOptions(), unreal.GeometryScriptMeshWriteLOD())
+    else:
+        op = unreal.GeometryScriptCreateNewStaticMeshAssetOptions()
+        for k, v in (("enable_nanite", False), ("enable_collision", False)):
+            try:
+                op.set_editor_property(k, v)
+            except Exception:  # noqa: BLE001
+                pass
+        r = unreal.GeometryScript_NewAssetUtils.create_new_static_mesh_asset_from_mesh(dm, ruta, op)
+        sm = r[0] if isinstance(r, tuple) else r
+    sm.set_material(0, mi)
+    EAL.save_loaded_asset(sm, only_if_is_dirty=False)
+    return sm
 
 
 def superficie_pantano(actor, mi, n):
@@ -325,9 +423,9 @@ def main():
 
     if args.get("solo_poza"):
         for a in hc.actores().get_all_level_actors():
-            if a.get_actor_label() == "Agua_poza_cascada":
+            if a.get_actor_label() in ("Agua_poza_cascada", "Superficie_poza_cascada"):
                 hc.actores().destroy_actor(a)
-        poza(mapa["poza"], esq, crear_mi("poza", COLORES["poza"], args.get("colores", {}).get("poza", {})))
+        poza(mapa["poza"], esq)
         hc.guardar_todo()
         return
 
@@ -372,7 +470,7 @@ def main():
             superficie_pantano(a, mis[t], n[t])
     hc.informar("Lagos del plugin: %s" % ", ".join("%s %d" % kv for kv in n.items()))
 
-    poza(mapa["poza"], esq, mis["poza"])
+    poza(mapa["poza"], esq)
     hc.guardar_todo()
 
 

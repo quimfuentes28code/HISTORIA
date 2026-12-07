@@ -33,6 +33,7 @@ CELDA_CM = 200000.0  # trozos de 2 x 2 km
 # Por bioma: arboles por hectarea (con densidad 1), especies con su peso, y limites.
 # Las especies son carpetas de /Game/Assets/... (ver ESPECIES en Scripts/Python/colocar_arboles_mapa.py).
 BIOMAS = {
+    # (2026-12-07) Bosques del este, cerezos, jungla y bosque gigante: tan tupidos como el pinar (unos 30 arboles/ha)
     # Pinar: pinos adultos grandes, con abetos, pinos jovenes y algun tocon o tronco caido
     "pinar":          dict(ha=26, esp={"Baltic_Pine": 4, "Norway_Spruce": 2, "pine_tree_01": 1, "pine_sapling_medium": 2,
                                        "pine_sapling_small": 1.5,
@@ -42,17 +43,17 @@ BIOMAS = {
                                        "tree_stump_01": 0.3}, alt_max=1700),
     "cordillera":     dict(ha=2.5, esp={"Norway_Spruce": 4, "fir_sapling_medium": 3, "fir_sapling": 3}, alt_max=1400, pend_max=28),
     "llanura_nevada": dict(ha=0.8, esp={"fir_sapling": 4, "fir_sapling_medium": 3, "Norway_Spruce": 3}),
-    "cerezos":        dict(ha=18, esp={"Yoshino_Cherry": 8, "shrub_03": 2}),
+    "cerezos":        dict(ha=30, esp={"Yoshino_Cherry": 8, "shrub_03": 2}),
     "pradera_este":   dict(ha=5, esp={"EuropeanBeech": 2, "Hornbeam": 2, "tree_small_02": 2, "BlackAlder": 1, "shrub_02": 3, "shrub_03": 2, "shrub_04": 2}),
-    "bosque_este":    dict(ha=26, esp={"EuropeanBeech": 4, "Hornbeam": 3, "BlackAlder": 2, "tree_small_02": 1, "shrub_04": 2, "shrub_02": 1,
+    "bosque_este":    dict(ha=44, esp={"EuropeanBeech": 4, "Hornbeam": 3, "BlackAlder": 2, "tree_small_02": 1, "shrub_04": 2, "shrub_02": 1,
                                        "dead_tree_trunk_02": 0.3, "tree_stump_01": 0.3}),
-    "jungla":         dict(ha=28, esp={"island_tree_01": 3, "island_tree_02": 3, "island_tree_03": 3, "tree_small_02": 2,
+    "jungla":         dict(ha=50, esp={"island_tree_01": 3, "island_tree_02": 3, "island_tree_03": 3, "tree_small_02": 2,
                                        "shrub_01": 2, "shrub_04": 1}),
     "llanura_oeste":  dict(ha=9, esp={"searsia_burchellii": 4, "Aleppo_Pine": 1, "tree_small_02": 3, "shrub_01": 2, "wild_rooibos_bush": 2}),
     "sabana":         dict(ha=4, esp={"searsia_burchellii": 5, "European_Aspen": 2, "searsia_lucida": 3, "wild_rooibos_bush": 3,
                                       "othonna_cerarioides": 1}, grupos=True),
     # Ciudad colgante de los arboles (zona sacada del mapa pintado por Tools/zonas_mapa.py): arboles gigantes
-    "colgante":       dict(ha=14, esp={"Hornbeam": 4, "island_tree_01": 2, "island_tree_02": 2, "island_tree_03": 3}, tam=2.3,
+    "colgante":       dict(ha=24, esp={"Hornbeam": 4, "island_tree_01": 2, "island_tree_02": 2, "island_tree_03": 3}, tam=2.3,
                            grupo=4.0, radio_grupo=18.0),
     "montana_oeste":  dict(ha=1.5, esp={"Aleppo_Pine": 5, "island_tree_02": 1, "searsia_lucida": 3, "shrub_03": 2}, pend_max=30),
     # Pantano estilo Florida: islitas tupidas de alisos (arbol de pantano, frondoso) con arbustos debajo; nunca en el agua

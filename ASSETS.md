@@ -102,6 +102,8 @@ Notas sobre Fab:
 - Los árboles **Megaplant** (Hornbeam, Cherry…) van en `/Game/Megaplant_Library` y **no se mueven**: sus archivos se referencian entre especies por ruta y, movidos, Unreal no los puede guardar.
 - Los assets de Fab **no se suben a GitHub** (Black Alder: 8 GB). Cada persona los añade **una vez** en su PC desde Fab. La lista de los que hacen falta está en `Tools/assets_fab.json`, y el aviso de inicio de sesión dice si falta alguno.
 - Al elegir assets nuevos en Fab, mejor calidad **"Medium" (2K)** si se ofrece: ocupa mucho menos en disco.
+| 2026-12-07 | Large Sandstone Blocks 01 (textura del puente) | [Poly Haven](https://polyhaven.com/a/large_sandstone_blocks_01) | CC0 1.0 | Rob Tuytel | `SourceAssets/PolyHaven/large_sandstone_blocks_01/` (2k) | `/Game/GranContinente/Puente` | 7.5 MB |
+| 2026-12-07 | Cobblestone Floor 08 (textura del puente) | [Poly Haven](https://polyhaven.com/a/cobblestone_floor_08) | CC0 1.0 | Rob Tuytel | `SourceAssets/PolyHaven/cobblestone_floor_08/` (2k) | `/Game/GranContinente/Puente` | 7.9 MB |
 
 ## Pendientes de añadir (aprobados, todavía no están en el proyecto)
 

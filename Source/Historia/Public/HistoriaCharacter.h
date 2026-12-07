@@ -71,6 +71,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Historia|Cuerpo")
 	TObjectPtr<UStaticMeshComponent> NarizProvisional;
 
+	/** Fuego en los pies al pisar lava y burbujas de la lava cercana */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Historia|Lava")
+	TObjectPtr<class UEfectosLava> EfectosLava;
+
 	// --- Ajustes (se pueden cambiar en el editor o en una subclase Blueprint) ---
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Historia|Movimiento", meta = (ClampMin = "0"))
 	float VelocidadAndar = 500.f;
@@ -166,6 +170,9 @@ private:
 	float AlturaSuela = -1.f;
 	/** Lo que se baja el cuerpo ahora (cm, negativo = abajo) */
 	float BajadaPies = 0.f;
+	/** Lo que se hunden los pies en la lava (cm): es espesa, no se anda sobre ella como sobre piedra */
+	UPROPERTY(EditAnywhere, Category = "Historia|Lava")
+	float HundirEnLava = 11.f;
 	/** Lo maximo que se baja el cuerpo para apoyar los pies (cm) */
 	UPROPERTY(EditAnywhere, Category = "Historia|Movimiento")
 	float BajadaPiesMax = 40.f;

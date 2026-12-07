@@ -195,150 +195,249 @@ def malla_liquida(h, lagos, trazos):
     print("Lava liquida: %d coladas, %d lagos -> generado/lava.json" % (len(cintas), len(discos)))
 
 
-def cauces(h, trazos):
-    """Version profesional de las coladas (2026-12-06): la lava va DENTRO del terreno, como un rio.
+def crateres_llenos(h):
+    """Crateres con el borde redondeado y llenos de lava casi hasta arriba (los usa --cauces).
 
-    Para cada colada: la superficie de la lava baja siempre (nunca sube una cuesta) y es plana de lado a lado.
-    El terreno se excava por debajo de ella (lecho de 0,6 a 2 m) y a los lados se levantan diques de lava
-    enfriada (como en las coladas de verdad), que tapan el borde de la lava. Los dos extremos de cada colada se
-    estrechan y se hunden en el suelo (el frente de la colada). Asi la lava nunca queda en el aire ni se ve como
-    una lamina. Cambia h (metros) y devuelve las cintas para lava.json (malla densa, cada ~2 m)."""
-    s = PR.ESPACIADO_M * 100.0
+    En vez de recortar el terreno (dejaba un escalon en sierra), se modela entero: fondo plano 6 m bajo la lava,
+    pared en S, borde redondo con un relieve suave y fundido con la ladera. Cambia h.
+    Devuelve [(x, y, radio del crater, nivel de la lava en m)] (x, y y radio en vertices)."""
+    lagos = []
+    for cx, cy, cumbre, rad in PR.VOLC:
+        X, Y, rc = cx * PR.PX_A_VERT, cy * PR.PX_A_VERT, RADIO_CRATER * rad * PR.PX_A_VERT
+        x0, x1 = int(X - 2.4 * rc), int(X + 2.4 * rc) + 2
+        y0, y1 = int(Y - 2.4 * rc), int(Y + 2.4 * rc) + 2
+        sub = h[y0:y1, x0:x1]
+        yy, xx = np.mgrid[y0:y1, x0:x1]
+        q = np.hypot(xx - X, yy - Y) / rc
+        ang = np.arctan2(yy - Y, xx - X)
+        # Altura del borde segun la direccion, muy suavizada (el borde ondula, sin dientes)
+        n = 72
+        k = ((ang + np.pi) / (2 * np.pi) * n).astype(int) % n
+        anillo = (q > 1.08) & (q < 1.35)
+        media = float(sub[anillo].mean())
+        z = np.array([sub[anillo & (k == i)].mean() if (anillo & (k == i)).any() else media for i in range(n)])
+        g = np.exp(-0.5 * ((np.arange(n) - n // 2) / 5.0) ** 2)
+        z = np.real(np.fft.ifft(np.fft.fft(z) * np.fft.fft(np.fft.ifftshift(g / g.sum()))))
+        z = media + 0.5 * (z - media)
+        borde = np.interp((ang + np.pi) / (2 * np.pi) * n - 0.5, np.arange(-1, n + 1), np.r_[z[-1], z, z[0]])
+        nivel = float(z.min()) - 11.0
+        cae = max(0.0, media - float(sub[(q > 1.85) & (q < 2.0)].mean())) / 0.72
+        t = np.clip((q - 0.80) / 0.32, 0, 1)
+        t = t * t * (3 - 2 * t)
+        perfil = (nivel - 6.0) * (1 - t) + borde * t - cae * np.maximum(q - 1.16, 0.0)
+        w = np.clip((q - 1.12) / 0.9, 0, 1)
+        w = w * w * (3 - 2 * w)
+        nuevo = (perfil * (1 - w) + sub * w).astype(np.float32)
+        liso = cv2.GaussianBlur(nuevo, (0, 0), 1.2)
+        wl = np.clip((1.9 - q) / 0.4, 0, 1)
+        sub[:] = nuevo * (1 - wl) + liso * wl
+        lagos.append((X, Y, rc, nivel))
+        print("  crater en (%d, %d): borde %.0f a %.0f m, lava a %.0f m, radio %.0f m" % (
+            cx, cy, z.min(), z.max(), nivel, rc * PR.ESPACIADO_M))
+    return lagos
+
+
+def trazar_coladas(h, lagos, mapa_v, rng):
+    """Camino de cada colada: nace dentro del lago, sale por una muesca del borde y baja por la maxima pendiente.
+    Se para al llegar al llano o a una hondonada (antes seguia dando vueltas y la malla se plegaba)."""
+    suave = cv2.GaussianBlur(h, (0, 0), 2.5)
+    gy, gx = np.gradient(suave)
+    trazos = []
+    for (X, Y, rc, nivel), (cx, cy, cumbre, rad) in zip(lagos, PR.VOLC):
+        R = rad * PR.PX_A_VERT
+        x0, y0 = int(max(0, X - 2 * R)), int(max(0, Y - 2 * R))
+        ys, xs = np.nonzero(mapa_v[y0:int(Y + 2 * R), x0:int(X + 2 * R)] > 0.3)
+        hist, bordes = np.histogram(np.arctan2(ys + y0 - Y, xs + x0 - X), bins=12, range=(-np.pi, np.pi))
+        candidatos = [(bordes[i] + bordes[i + 1]) / 2 for i in np.argsort(-hist) if hist[i] > 0]
+        candidatos += list(rng.uniform(-np.pi, np.pi, 60))
+        angulos = []
+        for a in candidatos:                       # tres direcciones bien separadas (80 grados o mas)
+            if len(angulos) < 3 and all(abs((a - b + np.pi) % (2 * np.pi) - np.pi) > 1.4 for b in angulos):
+                angulos.append(a)
+        for ang in angulos:
+            vx, vy = np.cos(ang), np.sin(ang)
+            puntos = [(X + vx * d, Y + vy * d) for d in np.arange(0.45 * rc, 1.5 * rc, 1.0)]
+            x, y = puntos[-1]
+            zmin, imin = 1e9, len(puntos)
+            for _ in range(int(R * rng.uniform(1.0, 1.5))):
+                ix, iy = int(round(x)), int(round(y))
+                if not (3 <= ix < h.shape[1] - 3 and 3 <= iy < h.shape[0] - 3):
+                    break
+                z = float(suave[iy, ix])
+                if z < zmin - 1.0:
+                    zmin, imin = z, len(puntos)
+                if len(puntos) - imin > 10 or z > zmin + 3.0 or z < 4.0:
+                    break                          # ya no baja: aqui acaba la colada
+                bx, by = -gx[iy, ix], -gy[iy, ix]
+                n = max(1e-6, np.hypot(bx, by))
+                vx, vy = 0.8 * vx + 0.2 * bx / n, 0.8 * vy + 0.2 * by / n
+                k = max(1e-6, np.hypot(vx, vy))
+                vx, vy = vx / k, vy / k
+                x, y = x + vx, y + vy
+                puntos.append((x, y))
+            puntos = puntos[:imin + 3]
+            anchos = [(3.2 - 2.2 * i / len(puntos)) * (R / 150.0) + 0.5 for i in range(len(puntos))]
+            trazos.append((puntos, anchos))
+    return trazos
+
+
+def radio_curva(X, Y):
+    """Radio de la curva en cada punto de un trazo."""
+    dx, dy = np.gradient(X), np.gradient(Y)
+    ddx, ddy = np.gradient(dx), np.gradient(dy)
+    return (dx * dx + dy * dy) ** 1.5 / np.maximum(np.abs(dx * ddy - dy * ddx), 1e-9)
+
+
+def suavizar(v, k):
+    """Media movil que deja fijos los extremos."""
+    r = np.concatenate([2 * v[0] - v[k:0:-1], v, 2 * v[-1] - v[-2:-k - 2:-1]])
+    return np.convolve(r, np.ones(2 * k + 1) / (2 * k + 1), "valid")
+
+
+def cauces(h, trazos, lagos):
+    """La lava va DENTRO del terreno, como un rio: su superficie baja siempre y es plana de lado a lado; el lecho
+    se excava por debajo, a los lados hay diques de lava enfriada y, donde corta un monte (el borde del crater),
+    las paredes son laderas y no cortes verticales. Ninguna curva es mas cerrada que el ancho de la malla.
+    Cambia h (metros) y devuelve las cintas para lava.json (malla densa, cada ~2 m) y la zona de roca."""
+    s, E = PR.ESPACIADO_M * 100.0, PR.ESPACIADO_M
     H, W = h.shape
-    original = h.copy()
-    excavar = []   # (y0, y1, x0, x1, lecho) de cada colada: se aplican despues de todos los diques
-    cintas = []
+    base = h.copy()                      # el terreno, con la lava en lugar del fondo de los lagos
+    en_lago = np.zeros(h.shape, bool)
+    for X0, Y0, rc, nivel in lagos:
+        a, b, r = int(X0 - 2 * rc), int(Y0 - 2 * rc), int(4 * rc)
+        yy, xx = np.mgrid[b:b + r, a:a + r]
+        q = np.hypot(xx - X0, yy - Y0) / rc
+        sub = base[b:b + r, a:a + r]
+        sub[q < 1.15] = nivel + 0.3
+        en_lago[b:b + r, a:a + r] |= q < 1.0
     zona = np.zeros(h.shape, bool)
-    ocupado = np.zeros(h.shape, bool)   # cauces de las coladas ya hechas
+    ocupado = np.zeros(h.shape, bool)
+    hechas = []
     for puntos, anchos in trazos:
-        if len(puntos) < 8:
+        if len(puntos) < 45:
             continue
         P = np.array(puntos, np.float64)
-        for e in (0, 1):   # trazo suave
-            P[:, e] = np.convolve(np.pad(P[:, e], 6, mode="edge"), np.ones(13) / 13, "valid")
-        seg = np.hypot(np.diff(P[:, 0]), np.diff(P[:, 1]))
-        acum = np.concatenate([[0.0], np.cumsum(seg)])
-        paso = 0.25                                   # vertices (~2 m)
-        t = np.arange(0.0, acum[-1], paso)
-        X = np.interp(t, acum, P[:, 0])
-        Y = np.interp(t, acum, P[:, 1])
-        A0 = np.interp(t, np.arange(len(anchos)) * (acum[-1] / max(1, len(anchos) - 1)), np.array(anchos, np.float64))
-        # Si llega al cauce de otra colada, se une a ella y acaba ahi (como en la realidad)
-        gx_, gy_ = np.gradient(Y), -np.gradient(X)
-        gn = np.maximum(np.hypot(gx_, gy_), 1e-6)
-        med0 = np.clip(A0 * 0.7, 2.2, 3.5)
-        for i in range(30, len(t)):
-            toca = False
-            for f in (-2.0, -1.0, 0.0, 1.0, 2.0):     # el eje y los bordes con su dique
-                ix = int(round(X[i] + gx_[i] / gn[i] * f * med0[i]))
-                iy = int(round(Y[i] + gy_[i] / gn[i] * f * med0[i]))
-                if 0 <= iy < H and 0 <= ix < W and ocupado[iy, ix]:
-                    toca = True
-                    break
-            if toca:
-                corte = min(len(t), i + 4)
-                t, X, Y, A0 = t[:corte], X[:corte], Y[:corte], A0[:corte]
+        acum = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(P[:, 0]), np.diff(P[:, 1])))])
+        t = np.arange(0.0, acum[-1], 0.25)            # filas cada 0,25 vertices (~2 m)
+        X, Y = np.interp(t, acum, P[:, 0]), np.interp(t, acum, P[:, 1])
+        medio = np.clip(np.interp(t, acum, anchos) * 0.7, 2.2, 3.5)
+        for _ in range(60):                           # curvas siempre mas abiertas que la malla
+            X, Y = suavizar(X, 12), suavizar(Y, 12)
+            if (radio_curva(X, Y)[4:-4] > 2.6 * medio[4:-4]).all():
                 break
-        if len(t) < 30:
+        corte = len(t)
+        for i in range(60, len(t)):                   # si llega a otra colada, acaba antes de tocarla
+            ix, iy = int(round(X[i])), int(round(Y[i]))
+            r = int(np.ceil(2.6 * medio[i]))
+            if ocupado[max(0, iy - r):iy + r + 1, max(0, ix - r):ix + r + 1].any():
+                corte = i
+                break
+        if corte < 160:
             continue
-        medio = np.clip(A0 * 0.7, 2.2, 3.5)           # medio ancho en vertices (35 a 55 m de ancho)
-        zr = np.array([altura(original, x, y) for x, y in zip(X, Y)])
-        k = 25
-        zt = np.convolve(np.pad(zr, k, mode="edge"), np.ones(2 * k + 1) / (2 * k + 1), "valid")
-        # Siempre cuesta abajo y nunca por encima del suelo del eje (si el suelo baja de golpe, la lava tambien)
-        z1 = np.minimum.accumulate(np.minimum(zt, zr))
-        k2 = 8
-        z2 = np.convolve(np.pad(z1, k2, mode="edge"), np.ones(2 * k2 + 1) / (2 * k2 + 1), "valid")
-        zs = np.minimum.accumulate(np.minimum(z2, z1 + 0.3)) - 0.4
-        # Extremos: se estrecha y se hunde (inicio: 12 filas, frente: 40 filas)
-        n_f = len(t)
-        fin_k = np.ones(n_f)
-        for i in range(n_f):
-            fin_k[i] = min(1.0, i / 20.0, (n_f - 1 - i) / 40.0)
-        fin_k = np.clip(fin_k, 0.0, 1.0)
+        X, Y, medio = X[:corte], Y[:corte], medio[:corte]
+        d = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(X), np.diff(Y)))])
+        zr = np.array([altura(base, x, y) for x, y in zip(X, Y)])
+        z1 = np.minimum.accumulate(np.minimum(suavizar(zr, 25), zr))
+        zs = np.minimum.accumulate(suavizar(z1, 14)) - 0.4
+        n_f = len(X)
+        i = np.arange(n_f)
+        fin_k = np.clip(np.minimum(i / 20.0, (n_f - 1 - i) / 40.0), 0.0, 1.0)
         medio = medio * (0.55 + 0.45 * fin_k)
-        hund = 3.0 * (1.0 - fin_k)                    # m bajo la superficie en los extremos
-        # Distancia (en medios anchos) al eje y superficie del punto mas cercano, en la zona de esta colada
-        r = float(medio.max()) * 2.7 + 3
-        x0, x1 = max(0, int(X.min() - r)), min(W, int(X.max() + r) + 2)
-        y0, y1 = max(0, int(Y.min() - r)), min(H, int(Y.max() + r) + 2)
-        cd = np.full((y1 - y0, x1 - x0), 9.0, np.float32)
-        cz = np.zeros((y1 - y0, x1 - x0), np.float32)
-        ch = np.zeros((y1 - y0, x1 - x0), np.float32)
-        for i in range(0, n_f, 2):
-            ri = medio[i] * 2.7 + 2
-            a0, a1 = max(x0, int(X[i] - ri)), min(x1, int(X[i] + ri) + 2)
-            b0, b1 = max(y0, int(Y[i] - ri)), min(y1, int(Y[i] + ri) + 2)
-            if a0 >= a1 or b0 >= b1:
-                continue
-            yy, xx = np.mgrid[b0:b1, a0:a1]
-            d = (np.hypot(xx - X[i], yy - Y[i]) / medio[i]).astype(np.float32)
-            caja = cd[b0 - y0:b1 - y0, a0 - x0:a1 - x0]
-            m = d < caja
-            caja[m] = d[m]
-            cz[b0 - y0:b1 - y0, a0 - x0:a1 - x0][m] = zs[i]
-            ch[b0 - y0:b1 - y0, a0 - x0:a1 - x0][m] = hund[i]
-        # Diques de esta colada (se suben ya: el maximo de todos)
-        sub = h[y0:y1, x0:x1]
-        # Dique: meseta 1 m por encima de la lava hasta 1,85 medios anchos y bajada suave hasta 2,6 (en el lado
-        # bajo de una ladera puede ser alto, como los diques de las coladas de verdad)
-        dique = (cd >= 1.15) & (cd < 2.6)
-        meseta = cz + 1.0 - ch
-        w = np.where(cd < 1.85, 1.0, 0.5 + 0.5 * np.cos(np.pi * np.clip((cd - 1.85) / 0.75, 0.0, 1.0)))
-        alto = sub + w * np.maximum(meseta - sub, 0.0)
-        sub[dique] = np.maximum(sub[dique], alto[dique])
-        dentro = cd < 1.15
-        lecho = np.where(dentro, cz - ch - (0.6 + 1.4 * (1.0 - np.clip(cd / 1.15, 0, 1) ** 2)), np.inf)
-        excavar.append((y0, y1, x0, x1, lecho.astype(np.float32)))
-        zona[y0:y1, x0:x1] |= dentro | dique
+        zs = zs - 1.5 * (1.0 - fin_k)
+        # Para cada vertice del terreno cercano: distancia al eje y datos del punto del eje mas proximo
+        r = 22
+        x0, x1 = max(0, int(X.min()) - r), min(W, int(X.max()) + r + 2)
+        y0, y1 = max(0, int(Y.min()) - r), min(H, int(Y.max()) + r + 2)
+        dist = np.full((y1 - y0, x1 - x0), 1e6, np.float32)
+        cual = np.zeros(dist.shape, np.int32)
+        for j in range(n_f):
+            a0, a1 = max(x0, int(X[j]) - r), min(x1, int(X[j]) + r + 1)
+            b0, b1 = max(y0, int(Y[j]) - r), min(y1, int(Y[j]) + r + 1)
+            yy, xx = np.ogrid[b0:b1, a0:a1]
+            dd = np.hypot(xx - X[j], yy - Y[j])
+            c = (slice(b0 - y0, b1 - y0), slice(a0 - x0, a1 - x0))
+            m = dd < dist[c]
+            dist[c][m] = dd[m]
+            cual[c][m] = j
+        cerca = dist < r
+        cd = np.where(cerca, dist / medio[cual], 99.0)
+        hechas.append(dict(X=X, Y=Y, d=d, zs=zs, medio=medio, fin=fin_k, caja=(y0, y1, x0, x1), cd=cd, dist=dist,
+                           cz=zs[cual], cm=medio[cual], cf=fin_k[cual]))
         ocupado[y0:y1, x0:x1] |= cd < 2.0
-        # Malla densa: filas cada 2 m, 13 columnas hasta 1,7 medios anchos (el borde queda bajo el dique)
-        nx, ny = np.gradient(Y), -np.gradient(X)
+    # 1) Laderas y diques
+    for c in hechas:
+        y0, y1, x0, x1 = c["caja"]
+        sub, cd = h[y0:y1, x0:x1], c["cd"]
+        # Lo que sobresale se rebaja: del todo junto a la lava y cada vez menos al alejarse (sin corte al final)
+        tope = c["cz"] + 1.2 + np.maximum(cd - 1.7, 0.0) * c["cm"] * E * 0.9
+        u = np.clip((c["dist"] - 1.7 * c["cm"]) / (20.0 - 1.7 * c["cm"]), 0, 1)
+        u = 1.0 - u * u * (3 - 2 * u)
+        sub -= np.where(cd < 90, np.maximum(sub - tope, 0.0) * u, 0.0).astype(np.float32)
+        w = np.where(cd < 1.9, 1.0, 0.5 + 0.5 * np.cos(np.pi * np.clip((cd - 1.9) / 1.3, 0, 1)))
+        dique = (cd < 3.2) & ~en_lago[y0:y1, x0:x1]
+        sub[dique] += (w * np.maximum(c["cz"] + 1.2 - sub, 0.0))[dique]
+        zona[y0:y1, x0:x1] |= cd < 2.4
+    # 2) Aristas redondeadas alrededor de los cauces, y despues el lecho
+    peso = cv2.GaussianBlur(cv2.dilate(zona.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(np.float32), (0, 0), 2.0)
+    h[:] = h * (1 - peso) + cv2.GaussianBlur(h, (0, 0), 1.0) * peso
+    for c in hechas:
+        y0, y1, x0, x1 = c["caja"]
+        sub, cd = h[y0:y1, x0:x1], c["cd"]
+        hondo = (0.8 + 1.4 * (1.0 - np.clip(cd / 1.2, 0, 1) ** 2)) * c["cf"] - 1.0 * (1.0 - c["cf"])
+        np.minimum(sub, np.where(cd < 1.2, c["cz"] - hondo, np.inf), out=sub)
+    # 3) Ajuste fino: se corrige solo lo que falte (suelo bajo la lava por dentro, dique por encima en el borde)
+    cols = 13
+    f = np.linspace(-1.0, 1.0, cols)
+    for c in hechas:
+        nx, ny = np.gradient(c["Y"]), -np.gradient(c["X"])
         n = np.maximum(np.hypot(nx, ny), 1e-6)
-        nx, ny = nx / n, ny / n
-        verts, uvs, uvs2 = [], [], []
-        cols = 13
-        for i in range(n_f):
-            for c in range(cols):
-                f = (c / (cols - 1) - 0.5) * 2.0          # -1..1
-                o = f * 1.7 * medio[i]
-                z = zs[i] - hund[i] + 0.25 * max(0.0, 1.0 - (f / 0.6) ** 2)   # el centro algo abombado
-                verts.append([round((X[i] + nx[i] * o) * s, 1), round((Y[i] + ny[i] * o) * s, 1), round(z * 100.0, 1)])
-                # UV0 en metros (a lo largo, a lo ancho); UV1 = (cuanto al borde 0..1, 1 lejos de los extremos)
-                uvs.append([round(t[i] * PR.ESPACIADO_M, 3), round(o * PR.ESPACIADO_M, 3)])
-                uvs2.append([round(abs(f), 3), round(float(fin_k[i]), 3)])
-        cintas.append({"vertices": verts, "uv": uvs, "uv2": uvs2, "filas": n_f, "columnas": cols, "pegar": False,
-                       "ancho_m": round(float(np.mean(medio)) * 3.4 * PR.ESPACIADO_M, 1)})
-    # Despues de todos los diques, los cauces (asi un dique nunca tapa la lava de otra colada)
-    for y0, y1, x0, x1, lecho in excavar:
-        sub = h[y0:y1, x0:x1]
-        np.minimum(sub, lecho, out=sub)
-    # Repaso final (garantia): 1) dentro del cauce el suelo queda siempre bajo la lava; 2) el borde de la lava
-    # que aun quede por encima del suelo se dobla hacia abajo y se mete bajo tierra
-    for c in cintas:
-        v = np.array(c["vertices"], np.float64).reshape(c["filas"], c["columnas"], 3)
-        nc = c["columnas"]
-        for fila in v:
-            for k in range(3, nc - 3):
-                gx, gy = fila[k, 0] / s, fila[k, 1] / s
-                ix, iy = int(gx), int(gy)
-                if 0 <= ix < W - 1 and 0 <= iy < H - 1:
-                    lim = fila[k, 2] / 100.0 - 0.5
-                    np.minimum(h[iy:iy + 2, ix:ix + 2], lim, out=h[iy:iy + 2, ix:ix + 2])
-    for c in cintas:
-        v = np.array(c["vertices"], np.float64).reshape(c["filas"], c["columnas"], 3)
-        nc = c["columnas"]
-        for fila in v:
-            for lado in (range(0, 4), range(nc - 1, nc - 5, -1)):
-                for k in lado:
-                    suelo = altura(h, fila[k, 0] / s, fila[k, 1] / s)
-                    # cuanto mas al borde, mas hundido bajo el suelo
-                    margen = {0: 0.6, 1: 0.3, 2: 0.1, 3: 0.0}[k if k < 4 else nc - 1 - k]
-                    fila[k, 2] = min(fila[k, 2], (suelo - margen) * 100.0) if margen > 0 else fila[k, 2]
-        c["vertices"] = [[round(p[0], 1), round(p[1], 1), round(p[2], 1)] for p in v.reshape(-1, 3)]
-    dif = h - original
-    print("Cauces de lava: %d coladas, %.2f km2 excavados, %.2f km2 de diques" % (
-        len(cintas), (dif < -0.01).sum() * PR.ESPACIADO_M ** 2 / 1e6, (dif > 0.01).sum() * PR.ESPACIADO_M ** 2 / 1e6))
+        o = f[None, :] * 1.7 * c["medio"][:, None]
+        c["o"] = o
+        c["VX"], c["VY"] = c["X"][:, None] + (nx / n)[:, None] * o, c["Y"][:, None] + (ny / n)[:, None] * o
+        c["VZ"] = c["zs"][:, None] + 0.25 * np.maximum(0.0, 1.0 - (f[None, :] / 0.6) ** 2)
+
+    def suelo_en(x, y):
+        ix, iy = np.clip(x.astype(int), 0, W - 2), np.clip(y.astype(int), 0, H - 2)
+        fx, fy = x - ix, y - iy
+        return ix, iy, ((h[iy, ix] * (1 - fx) + h[iy, ix + 1] * fx) * (1 - fy)
+                        + (h[iy + 1, ix] * (1 - fx) + h[iy + 1, ix + 1] * fx) * fy)
+
+    def corregir(ix, iy, falta, signo):
+        for a in (0, 1):
+            for b in (0, 1):
+                acum_ = np.zeros_like(h)
+                np.maximum.at(acum_, (iy + a, ix + b), falta)
+                h[:] = h + signo * acum_
+    for vuelta in range(6):
+        for c in hechas:
+            vivo = c["fin"] > 0.5
+            fuera = ~en_lago[np.clip(c["VY"].astype(int), 0, H - 1), np.clip(c["VX"].astype(int), 0, W - 1)]
+            k = [0, 1, cols - 2, cols - 1]
+            ix, iy, z = suelo_en(c["VX"][:, k], c["VY"][:, k])
+            falta = np.where(fuera[:, k] & vivo[:, None], np.maximum(c["VZ"][:, k] + 0.2 - z, 0.0), 0.0)
+            corregir(ix, iy, falta.astype(np.float32), 0.6)
+        for c in hechas:
+            vivo = c["fin"] > 0.5
+            k = slice(3, cols - 3)
+            ix, iy, z = suelo_en(c["VX"][:, k], c["VY"][:, k])
+            falta = np.where(vivo[:, None], np.maximum(z - (c["VZ"][:, k] - 0.45), 0.0), 0.0)
+            corregir(ix, iy, falta.astype(np.float32), -1.0)
+    cintas = []
+    for c in hechas:
+        # El borde de la malla, siempre metido bajo el suelo (como mucho 3 m: nunca una cortina)
+        fuera = ~en_lago[np.clip(c["VY"].astype(int), 0, H - 1), np.clip(c["VX"].astype(int), 0, W - 1)]
+        for k, margen in ((0, 0.6), (1, 0.3), (2, 0.1), (cols - 3, 0.1), (cols - 2, 0.3), (cols - 1, 0.6)):
+            z = suelo_en(c["VX"][:, k], c["VY"][:, k])[2]
+            bajo = np.clip(z - margen, c["VZ"][:, k] - 3.0, c["VZ"][:, k])
+            c["VZ"][:, k] = np.where(fuera[:, k], bajo, c["VZ"][:, k] - margen)
+        n_f = len(c["X"])
+        verts = np.stack([c["VX"] * s, c["VY"] * s, c["VZ"] * 100.0], -1).reshape(-1, 3).round(1).tolist()
+        # UV0 en metros (a lo largo, a lo ancho); UV1 = (cuanto al borde 0..1, 1 lejos de los extremos)
+        uv = np.stack([np.repeat(c["d"][:, None] * E, cols, 1), c["o"] * E], -1).reshape(-1, 2).round(3).tolist()
+        uv2 = np.stack([np.repeat(np.abs(f)[None, :], n_f, 0), np.repeat(c["fin"][:, None], cols, 1)], -1)
+        cintas.append({"vertices": verts, "uv": uv, "uv2": uv2.reshape(-1, 2).round(3).tolist(), "filas": n_f,
+                       "columnas": cols, "pegar": False})
+    print("Cauces de lava: %d coladas" % len(cintas))
     return cintas, zona
 
 
@@ -357,19 +456,19 @@ def main():
             raise SystemExit("Falta %s: antes python Tools/repaso_terreno.py" % RT.SIN_CAUCES)
         v = cv2.imread(RT.SIN_CAUCES, cv2.IMREAD_UNCHANGED)
         h = A.a_metros(v.astype(np.float32))
-        lagos = craters(h)
-        trazos = []
-        rios = rios_de_lava(h, lagos, coladas(h.shape), np.random.default_rng(11), trazos)
-        cintas, zona = cauces(h, trazos)
+        lagos = crateres_llenos(h)
+        trazos = trazar_coladas(h, lagos, coladas(h.shape), np.random.default_rng(11))
+        cintas, zona = cauces(h, trazos, lagos)
         cv2.imwrite(A.ALTURAS, A.a_valor(h))
+        # El disco llega hasta dentro de la pared del crater (que lo tapa)
         discos = [{"centro": [round(X * PR.ESPACIADO_M * 100.0, 1), round(Y * PR.ESPACIADO_M * 100.0, 1)],
-                   "radio_cm": round(rl * PR.ESPACIADO_M * 100.0, 1), "z_cm": round((fondo + 1.5) * 100.0, 1)}
-                  for X, Y, rl, fondo in lagos]
+                   "radio_cm": round(1.03 * rc * PR.ESPACIADO_M * 100.0, 1), "z_cm": round(nivel * 100.0, 1)}
+                  for X, Y, rc, nivel in lagos]
         with open(os.path.join(A.GEN, "lava.json"), "w", encoding="utf-8") as f:
             json.dump({"cintas": cintas, "lagos": discos}, f)
         # Mascara del suelo: el cauce y los diques son roca volcanica oscura (lava enfriada, valor 0,33 = costra
         # sin brillo en material_terreno.py) que se funde poco a poco con la ladera; asi el borde de la lava no
-        # contrasta. La lava que brilla es la malla. Los lagos de los crateres siguen pintados (fundidos).
+        # contrasta. La lava que brilla es siempre la malla: el interior de los crateres tambien es solo roca.
         forma = ((h.shape[0] + 1) // 2, (h.shape[1] + 1) // 2)
         roca = cv2.GaussianBlur(zona.astype(np.float32), (0, 0), 3.0)
         roca = np.clip(roca * 2.2, 0.0, 1.0)
@@ -377,9 +476,9 @@ def main():
         roca = np.clip(roca * (0.75 + 0.5 * (ruido - ruido.mean()) / max(ruido.std() * 3, 1e-6) + 0.25), 0, 1)
         lava = cv2.resize(roca, (forma[1], forma[0]), interpolation=cv2.INTER_AREA) * 0.33
         yy, xx = np.mgrid[0:forma[0], 0:forma[1]]
-        for X, Y, rl, _ in lagos:
-            r = np.hypot(xx - X / 2.0, yy - Y / 2.0)
-            lava = np.maximum(lava, np.clip((rl / 2.0 - r) / 1.5 + 1.0, 0, 1))
+        for X, Y, rc, _ in lagos:
+            q = np.hypot(xx - X / 2.0, yy - Y / 2.0) / (rc / 2.0)
+            lava = np.maximum(lava, 0.33 * np.clip((1.35 - q) / 0.3, 0, 1))
         lava = cv2.GaussianBlur(lava, (0, 0), 0.8)
         cv2.imwrite(LAVA_PNG, (np.clip(lava, 0, 1) * 255 + 0.5).astype(np.uint8))
         print("Alturas con cauces -> %s; lava.json con %d coladas y %d lagos" % (A.ALTURAS, len(cintas), len(discos)))

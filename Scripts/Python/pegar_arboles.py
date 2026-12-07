@@ -8,6 +8,7 @@ Landscape en el tronco y alrededor de su base; si el arbol flota, baja hasta el 
 poco); si quedo muy enterrado, sube. Los troncos invisibles de choque se mueven igual.
 Hay que pasarlo despues de cualquier cambio del terreno (lo llama Tools/PrepararArboles.ps1).
 Uso: Tools/EjecutarPython.ps1 -Script Scripts/Python/pegar_arboles.py [-Argumentos '{"hundir": 15}']
+Con {"solo_quitar": true} solo quita los arboles que estan dentro del agua (estrecho y poza).
 """
 
 import os
@@ -20,6 +21,8 @@ sys.path.append(os.path.join(RAIZ, "Scripts", "Python"))
 import historia_comun as hc  # noqa: E402
 
 RUTA_MAPA = "/Game/GranContinente/Mapas/L_GranContinente"
+ESTRECHO = ((2236000.0, 330000.0), (2364000.0, 402000.0))   # esquinas X, Y en cm
+POZA = ((1730500.0, -60500.0), (1810000.0, 6600.0))            # poza de la cascada (agua a +55 m)
 
 
 def main():
@@ -30,11 +33,16 @@ def main():
     enterrado = float(a.get("enterrado_max", 600.0))
     celdas = [c for c in hc.actores().get_all_level_actors() if isinstance(c, unreal.ArbolesCelda)]
     total = 0
-    for i, c in enumerate(celdas):
+    for i, c in enumerate([] if a.get("solo_quitar") else celdas):
         total += c.pegar_al_suelo(hundir, enterrado)
         if (i + 1) % 50 == 0:
             hc.informar("  %d de %d trozos, %d movidos" % (i + 1, len(celdas), total))
     hc.informar("Arboles y rocas replantados en el suelo: %d movidos en %d trozos" % (total, len(celdas)))
+    # Estrecho de las Ciudades Gemelas (Tools/repaso_terreno.py): fuera los arboles que quedan bajo el mar
+    quitados = sum(c.quitar_bajo_altura(unreal.Vector2D(*ESTRECHO[0]), unreal.Vector2D(*ESTRECHO[1]), 150.0) for c in celdas)
+    hc.informar("Arboles quitados del estrecho: %d" % quitados)
+    quitados = sum(c.quitar_bajo_altura(unreal.Vector2D(*POZA[0]), unreal.Vector2D(*POZA[1]), 5520.0) for c in celdas)
+    hc.informar("Arboles quitados de la poza: %d" % quitados)
     hc.guardar_todo()
 
 

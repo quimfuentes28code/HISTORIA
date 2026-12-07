@@ -325,6 +325,62 @@ namespace
 	}
 }
 
+int32 AArbolesCelda::QuitarBajoAltura(FVector2D Min, FVector2D Max, float ZMax)
+{
+	const FBox2D Zona(Min, Max);
+	auto Sobra = [&Zona, ZMax](const FVector& P) { return P.Z < ZMax && Zona.IsInside(FVector2D(P)); };
+	int32 Quitados = 0;
+	for (UHierarchicalInstancedStaticMeshComponent* G : Grupos)
+	{
+		if (!G || EsLejano(G))
+		{
+			continue;  // los lejanos se rehacen con CrearLejanos
+		}
+		TArray<int32> Lista;
+		for (int32 i = 0; i < G->GetInstanceCount(); ++i)
+		{
+			FTransform T;
+			if (G->GetInstanceTransform(i, T, true) && Sobra(T.GetLocation()))
+			{
+				Lista.Add(i);
+			}
+		}
+		if (Lista.Num() > 0)
+		{
+			Modify();
+			G->Modify();
+			G->RemoveInstances(Lista);
+			Quitados += Lista.Num();
+		}
+	}
+	for (UInstancedSkinnedMeshComponent* G : GruposEsqueleto)
+	{
+		if (!G)
+		{
+			continue;
+		}
+		TArray<FPrimitiveInstanceId> Lista;
+		for (int32 i = 0; i < G->GetInstanceCount(); ++i)
+		{
+			const FPrimitiveInstanceId Id = G->GetInstanceId(i);
+			FTransform T;
+			if (G->GetInstanceTransform(Id, T, true) && Sobra(T.GetLocation()))
+			{
+				Lista.Add(Id);
+			}
+		}
+		if (Lista.Num() > 0)
+		{
+			Modify();
+			G->Modify();
+			G->RemoveInstances(Lista);
+			G->MarkRenderStateDirty();
+			Quitados += Lista.Num();
+		}
+	}
+	return Quitados;
+}
+
 int32 AArbolesCelda::PegarAlSuelo(float Hundir, float EnterradoMax)
 {
 	UWorld* Mundo = GetWorld();
@@ -743,7 +799,7 @@ int32 AArbolesCelda::CrearLejanos(const TMap<FString, UStaticMesh*>& Tabla, floa
 	ApuntarColision();
 	UnoDeCada = FMath::Max(1, UnoDeCada);
 	// Con menos copias, cada una algo mas ancha para tapar lo mismo
-	const float Ensanche = 0.85f * FMath::Sqrt((float)UnoDeCada);
+	const float Ensanche = UnoDeCada == 1 ? 1.f : 0.85f * FMath::Sqrt((float)UnoDeCada);
 	TMap<UStaticMesh*, TArray<FTransform>> PorMalla;
 
 	auto Buscar = [&Tabla](const UObject* Modelo) -> UStaticMesh*

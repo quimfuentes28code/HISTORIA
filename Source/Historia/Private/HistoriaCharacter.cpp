@@ -1,6 +1,7 @@
 #include "HistoriaCharacter.h"
 
 #include "Camera/CameraComponent.h"
+#include "EfectosLava.h"
 #include "Components/CapsuleComponent.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
@@ -75,6 +76,8 @@ AHistoriaCharacter::AHistoriaCharacter()
 	Camara = CreateDefaultSubobject<UCameraComponent>(TEXT("Camara"));
 	Camara->SetupAttachment(BrazoCamara, USpringArmComponent::SocketName);
 	Camara->bUsePawnControlRotation = false;
+
+	EfectosLava = CreateDefaultSubobject<UEfectosLava>(TEXT("EfectosLava"));
 
 	// Cuerpo: el maniqui de Epic (Quinn) con las animaciones de la plantilla
 	// (quieto, andar, correr, saltar, caer). Estan en /Game/Characters/Mannequins.
@@ -218,6 +221,10 @@ void AHistoriaCharacter::SiguienteFoto()
 		if (V.Num() >= 6 && FCString::Atoi(*V[5]) != 0)
 		{
 			GetCharacterMovement()->SetMovementMode(MOVE_Flying);  // foto desde el aire: se queda quieto
+		}
+		else
+		{
+			GetCharacterMovement()->SetMovementMode(MOVE_Falling);  // que caiga al suelo
 		}
 		// 7o valor distinto de 0: agachado (para probar la postura); 0: de pie
 		UnCrouch();
@@ -520,6 +527,18 @@ void AHistoriaCharacter::ActualizarPies(float DeltaSeconds)
 				Objetivo = -(float)FMath::Clamp(Hueco, 0.0, (double)BajadaPiesMax);
 			}
 		}
+	}
+	const bool bEnLava = Mov->IsMovingOnGround() && !bNadando && !bVolando && UEfectosLava::EsLava(Mov->CurrentFloor.HitResult.GetComponent());
+	if (bEnLava)
+	{
+		Objetivo -= HundirEnLava;
+	}
+	if (EfectosLava)
+	{
+		const FVector Suelo = GetActorLocation() - FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+		const FVector Lado = GetActorRightVector() * 12.0;
+		EfectosLava->PonerPies(HuesoPieIzq.IsNone() ? Suelo - Lado : Cuerpo->GetBoneLocation(HuesoPieIzq),
+			HuesoPieDer.IsNone() ? Suelo + Lado : Cuerpo->GetBoneLocation(HuesoPieDer), bEnLava);
 	}
 	BajadaPies = FMath::FInterpTo(BajadaPies, Objetivo, DeltaSeconds, 12.f);
 }

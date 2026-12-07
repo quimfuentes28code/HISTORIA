@@ -68,6 +68,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Historia|Arboles")
 	int32 PegarAlSuelo(float Hundir = 15.f, float EnterradoMax = 600.f);
 
+	/** Quita los arboles y rocas (y sus choques) de una zona cuya base quede por debajo de ZMax: por ejemplo los que
+	 * quedan bajo el mar al abrir un canal. Llamar despues de PegarAlSuelo. Devuelve cuantas copias quita. */
+	UFUNCTION(BlueprintCallable, Category = "Historia|Arboles")
+	int32 QuitarBajoAltura(FVector2D Min, FVector2D Max, float ZMax);
+
 	UFUNCTION(BlueprintCallable, Category = "Historia|Arboles")
 	int32 CambiarDistanciaArboles(float DistanciaInicioDesvanecer, float DistanciaFin, float SoloSiFinMayorQue);
 
