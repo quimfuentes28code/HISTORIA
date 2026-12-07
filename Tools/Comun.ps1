@@ -69,7 +69,8 @@ function Test-AddonFab($a, [switch]$Completo) {
 # --- Que version de los arboles y de la ciudad hay construida en este PC (no van en Git) ---
 $Script:FuentesConstruidas = @{
     'arboles' = @('Tools/arboles_mapa.py', 'Scripts/Python/colocar_arboles_mapa.py')
-    'pagoda'  = @('Tools/ciudad_pagoda_plano.py', 'Scripts/Python/ciudad_pagoda.py', 'Scripts/Python/pagoda_edificios.py')
+    'pagoda'  = @('Tools/ciudad_pagoda_plano.py', 'Scripts/Python/ciudad_pagoda.py', 'Scripts/Python/pagoda_edificios.py',
+        'Scripts/Python/pagoda_modelos.py', 'Scripts/Python/pagoda_cerezos.py', 'Tools/pagoda_terreno.py')
 }
 function Get-Huella([string]$que) {
     Push-Location $Script:RaizProyecto

@@ -161,19 +161,21 @@ Packs gratuitos de Fab por zona: `docs/PacksFab.md`.
 
 Fotos dentro del juego, sin ventana: `Tools/FotoJuego.ps1 -Puntos "x,y,z,giro,cabeceo,volando;..." -Espera 40` → `Saved/Capturas/juego_ir_N.png`.
 
-### Paso 9: Ciudad de la pagoda (2026-12-07)
+### Paso 9: Ciudad de la pagoda (2026-12-07, segunda versión)
 
-`Tools/PrepararCiudades.ps1` (editor cerrado, unos 10 minutos). Necesita el pack gratuito de Fab «Stylized Eastern Village». La ciudad no va en Git: cada PC la construye y sale igual.
+Un pueblo japonés dentro de un bosque de cerezos gigantes. `Tools/PrepararCiudades.ps1` lo construye (editor cerrado, unos 20 minutos). Necesita el pack gratuito de Fab «Stylized Eastern Village» (texturas, vallas y matas). El pueblo no va en Git: cada PC lo construye y sale igual.
 
-- **Extensión**: llena todo el claro sin árboles, un círculo de 1380 m de radio (`tamano_m` / 2 + 80 m, de `arboles_mapa.py`). Si cambia ese claro o el relieve, hay que repetir el plano.
-- **Edificios** (`pagoda_edificios.py`): recorta los del mapa de muestra del pack y une cada uno en una malla con choque exacto. Se puede entrar en varios.
-- **Plano** (`ciudad_pagoda_plano.py`): recinto con la gran pagoda, barrios en cuadrícula, plazas, parques, muralla con 4 puertas y arrabales en anillos. Al final busca los huecos y los rellena.
-- **Construcción** (`ciudad_pagoda.py`): suelo que sigue el terreno, terrazas y unas 92.000 copias en 60 actores `ACiudadSector`.
+- **Relieve** (`Tools/pagoda_terreno.py`, sí va en Git): las montañas del este bajan poco a poco hacia el pueblo y la tundra. Talla el río, el estanque, la plaza y la colina de la pagoda. Parte de una copia `_sin_pagoda_` que no va en Git. Después, en Unreal: `copiar_alturas.py` con `{"json": "pagoda_terreno.json"}`.
+- **Modelos** (`Scripts/Python/pagoda_modelos.py` y `pagoda_cerezos.py`): casas, posada, templo, pagoda, torii, faroles, puentes, puestos y cerezos de 21 a 27 m, propios y hechos con código. Unreal no trae numpy: se calculan fuera con `--guardar` y `pagoda_edificios.py` los importa.
+- **Plano** (`Tools/ciudad_pagoda_plano.py`): los caminos (`CAMINOS`) son curvas que vienen del bosque, y las casas se ponen a su vera. Juntas y con losas en el centro; sueltas y con caminos de tierra hacia fuera.
+- **Suelo**: losas, tierra y pétalos caídos van pintados en el material del terreno (`material_terreno.py`, máscara `T_PagodaSuelo`). Si cambia el plano: `material_terreno.py` con `{"solo_mascara": true}`. `Content/DatosJuego/suelo_pagoda.bin` le dice a `ADispersorSuelo` dónde no poner césped.
+- **Agua** (`ciudad_pagoda.py`): río y estanque con superficie propia; en el estanque se puede nadar (lago del plugin sin material, como la poza de la cascada).
 - **Trampas resueltas**:
-  - un solo cristal transparente saca la casa entera de Nanite (35 fps en vez de 67): ahora es opaco;
-  - de lejos el terreno pierde detalle y asomaría por encima del suelo: el material lo sube con la distancia, y la malla lleva margen en sus límites para que no desaparezca;
-  - las hojas se volvían transparentes de lejos: copias propias del material (`M_PagodaHojas`).
-- **Rendimiento** a 1080p: unos 67 fps volando sobre la ciudad y unos 80 en la calle.
+  - las plantas del pack flotaban y giraban: su viento usa el centro del objeto, que en las copias no es el de cada planta. Las plantas del pack van sin viento (`bViento` en `ACiudadSector::AnadirCopias`) y los cerezos llevan uno propio de pocos centímetros;
+  - volver a asignar el material al terreno guarda todos sus trozos (170 MB) sin cambios reales: no subirlos (`git restore`);
+  - un solo cristal transparente saca la casa entera de Nanite: todos los materiales son opacos o recortados.
+  - un material de agua no se puede rehacer vaciando sus nodos (queda el del agua repetido y sale gris): se borra y se crea otra vez.
+- **Rendimiento** a 1080p: unos 86 fps en la calle principal, 73 en el bosque, 64 junto al río y 65 volando por encima.
 
 ### Qué debe probar el usuario
 

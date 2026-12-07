@@ -1,119 +1,64 @@
-"""Plano de la Ciudad de la pagoda (E1): donde va cada casa, calle, muralla, farola y arbol.
+"""Plano de la Ciudad de la pagoda (E1): un pueblo dentro de un bosque de cerezos gigantes.
 
-La ciudad llena TODO el claro sin arboles (radio 1380 m: tamano_m de datos_unreal.json / 2 + 80 m de arboles_mapa.py):
-  - recinto central con la gran pagoda sobre terrazas;
-  - barrios en cuadricula hasta la muralla (r = 1197 m), con avenidas, plazas con mercado, parques y templos;
-  - arrabales en anillos por fuera de la muralla, hasta los primeros arboles.
-Al final busca los huecos que quedan y los rellena con casas pequenas, arboles y matas.
-Salidas en SourceAssets/GranContinente/generado/ciudades/: pagoda.json (copias y suelo) y T_PagodaSuelo.png (mascara).
-Necesita las medidas de los edificios (Saved/Historia/pagoda/medidas.json, de Scripts/Python/pagoda_edificios.py).
-Despues: Scripts/Python/ciudad_pagoda.py. Uso: python Tools/ciudad_pagoda_plano.py [--vista Saved/Historia/pagoda/ciudad.png]
+Los caminos del bosque mandan: entran curvos desde fuera, se juntan en la plaza y las casas se ponen a su vera.
+  - centro (hasta unos 190 m): losas de piedra, casas pegadas, farolillos, plaza, torii y escalinata a la colina de la pagoda;
+  - alrededor: caminos de tierra, casas cada vez mas sueltas y pequenas, con huerto y valla;
+  - bosque: llena todo el claro (1380 m) y se mezcla con el que ya habia. Las copas quedan por encima de los tejados.
+La calle principal apunta a las cumbres nevadas del norte. El relieve, el rio y el estanque son de Tools/pagoda_terreno.py.
+Salidas en SourceAssets/GranContinente/generado/ciudades/: pagoda.json (copias, agua) y T_PagodaSuelo.png (R losas,
+G tierra, B petalos caidos), que usa el material del terreno; y Content/DatosJuego/suelo_pagoda.bin (donde no crece cesped).
+Necesita las medidas de los modelos (python Scripts/Python/pagoda_modelos.py --guardar).
+Uso: python Tools/ciudad_pagoda_plano.py
 """
 
-import argparse
 import json
 import math
 import os
+import struct
 import sys
 
 import cv2
 import numpy as np
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(RAIZ, "Tools"))
 sys.path.insert(0, os.path.join(RAIZ, "Tools", "generador_mapa"))
+sys.path.append(os.path.join(RAIZ, "Scripts", "Python"))     # al final: alli hay otro agua_mapa.py, el del editor
+import agua_mapa as A  # noqa: E402
 import parametros as PR  # noqa: E402
+from pagoda_modelos import ESCALERA  # noqa: E402
+from pagoda_terreno import curva, suave  # noqa: E402
 
-GEN = os.path.join(RAIZ, "SourceAssets", "GranContinente", "generado")
-SAL = os.path.join(GEN, "ciudades")
-R_CLARO = 1380.0        # m: aqui empiezan los arboles
-R_MURALLA = 1197.0
-R_SUELO = 1392.0        # el suelo de la ciudad se mete un poco bajo los primeros arboles
-CALLE, AVENIDA, EJE = 8.0, 16.0, 32.0
-FONDO, LARGO = 44.0, 112.0          # manzana: dos filas de casas espalda con espalda
-MASC = 4096                          # px de la mascara del suelo
-ALZA = 0.10                          # m del suelo de la ciudad sobre el terreno
+SAL = os.path.join(A.GEN, "ciudades")
+VISTA = os.path.join(RAIZ, "Saved", "Historia", "pagoda")
+R_CLARO = 1380.0         # m: hasta aqui no hay arboles del mapa (arboles_mapa.py)
+MEDIO = 720.0            # media caja de la mascara del suelo (m)
+MASC = 4096
+K = MASC / (2 * MEDIO)   # px por metro
 rng = np.random.default_rng(21)
 
-
-class Ciudad:
-    def __init__(self, medidas, alt, cx, cy):
-        self.med = medidas
-        self.alt, self.cx, self.cy = alt, cx, cy     # centro en metros desde la esquina del landscape
-        self.copias = {}
-        self.k = MASC / (2 * R_SUELO)                # px por metro
-        self.ocupado = np.zeros((MASC, MASC), np.uint8)   # 1 = edificio u objeto grande
-        self.suelo = np.zeros((MASC, MASC, 3), np.uint8)  # R calle, G plaza o avenida, B hierba (se ve el terreno)
-        self.cesped = []
-
-    # --- utilidades -------------------------------------------------------------------------------------------
-    def z(self, x, y):
-        u, v = (self.cx + x) / PR.ESPACIADO_M, (self.cy + y) / PR.ESPACIADO_M
-        i, j = int(u), int(v)
-        a, b = u - i, v - j
-        h = self.alt
-        return float(h[j, i] * (1 - a) * (1 - b) + h[j, i + 1] * a * (1 - b) + h[j + 1, i] * (1 - a) * b + h[j + 1, i + 1] * a * b)
-
-    def px(self, x, y):
-        return ((np.asarray(x) + R_SUELO) * self.k, (np.asarray(y) + R_SUELO) * self.k)
-
-    def caja(self, nombre, x, y, giro, esc, margen=0.0):
-        """Esquinas (m) de la caja de una malla ya colocada."""
-        m = self.med[nombre]
-        a = math.radians(giro)
-        x0, y0 = m["min"][0] / 100 * esc - margen, m["min"][1] / 100 * esc - margen
-        x1, y1 = m["max"][0] / 100 * esc + margen, m["max"][1] / 100 * esc + margen
-        return np.array([(x + px * math.cos(a) - py * math.sin(a), y + px * math.sin(a) + py * math.cos(a))
-                         for px, py in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))])
-
-    def _poli(self, p):
-        u, v = self.px(p[:, 0], p[:, 1])
-        return np.round(np.stack([u, v], 1)).astype(np.int32)
-
-    def libre(self, p):
-        q = self._poli(p)
-        a, b = np.maximum(q.min(0), 0), np.minimum(q.max(0) + 1, MASC)
-        if (b <= a).any():
-            return False
-        t = np.zeros((b[1] - a[1], b[0] - a[0]), np.uint8)
-        cv2.fillConvexPoly(t, q - a, 1)
-        return not (self.ocupado[a[1]:b[1], a[0]:b[0]] & t).any()
-
-    def ocupar(self, p):
-        cv2.fillConvexPoly(self.ocupado, self._poli(p), 1)
-
-    def pintar(self, canal, p):
-        capa = self.suelo[:, :, canal].copy()
-        cv2.fillPoly(capa, [np.round(np.stack(self.px(p[:, 0], p[:, 1]), 1) * 16).astype(np.int32)], 255, cv2.LINE_AA, 4)
-        self.suelo[:, :, canal] = capa
-
-    def rect(self, canal, x0, y0, x1, y1):
-        self.pintar(canal, np.array([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], float))
-
-    def poner(self, nombre, x, y, giro=0.0, esc=1.0, z=None, hundir=0.0, color=0, esc_z=None):
-        if z is None:
-            z = self.z(x, y) + ALZA
-        self.copias.setdefault("%s|%d" % (nombre, color), []).append(
-            [round(float(v), 3) for v in (x, y, z - hundir, giro % 360, esc, esc_z or esc)])
-
-    def edificio(self, nombre, x, y, giro, esc=1.0, color=0, margen=0.3, comprobar=True):
-        p = self.caja(nombre, x, y, giro, esc, margen)
-        if comprobar and not self.libre(p):
-            return False
-        # Suelo: el punto mas alto de su planta (el zocalo de piedra tapa el lado bajo)
-        x0, y0, x1, y1 = [v / 100 * esc for v in self.med[nombre]["planta"]]
-        a = math.radians(giro)
-        w = np.array([(x + u * math.cos(a) - v * math.sin(a), y + u * math.sin(a) + v * math.cos(a)) for u, v in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))])
-        q = np.vstack([w, w.mean(0)[None], (w + np.roll(w, 1, 0)) / 2])
-        self.poner(nombre, x, y, giro, esc, max(self.z(*s) for s in q) + ALZA - 0.04, color=color)
-        self.ocupar(p)
-        return True
-
-
-CENTRO = {"CasaRoja1": 2, "CasaRoja2": 4, "CasaGrande": 4, "CasaGris3": 3, "CasaGris2": 1}
-MEDIO = {"CasaRoja1": 2, "CasaRoja2": 2, "CasaGrande": 1.5, "CasaGris3": 3, "CasaGris2": 3, "CasaGris1": 3}
-FUERA = {"CasaRoja1": 1, "CasaGris1": 3, "CasaGris2": 3, "CasaGris3": 1, "Paja1": 2}
-ALDEA = {"Paja1": 5, "Paja2": 2, "CasaGris1": 2, "CasaGris2": 2, "CasaRoja1": 0.7}
-# Frente (ancho a lo largo de la calle) y fondo salen de las medidas; la fachada mira a +X
+# Caminos: (puntos, ancho, radio hasta el que es de losas, casas a los lados hasta este radio)
+CAMINOS = {
+    "norte": ([(0, 0), (30, -52), (60, -104), (95, -165), (122, -214), (148, -300), (112, -410), (165, -540), (120, -700), (190, -900)], 8.5, 205, 560),
+    "sur": ([(0, 0), (-30, 52), (-60, 104), (-98, 170), (-130, 226), (-160, 290), (-218, 372), (-236, 480), (-330, 600), (-360, 800), (-470, 960)], 8.5, 175, 600),
+    "oeste": ([(0, 0), (-62, -24), (-140, -44), (-240, -26), (-335, -72), (-450, -58), (-590, -132), (-760, -110), (-960, -220)], 7.0, 150, 560),
+    "pagoda": ([(0, 0), (40, 2), (84, 6)], 9.0, 205, 84),
+    "calleja1": ([(-118, -38), (-100, -96), (-48, -136), (14, -128), (66, -114)], 4.6, 200, 200),
+    "calleja2": ([(-62, 108), (-4, 92), (46, 78), (74, 44), (76, 8)], 4.6, 200, 200),
+    "rio": ([(-82, 140), (-10, 148), (62, 138), (150, 172), (240, 158), (330, 152), (430, 150), (555, 88), (690, -28), (860, -95), (1010, -260), (1200, -330)], 4.5, 90, 560),
+    "noroeste": ([(-235, -27), (-262, -125), (-205, -232), (-95, -272), (20, -262), (118, -208)], 4.5, 0, 560),
+    "noreste": ([(95, -165), (190, -172), (305, -158), (402, -72), (410, 50), (430, 150)], 4.2, 0, 560),
+    "sureste": ([(-125, 218), (-30, 262), (92, 272), (225, 292), (345, 372), (470, 412), (640, 520), (800, 560)], 4.5, 0, 600),
+    "suroeste": ([(-190, 335), (-285, 292), (-392, 258), (-492, 190), (-520, 100), (-470, 20), (-400, 12), (-335, -72)], 4.2, 0, 560),
+    "puentecillo": ([(330, 152), (318, 190), (300, 228), (262, 292)], 3.2, 0, 0),
+    "ermita": ([(148, -300), (240, -330), (322, -392), (395, -410), (452, -470)], 3.0, 0, 0),
+    "bosque1": ([(112, -410), (-20, -430), (-150, -390), (-290, -430), (-450, -380), (-640, -440)], 2.8, 0, 480),
+    "bosque2": ([(-236, 480), (-100, 470), (40, 420), (150, 440), (345, 372)], 2.8, 0, 480),
+}
+CENTRO = {"Machiya1": 3, "Machiya2": 3, "Machiya3": 3, "Machiya4": 3, "Machiya5": 2}
+ENTORNO = {"Machiya1": 2, "Machiya3": 2, "Machiya4": 1.5, "Casita1": 2, "Casita2": 2, "Casita3": 1, "Almacen": 0.7}
+AFUERAS = {"Casita1": 3, "Casita2": 2.5, "Casita3": 3, "Machiya3": 0.5, "Almacen": 0.6}
+GRANDES = ["Cerezo1", "Cerezo2", "Cerezo3", "Cerezo4"]
 
 
 def elegir(tabla):
@@ -122,467 +67,430 @@ def elegir(tabla):
     return n[rng.choice(len(n), p=p / p.sum())]
 
 
-def color_tejado(x, y):
-    """0 = el del pack; 1 azul pizarra, 2 verde jade, 3 teja roja. Cada barrio tiene el suyo, con algo de mezcla."""
-    i, j = int((x + 5000) // 216), int((y + 5000) // 248)
-    barrio = (0, 3, 1, 0, 2, 3, 0)[(i * 5 + j * 3 + (i * j) % 4) % 7]
-    return barrio if rng.random() < 0.72 else int(rng.choice(4, p=[0.5, 0.2, 0.1, 0.2]))
+class Pueblo:
+    def __init__(self, medidas, alt, t):
+        self.med, self.alt, self.t = medidas, alt, t
+        self.cx, self.cy = t["centro_m"]
+        self.copias = {}
+        self.ocupado = np.zeros((MASC, MASC), np.uint8)          # edificios y objetos
+        self.camino = np.zeros((MASC, MASC), np.uint8)
+        self.losa, self.tierra = np.zeros((MASC, MASC), np.float32), np.zeros((MASC, MASC), np.float32)
+        v, u = np.mgrid[0:MASC, 0:MASC].astype(np.float32)
+        self.X, self.Y = (u + 0.5) / K - MEDIO, (v + 0.5) / K - MEDIO
+        self.rio = np.array(t["rio"])
+        e = t["estanque"]
+        agua = np.zeros((MASC, MASC), np.uint8)
+        cv2.polylines(agua, [self.px(self.rio[:, :2])], False, 1, int(13 * K))
+        cv2.ellipse(agua, tuple(int(q) for q in self.px(np.array([[e["x"], e["y"]]]))[0]), (int(e["rx"] * 1.12 * K), int(e["ry"] * 1.12 * K)), 0, 0, 360, 1, -1)
+        self.agua = agua
+
+    def px(self, p):
+        return np.round((np.asarray(p, float)[:, :2] + MEDIO) * K).astype(np.int32)
+
+    def z(self, x, y):
+        u, v = (self.cx + x) / PR.ESPACIADO_M, (self.cy + y) / PR.ESPACIADO_M
+        i, j = int(u), int(v)
+        a, b, h = u - i, v - j, self.alt
+        return float(h[j, i] * (1 - a) * (1 - b) + h[j, i + 1] * a * (1 - b) + h[j + 1, i] * (1 - a) * b + h[j + 1, i + 1] * a * b)
+
+    def caja(self, nombre, x, y, giro, esc=1.0, margen=0.0):
+        m = self.med[nombre]
+        a = math.radians(giro)
+        x0, y0, x1, y1 = m["min"][0] * esc - margen, m["min"][1] * esc - margen, m["max"][0] * esc + margen, m["max"][1] * esc + margen
+        return np.array([(x + p * math.cos(a) - q * math.sin(a), y + p * math.sin(a) + q * math.cos(a)) for p, q in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))])
+
+    def libre(self, p, *mapas):
+        q = self.px(p)
+        a, b = q.min(0), q.max(0) + 1
+        if (a < 0).any() or (b >= MASC).any():
+            return False
+        t = np.zeros((b[1] - a[1], b[0] - a[0]), np.uint8)
+        cv2.fillConvexPoly(t, q - a, 1)
+        return not any((m[a[1]:b[1], a[0]:b[0]] & t).any() for m in (mapas or (self.ocupado, self.camino, self.agua)))
+
+    def ocupar(self, p):
+        cv2.fillConvexPoly(self.ocupado, self.px(p), 1)
+
+    def poner(self, nombre, x, y, giro=0.0, esc=1.0, z=None, hundir=0.0):
+        z = self.z(x, y) if z is None else z
+        self.copias.setdefault(nombre, []).append([round(float(v), 3) for v in (x, y, z - hundir, giro % 360, esc)])
+
+    def edificio(self, nombre, x, y, giro, margen=0.4, desnivel=2.0, comprobar=True, esc=1.0):
+        p = self.caja(nombre, x, y, giro, esc, margen)
+        if comprobar and not self.libre(p):
+            return False
+        q = np.vstack([p, p.mean(0)[None], (p + np.roll(p, 1, 0)) / 2])
+        h = [self.z(*s) for s in q]
+        if comprobar and max(h) - min(h) > desnivel:
+            return False
+        self.poner(nombre, x, y, giro, esc, max(h) - 0.22)        # el zocalo tapa el lado bajo
+        self.ocupar(p)
+        return True
+
+    def pequeno(self, nombre, x, y, giro=0.0, esc=1.0, radio=0.5, hundir=0.0, camino=False):
+        p = np.array([(x - radio, y - radio), (x + radio, y - radio), (x + radio, y + radio), (x - radio, y + radio)])
+        if not self.libre(p, *((self.ocupado, self.agua) if camino else (self.ocupado, self.camino, self.agua))):
+            return False
+        self.poner(nombre, x, y, giro, esc, None, hundir)
+        self.ocupar(p)
+        return True
 
 
-def fila(c, x, y, largo, dx, dy, giro, tabla, r_max, hueco=(0.6, 2.2)):
-    """Casas pegadas a una calle: empieza en (x, y), avanza en (dx, dy) y miran hacia 'giro'."""
-    a = math.radians(giro)
-    fx, fy = math.cos(a), math.sin(a)
-    s, n, fallos = 0.5, 0, 0
-    while s < largo - 8 and fallos < 12:
-        nombre = elegir(tabla)
-        m = c.med[nombre]
-        y0, y1 = m["min"][1] / 100, m["max"][1] / 100
-        ancho = y1 - y0
-        if s + ancho > largo:
-            fallos += 1
-            continue
-        # Eje Y local en el mundo = (-sin, cos). Si va en contra del avance, se usa el otro borde
-        signo = 1.0 if (-fy * dx + fx * dy) > 0 else -1.0
-        s0 = s - y0 if signo > 0 else s + y1
-        frente = m["max"][0] / 100 + 0.5
-        px, py = x + dx * s0 - fx * frente, y + dy * s0 - fy * frente
-        if np.hypot(*c.caja(nombre, px, py, giro, 1.0).T).max() < r_max and c.edificio(nombre, px, py, giro, color=color_tejado(px, py), margen=0.0):
-            n += 1
-            # Adornos junto a la fachada
-            if rng.random() < 0.45:
-                q = s + rng.uniform(1.5, max(ancho - 1.5, 2))
-                obj = elegir({"SM_flower_box_01": 3, "SM_box_01": 1, "SM_box_04": 2, "SM_bench_01": 2, "SM_bamboo_box_01": 1})
-                c.poner(obj, x + dx * q + fx * 0.6, y + dy * q + fy * 0.6, giro + 90)
-            s += ancho + rng.uniform(*hueco)
-        else:
-            s += 4.0
-    return n
+def ruido(m, octava=3):
+    r = np.zeros((MASC, MASC), np.float32)
+    for k in range(octava):
+        n = max(2, int(2 * MEDIO / m * 2 ** k)) + 1
+        r += cv2.resize(rng.random((n, n)).astype(np.float32) - 0.5, (MASC, MASC), interpolation=cv2.INTER_CUBIC) * 2 / 2 ** k
+    return r / (2 - 2 ** (1 - octava))
 
 
-def muro(c, x0, y0, x1, y1, esc, cada_torre, huecos=()):
-    """Muralla recta de (x0,y0) a (x1,y1). huecos = [(distancia, ancho)] para las puertas."""
-    L = math.hypot(x1 - x0, y1 - y0)
-    dx, dy, g = (x1 - x0) / L, (y1 - y0) / L, math.degrees(math.atan2(y1 - y0, x1 - x0))
-    tramos, s = [], 0.0
-    for d, w in sorted(huecos):
-        tramos.append((s, d - w / 2))
-        s = d + w / 2
-    tramos.append((s, L))
-    for a, b in tramos:
-        n = max(1, int(round((b - a) / (15.8 * esc))))
-        paso = (b - a) / n
-        for i in range(n):
-            t = a + (i + 0.5) * paso
-            x, y = x0 + dx * t, y0 + dy * t
-            z = max(c.z(x + dx * u * paso / 2, y + dy * u * paso / 2) for u in (-1, 0, 1)) + ALZA
-            c.poner("Muralla", x, y, g, esc, z)
-            c.ocupar(c.caja("Muralla", x, y, g, esc, 0.2))
-        for i in range(0, n + 1):
-            if i % cada_torre == 0 or i == n:
-                t = a + i * paso
-                c.poner("TorreMuralla", x0 + dx * t, y0 + dy * t, g, esc * 1.05)
-                c.ocupar(c.caja("TorreMuralla", x0 + dx * t, y0 + dy * t, g, esc * 1.05))
+def trazar_caminos(c):
+    """Curvas suaves con ondas (mas cuanto mas lejos del centro) y la mascara de losas y tierra."""
+    lineas = {}
+    r = np.hypot(c.X, c.Y)
+    mancha = ruido(26.0)
+    for nombre, (pts, ancho, r_losa, _) in CAMINOS.items():
+        p = curva(pts, 2.0)
+        t = np.gradient(p, axis=0)
+        t /= np.hypot(*t.T)[:, None]
+        s = np.arange(len(p)) * 2.0
+        f = rng.uniform(0, 6, 3)
+        onda = np.sin(s / 17 + f[0]) * 0.5 + np.sin(s / 41 + f[1])
+        extremos = np.minimum(s, s[-1] - s)
+        amp = 3.2 * suave(170, 420, np.hypot(*p.T)) * suave(0, 40, extremos)
+        p = p + np.stack([-t[:, 1], t[:, 0]], 1) * (onda * amp)[:, None]
+        lineas[nombre] = p
+        dentro = p[np.abs(p).max(1) < MEDIO + 30]
+        linea = np.full((MASC, MASC), 255, np.uint8)
+        cv2.polylines(linea, [c.px(dentro)], False, 0, 1)
+        d = cv2.distanceTransform(linea, cv2.DIST_L2, 5) / K
+        medio = ancho / 2
+        w = 1 - suave(medio - 0.35, medio + 0.45, d + 0.55 * mancha * suave(120, 330, r))
+        if r_losa:
+            q = 1 - suave(r_losa - 28, r_losa + 22, r + 22 * mancha)
+            c.losa = np.maximum(c.losa, w * q)
+        c.tierra = np.maximum(c.tierra, w)
+        c.camino |= (d < medio + 0.5).astype(np.uint8)
+    # Plaza, rellano de la pagoda y paseo del estanque
+    x, y, radio, _ = c.t["plaza"]
+    ang = np.arctan2(c.Y - y, c.X - x)
+    plaza = 1 - suave(radio - 7.6, radio - 6.6, np.hypot(c.X - x, c.Y - y) + 1.5 * np.sin(3 * ang + 1))
+    hx, hy, hr, _ = c.t["colina"]
+    alto = 1 - suave(hr - 13.0, hr - 11.5, np.hypot(c.X - hx, c.Y - hy) + 1.5 * mancha)
+    c.losa = np.maximum(c.losa, np.maximum(plaza, alto))
+    c.camino |= (plaza > 0.5).astype(np.uint8)
+    e = c.t["estanque"]
+    a = np.hypot((c.X - e["x"]) / (e["rx"] + 13), (c.Y - e["y"]) / (e["ry"] + 13))
+    paseo = 1 - suave(0.022, 0.034, np.abs(a - 1.0) + 0.004 * mancha)
+    c.tierra = np.maximum(c.tierra, paseo)
+    c.camino |= (paseo > 0.3).astype(np.uint8)
+    return lineas
 
 
-def farolas(c, x0, y0, x1, y1, cada, lado, r_max, malla="SM_lamppost_01", giro_extra=0.0):
-    L = math.hypot(x1 - x0, y1 - y0)
-    dx, dy = (x1 - x0) / L, (y1 - y0) / L
-    g = math.degrees(math.atan2(dy, dx)) + giro_extra
-    for i in range(int(L / cada)):
-        s = (i + 0.5) * cada
-        x, y = x0 + dx * s - dy * lado, y0 + dy * s + dx * lado
-        if math.hypot(x, y) < r_max and c.libre(np.array([(x - .3, y - .3), (x + .3, y - .3), (x + .3, y + .3), (x - .3, y + .3)])):
-            c.poner(malla, x, y, g)
+def santuario(c):
+    """Escalinata, torii, gran pagoda y templo en la colina."""
+    hx, hy, hr, hz = c.t["colina"]
+    largo, sube = ESCALERA
+    x0 = hx - hr - largo + 2.0
+    c.poner("Escalera", x0, hy - 4, 0, 1.0, hz - sube)
+    c.ocupar(np.array([(x0 - 2, hy - 10), (hx - hr + 8, hy - 10), (hx - hr + 8, hy + 2), (x0 - 2, hy + 2)]))
+    c.poner("Torii", x0 - 5, hy - 4, 0, 1.0)
+    c.poner("ToriiChico", hx - hr + 10, hy - 4, 0, 1.25, hz)
+    c.edificio("Pagoda5", hx + 2, hy - 29, 180, 1.0, comprobar=False, esc=1.3)      # 64 m: muy por encima de los cerezos
+    c.edificio("Templo", hx + 22, hy + 14, 180, 1.0, comprobar=False)
+    c.edificio("Almacen", hx - 4, hy + 43, -90, comprobar=False)
+    for k in range(6):
+        for s in (-1, 1):
+            c.pequeno("FarolPiedra", hx - hr + 15 + 7 * k, hy - 4 + s * 4.5, 0, 1.1, camino=True)
+    for k in range(8):
+        for s in (-1, 1):
+            x = x0 + 4 + largo * k / 8
+            c.poner("FarolPiedra", x, hy - 4 + s * 6.6, 0, 1.0, c.z(x, hy - 4 + s * 6.6), 0.1)
+    # La plaza: un cerezo enorme con su banco de piedra, puestos y farolillos
+    c.poner("Cerezo2", -19, -17, 40, 1.12, None, 0.1)
+    c.ocupar(np.array([(-23, -21), (-15, -21), (-15, -13), (-23, -13)]))
+    for k in range(8):
+        a = math.radians(45 * k + 20)
+        c.poner("SM_bench_01", -19 + 4.6 * math.cos(a), -17 + 4.6 * math.sin(a), 45 * k + 110)
+    for k, a in enumerate((62, 78, 94, 148, 164, 196, 246, 262)):      # puestos del mercado, mirando a la plaza
+        q = math.radians(a)
+        n = "Puesto%d" % (k % 2 + 1)
+        x, y = 31.5 * math.cos(q), 31.5 * math.sin(q)
+        if c.libre(c.caja(n, x, y, a + 180, 1.0, 0.3), c.ocupado):
+            c.poner(n, x, y, a + 180)
+            c.ocupar(c.caja(n, x, y, a + 180, 1.0, 0.3))
+    for k in range(12):
+        q = math.radians(30 * k + 15)
+        c.pequeno("Farola" if k % 2 else "FarolPiedra", 36.5 * math.cos(q), 36.5 * math.sin(q), 30 * k + 15, 1.0, 0.3, 0.05, camino=True)
 
 
-def arbol(c, x, y, nombre=None, esc=None, radio=1.2):
-    nombre = nombre or elegir({"SM_tree_01": 2, "SM_tree_02": 1, "SM_tree_04": 3, "SM_tree_03": 1})
-    p = np.array([(x - radio, y - radio), (x + radio, y - radio), (x + radio, y + radio), (x - radio, y + radio)])
-    if not c.libre(p):
-        return False
-    c.poner(nombre, x, y, rng.uniform(0, 360), esc or rng.uniform(0.75, 1.15), hundir=0.1, color=int(rng.random() < 0.72))
-    c.ocupar(p)
-    return True
+def puentes(c, lineas):
+    """Un puente donde cada camino cruza el rio."""
+    for camino, nombre in (("sur", "Puente"), ("puentecillo", "PuenteChico")):
+        p = lineas[camino]
+        d = np.hypot(p[:, None, 0] - c.rio[None, :, 0], p[:, None, 1] - c.rio[None, :, 1])
+        i, j = np.unravel_index(np.argmin(d), d.shape)
+        x, y = (p[i] + c.rio[j, :2]) / 2
+        t = p[min(i + 4, len(p) - 1)] - p[max(i - 4, 0)]
+        g = math.atan2(t[1], t[0])
+        L = c.med[nombre]["max"][0] - 1.0
+        z = max(c.z(x + s * L * math.cos(g), y + s * L * math.sin(g)) for s in (-1, 1))
+        c.poner(nombre, x, y, math.degrees(g), 1.0, max(z, c.rio[j, 2] + 1.0))
+        c.ocupar(c.caja(nombre, x, y, math.degrees(g), 1.0, 0.5))
+        print("  %s en %.0f, %.0f: suelo %.1f, agua %.1f" % (nombre, x, y, z, c.rio[j, 2]))
 
 
-def recinto(c, hx, hy):
-    """Centro: terrazas, gran pagoda, pagodas laterales, templetes y muralla interior. hx, hy = media caja (m)."""
-    c.rect(1, -hx, -hy, hx, hy)
-    mx, my = hx - 14, hy - 14
-    puerta = 1.7
-    for x0, y0, x1, y1 in ((-mx, -my, mx, -my), (mx, -my, mx, my), (mx, my, -mx, my), (-mx, my, -mx, -my)):
-        L = abs(x1 - x0) + abs(y1 - y0)
-        muro(c, x0, y0, x1, y1, 1.15, 3, [(L / 2, 20.0)])
-    for x, y, g in ((mx, 0, 0), (-mx, 0, 180), (0, my, 90), (0, -my, -90)):
-        c.poner("Puerta", x, y, g, puerta)
-        c.ocupar(c.caja("Puerta", x, y, g, puerta))
-    base = max(c.z(x, y) for x in (-80, 0, 80) for y in (-80, 0, 80)) + ALZA
-    c.terrazas = dict(base=round(base, 3), medias=[78.0, 66.0, 55.0], alto=4.0, ancho_escalera=22.0)
-    cima = base + 12.0
-    c.poner("GranPagoda", 0, 0, 0, 2.6, cima + 0.02)
-    c.ocupar(np.array([(-104, -104), (104, -104), (104, 104), (-104, 104)], float) * 0.95)
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            c.edificio("PagodaLado", sx * (mx - 45), sy * (my - 42), 0 if sx < 0 else 180, 1.6, margen=0)
-            c.edificio("Templete", sx * (mx - 45), sy * 60, 0, 1.25, margen=0)
-            c.edificio("Templete", sx * 62, sy * (my - 42), 0, 1.25, margen=0)
-            for x, y in ((sx * 17, sy * (my - 22)), (sx * (mx - 22), sy * 17)):      # estatuas a los lados de las puertas
-                g = -90 * sy if abs(y) > abs(x) else (180 if sx > 0 else 0)
-                c.poner("SM_statue_platform_01", x, y, 0, 1.0)
-                c.poner("SM_statue_01", x, y, g, 1.0, c.z(x, y) + ALZA + 1.08)
-                c.ocupar(np.array([(x - 2.5, y - 2.5), (x + 2.5, y - 2.5), (x + 2.5, y + 2.5), (x - 2.5, y + 2.5)]))
-    for s in np.arange(-mx + 12, mx - 11, 11.0):
-        for sy in (-1, 1):
-            if abs(s) > 16:
-                arbol(c, s, sy * (my - 9))
-    for s in np.arange(-my + 16, my - 15, 11.0):
-        for sx in (-1, 1):
-            if abs(s) > 16:
-                arbol(c, sx * (mx - 9), s)
-    # Jardines de cerezos en las cuatro esquinas
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            for a, b, d, e in ((24, 102, mx - 16, my - 16), (102, 24, mx - 16, 94)):
-                x0, x1 = sorted((sx * a, sx * d))
-                y0, y1 = sorted((sy * b, sy * e))
-                c.rect(2, x0, y0, x1, y1)
-                c.cesped.append([x0, y0, x1, y1])
-                for _ in range(int((x1 - x0) * (y1 - y0) / 38)):
-                    arbol(c, rng.uniform(x0 + 3, x1 - 3), rng.uniform(y0 + 3, y1 - 3), radio=2.3)
-    for d in np.arange(108, max(mx, my) - 12, 12.0):
-        for lado in (-12, 12):
-            for g in range(4):
-                a = math.radians(90 * g)
-                if d < (mx if g % 2 == 0 else my) - 12:
-                    x, y = d * math.cos(a) - lado * math.sin(a), d * math.sin(a) + lado * math.cos(a)
-                    c.poner("SM_flag_banner_01" if int(d / 12) % 2 else "SM_lamppost_01", x, y, 90 * g + 90)
-
-
-def plaza(c, x0, y0, x1, y1, templo):
-    """Plaza con templo de barrio o con mercado."""
-    c.rect(1, x0, y0, x1, y1)
-    mx, my = (x0 + x1) / 2, (y0 + y1) / 2
-    if templo:
-        c.edificio("PagodaLado", mx, my, 90 if rng.random() < .5 else -90, 1.15, margen=1)
-    else:
-        c.edificio("Templete", mx, my, 0, 1.0, margen=2)
-    for x in np.arange(x0 + 5, x1 - 4, 8.0):
-        for y in np.arange(y0 + 5, y1 - 4, 8.5):
-            borde = min(x - x0, x1 - x, y - y0, y1 - y) < 6
-            if borde and rng.random() < 0.55:
-                arbol(c, x, y)
-            elif not borde and not templo and rng.random() < 0.8:
-                g = 90 * rng.integers(4)
-                t = elegir({"SM_market_tent_01": 1, "SM_market_tent_02": 1})
-                p = np.array([(x - 2.6, y - 2.6), (x + 2.6, y - 2.6), (x + 2.6, y + 2.6), (x - 2.6, y + 2.6)])
-                if c.libre(p):
-                    c.poner(t, x, y, g)
-                    c.poner(elegir({"SM_box_01": 1, "SM_box_02": 1, "SM_bamboo_box_01": 1}), x + 2.2, y + 3.2, g)
-                    c.ocupar(p)
-            elif templo:
-                p = np.array([(x - 1.5, y - 1.5), (x + 1.5, y - 1.5), (x + 1.5, y + 1.5), (x - 1.5, y + 1.5)])
-                if c.libre(p):
-                    c.poner("SM_stone_flower_bed_02", x, y)
-                    c.poner("SM_bush_flower_01", x, y, rng.uniform(0, 360), 0.9, c.z(x, y) + ALZA + 0.8)
-                    c.ocupar(p)
-
-
-def parque(c, x0, y0, x1, y1):
-    """Parque: cesped de verdad (sin suelo de ciudad), templete, caminos, cerezos y bambu."""
-    c.rect(2, x0 + 2, y0 + 2, x1 - 2, y1 - 2)
-    mx, my = (x0 + x1) / 2, (y0 + y1) / 2
-    c.cesped += [[a, b, d, e] for a, d in ((x0 + 2, mx - 1.6), (mx + 1.6, x1 - 2)) for b, e in ((y0 + 2, my - 1.6), (my + 1.6, y1 - 2))]
-    capa = c.suelo[:, :, 2].copy()
-    for p in (np.array([(x0, my - 1.6), (x1, my - 1.6), (x1, my + 1.6), (x0, my + 1.6)]),
-              np.array([(mx - 1.6, y0), (mx + 1.6, y0), (mx + 1.6, y1), (mx - 1.6, y1)])):
-        cv2.fillPoly(capa, [c._poli(p)], 0)
-    c.suelo[:, :, 2] = capa
-    c.edificio("Templete", mx, my, 0, 1.0, margen=1)
-    n = int((x1 - x0) * (y1 - y0) / 42)
-    for _ in range(n):
-        x, y = rng.uniform(x0 + 4, x1 - 4), rng.uniform(y0 + 4, y1 - 4)
-        if abs(x - mx) < 3 or abs(y - my) < 3:
-            continue
-        if rng.random() < 0.25:
-            arbol(c, x, y, elegir({"SM_bamboo_01": 1, "SM_bamboo_02": 1, "SM_bamboo_03": 1}), radio=0.9)
-        else:
-            arbol(c, x, y, radio=1.8)
-    for s in np.arange(y0 + 8, y1 - 6, 16):
-        c.poner("SM_bench_01", mx + 2.2, s, 90)
-
-
-def barrios(c):
-    """Cuadricula entre los ejes, desde el recinto hasta la muralla."""
-    def cortes(paso, cada):
-        s, v, i = EJE / 2, [], 0
-        while s < R_MURALLA:
-            v.append((s, s + paso))
-            i += 1
-            s += paso + (AVENIDA if i % cada == 0 else CALLE)
-        return v
-    cols, filas = cortes(FONDO, 4), cortes(LARGO, 2)
-    hx, hy = cols[3][1] + AVENIDA / 2, filas[1][1] + AVENIDA / 2     # recinto: 4 columnas x 2 filas por cuadrante
-    r_in = R_MURALLA - 14
-    # Todo lo de dentro es calle por defecto; las manzanas se quitan despues (patios de tierra)
-    ang = np.linspace(0, 2 * np.pi, 361)[:-1]
-    c.pintar(0, np.stack([np.cos(ang), np.sin(ang)], 1) * (R_MURALLA - 2))
-    manz = []
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            for i, (a0, a1) in enumerate(cols):
-                for j, (b0, b1) in enumerate(filas):
-                    if i < 4 and j < 2:
-                        continue
-                    x0, x1 = sorted((sx * a0, sx * a1))
-                    y0, y1 = sorted((sy * b0, sy * b1))
-                    cerca = math.hypot(a0, b0)
-                    if cerca > r_in - 15:
-                        continue
-                    manz.append((x0, y0, x1, y1, math.hypot(a1, b1), math.hypot((a0 + a1) / 2, (b0 + b1) / 2), i, j))
-    casas = 0
-    recinto(c, hx - AVENIDA / 2, hy - AVENIDA / 2)
-    patio = np.zeros((MASC, MASC), np.uint8)
-    for x0, y0, x1, y1, lejos, r, i, j in manz:
-        entero = lejos < r_in
-        tipo = rng.random()
-        if entero and tipo < 0.065:
-            parque(c, x0, y0, x1, y1)
-            continue
-        if entero and tipo < 0.12:
-            plaza(c, x0, y0, x1, y1, tipo < 0.085)
-            continue
-        cv2.fillPoly(patio, [c._poli(np.array([(x0, y0), (x1, y0), (x1, y1), (x0, y1)]))], 255)
-        tabla = CENTRO if r < 520 else (MEDIO if r < 900 else FUERA)
-        casas += fila(c, x1, y0, y1 - y0, 0, 1, 0, tabla, r_in)
-        casas += fila(c, x0, y0, y1 - y0, 0, 1, 180, tabla, r_in)
-    dentro = np.zeros_like(patio)
-    cv2.circle(dentro, (MASC // 2, MASC // 2), int((r_in - 4) * c.k), 255, -1)
-    c.suelo[:, :, 0][(patio > 0) & (dentro > 0)] = 0
-    # Ejes y avenidas: losas grandes, arboles y farolas
-    R = R_CLARO + 8
-    c.rect(1, -EJE / 2, -R, EJE / 2, R)
-    c.rect(1, -R, -EJE / 2, R, EJE / 2)
-    for g in range(4):
-        a = math.radians(90 * g)
-        ini = (hx if g % 2 == 0 else hy) + 4
-        for d in np.arange(ini, R_MURALLA - 30, 12.0):
-            for lado in (-11.5, 11.5):
-                x, y = d * math.cos(a) - lado * math.sin(a), d * math.sin(a) + lado * math.cos(a)
-                if int(round((d - ini) / 12)) % 3 == 2:
-                    c.poner("SM_lamppost_01", x, y, 90 * g + 90)
-                else:
-                    arbol(c, x, y, "SM_tree_04" if rng.random() < .7 else "SM_tree_01", radio=0.6)
-    for sg in (-1, 1):
-        for k in range(4, len(cols) + 1, 4):
-            if k <= len(cols):
-                x = sg * (cols[k - 1][1] + AVENIDA / 2)
-                y = math.sqrt(max(r_in ** 2 - x * x, 0))
-                if y > 20:
-                    c.rect(1, x - AVENIDA / 2, -y, x + AVENIDA / 2, y)
-                    for d in np.arange(-y + 10, y - 8, 13.0):
-                        if abs(d) > 20:
-                            arbol(c, x, d, "SM_tree_04", radio=0.6) if int(d // 13) % 2 else c.poner("SM_lamppost_01", x, d, 0)
-        for k in range(2, len(filas) + 1, 2):
-            y = sg * (filas[k - 1][1] + AVENIDA / 2)
-            x = math.sqrt(max(r_in ** 2 - y * y, 0))
-            if x > 20:
-                c.rect(1, -x, y - AVENIDA / 2, x, y + AVENIDA / 2)
-                for d in np.arange(-x + 10, x - 8, 13.0):
-                    if abs(d) > 20:
-                        arbol(c, d, y, "SM_tree_04", radio=0.6) if int(d // 13) % 2 else c.poner("SM_lamppost_01", d, y, 90)
-    # Farolas de las calles pequenas
-    for x0, y0, x1, y1, lejos, r, i, j in manz:
-        farolas(c, x1, y0, x1, y1, 28.0, -0.9, r_in, "SM_lamppost_03", 90)
-        farolas(c, x0, y0, x0, y1, 28.0, 0.9, r_in, "SM_lamppost_03", -90)
-    return casas, hx, hy
-
-
-def muralla_exterior(c):
-    esc, n = 1.6, 288
-    hueco = math.degrees(27.0 / R_MURALLA)
-    for k in range(4):
-        a0, a1 = 90 * k + hueco, 90 * (k + 1) - hueco
-        m = n // 4
-        L = R_MURALLA * math.radians(a1 - a0) / m
-        e = L / 15.85
-        for i in range(m):
-            a = math.radians(a0 + (i + 0.5) * (a1 - a0) / m)
-            x, y, g = R_MURALLA * math.cos(a), R_MURALLA * math.sin(a), math.degrees(a) + 90
-            tx, ty = -math.sin(a) * L / 2, math.cos(a) * L / 2
-            c.poner("Muralla", x, y, g, e, max(c.z(x + tx * u, y + ty * u) for u in (-1, 0, 1)) + ALZA, esc_z=esc)
-            c.ocupar(c.caja("Muralla", x, y, g, e, 0.3))
-        for i in range(0, m + 1, 4):
-            a = math.radians(a0 + i * (a1 - a0) / m)
-            x, y = R_MURALLA * math.cos(a), R_MURALLA * math.sin(a)
-            nombre = "Torre" if i % 12 == 0 else "TorreMuralla"
-            ee = 1.0 if nombre == "Torre" else 1.75
-            c.poner(nombre, x, y, math.degrees(a), ee)
-            c.ocupar(c.caja(nombre, x, y, math.degrees(a), ee))
-        a = math.radians(90 * k)
-        x, y = R_MURALLA * math.cos(a), R_MURALLA * math.sin(a)
-        c.poner("PuertaPueblo", x, y, 90 * k, 2.3, min(c.z(x, y), c.z(x - 15 * math.sin(a), y + 15 * math.cos(a)), c.z(x + 15 * math.sin(a), y - 15 * math.cos(a))) + ALZA)
-
-
-def arrabales(c):
-    """Anillos de casas por fuera de la muralla, hasta los arboles."""
-    casas = 0
-    ang = np.linspace(0, 2 * np.pi, 721)[:-1]
-    uni = np.stack([np.cos(ang), np.sin(ang)], 1)
-    caminos = [1211.0, 1253.0, 1295.0, 1337.0, 1377.0]
-    for i, r in enumerate(caminos):
-        capa = c.suelo[:, :, 0].copy()
-        pts = np.round(np.stack(c.px(*(uni * r).T), 1) * 16).astype(np.int32)
-        cv2.polylines(capa, [pts], True, 255, int(round((7.0 if i < 4 else 4.0) * c.k)), cv2.LINE_AA, 4)
-        c.suelo[:, :, 0] = capa
-    radiales = []
-    for k in range(48):
-        a = 2 * math.pi * k / 48
-        if k % 12:
-            p = np.array([(1205, -2.6), (1384, -2.6), (1384, 2.6), (1205, 2.6)])
-            q = np.stack([p[:, 0] * math.cos(a) - p[:, 1] * math.sin(a), p[:, 0] * math.sin(a) + p[:, 1] * math.cos(a)], 1)
-            c.pintar(0, q)
-            radiales.append(q)
-    via = np.zeros_like(c.ocupado)
-    for q in radiales:
-        cv2.fillPoly(via, [c._poli(q)], 1)
-    for g in range(4):
-        a = math.radians(90 * g)
-        p = np.array([(1190, -17), (1400, -17), (1400, 17), (1190, 17)])
-        q = np.stack([p[:, 0] * math.cos(a) - p[:, 1] * math.sin(a), p[:, 0] * math.sin(a) + p[:, 1] * math.cos(a)], 1)
-        cv2.fillPoly(via, [c._poli(q)], 1)
-    c.ocupado |= via
-    for i, r in enumerate(caminos):
-        for hacia in (1, -1):           # casas a los dos lados del camino: por fuera miran hacia dentro y al reves
-            if (i == 0 and hacia < 0) or (i == len(caminos) - 1 and hacia > 0):
-                continue
-            a = 0.0
-            while a < 2 * math.pi:
-                nombre = elegir(ALDEA)
-                m = c.med[nombre]
-                ancho = (m["max"][1] - m["min"][1]) / 100
-                rr = r + hacia * (4.2 + m["max"][0] / 100)
-                da = (ancho + rng.uniform(1.0, 5.0)) / r
-                am = a + da / 2
-                g = math.degrees(am) + (180 if hacia > 0 else 0) + rng.uniform(-4, 4)
-                if c.edificio(nombre, rr * math.cos(am), rr * math.sin(am), g, color=color_tejado(rr * math.cos(am), rr * math.sin(am)), margen=0.2):
-                    casas += 1
-                    a += da
-                else:
-                    a += 3.0 / r
-        for a in np.arange(0, 2 * math.pi, 30.0 / r):
-            x, y = (r + 3.8) * math.cos(a), (r + 3.8) * math.sin(a)
-            if c.libre(np.array([(x - .3, y - .3), (x + .3, y - .3), (x + .3, y + .3), (x - .3, y + .3)])):
-                c.poner("SM_lamppost_03", x, y, math.degrees(a) + 180)
-    c.ocupado &= (1 - via)
-    c.via = via
-    return casas
-
-
-def rellenar(c):
-    """Busca los huecos (ni calle, ni edificio) y los llena: primero casas pequenas, luego arboles, bambu y matas."""
-    yy, xx = np.mgrid[0:MASC, 0:MASC].astype(np.float32)
-    r = np.hypot(xx - MASC / 2, yy - MASC / 2) / c.k
-    del xx, yy
+def casas_de(c, p, ancho, r_max):
+    """Casas a los dos lados de un camino: pegadas en el centro, sueltas hacia fuera."""
+    t = np.gradient(p, axis=0)
+    t /= np.hypot(*t.T)[:, None]
+    L = (len(p) - 1) * 2.0
     total = 0
+    for lado in (-1, 1):
+        s = rng.uniform(6, 16)
+        while s < L - 4:
+            i = min(int(s / 2), len(p) - 1)
+            r = math.hypot(*p[i])
+            if r > r_max:
+                s += 8.0
+                continue
+            tabla, hueco, atras = ((CENTRO, (0.5, 2.2), (0.0, 0.5)) if r < 190 else
+                                   (ENTORNO, (4.0, 14.0), (0.6, 3.5)) if r < 330 else (AFUERAS, (16.0, 46.0), (2.0, 9.0)))
+            nombre = elegir(tabla)
+            m = c.med[nombre]
+            an = m["max"][1] - m["min"][1]
+            k = min(int((s + an / 2) / 2), len(p) - 1)
+            n = np.array((-t[k, 1], t[k, 0])) * lado
+            fuera = ancho / 2 + 0.9 + rng.uniform(*atras)
+            q = p[k] + n * (fuera + m["max"][0])
+            giro = math.degrees(math.atan2(-n[1], -n[0])) + (0 if r < 190 else rng.normal(0, 7))
+            if c.edificio(nombre, q[0], q[1], giro, 0.15 if r < 190 else 0.8):
+                total += 1
+                adornar(c, nombre, q, giro, r)
+                s += an + rng.uniform(*hueco)
+                if r < 190 and rng.random() < 0.22:
+                    s += rng.uniform(5, 8)                        # hueco para un cerezo entre las casas
+            else:
+                s += 3.0
+    return total
 
-    def huecos(rmax):
-        bloque = (c.ocupado > 0) | (c.suelo.max(2) > 100) | (r > rmax)
-        return cv2.distanceTransform((~bloque).astype(np.uint8), cv2.DIST_L2, 5) / c.k
 
-    def cima(d):
-        """Centros de los huecos: maximos locales de la distancia."""
-        m = cv2.dilate(d, np.ones((9, 9), np.uint8))
-        v, u = np.nonzero((d >= m) & (d > 1.0))
-        o = np.argsort(-d[v, u])
-        return u[o], v[o], d[v[o], u[o]]
-    for nombre, radio in (("CasaRoja1", 8.2), ("Paja1", 6.4), ("Paja2", 4.6)):
-        for _ in range(3):
-            d = huecos(R_CLARO - 4)
-            u, v, dd = cima(d)
-            for a, b, q in zip(u, v, dd):
-                if q < radio:
-                    break
-                x, y = a / c.k - R_SUELO, b / c.k - R_SUELO
-                if nombre != "CasaRoja1" and math.hypot(x, y) < 760:     # en el centro no hay chozas: ahi van arboles
+def adornar(c, nombre, q, giro, r):
+    """Tiestos y bancos junto a la fachada; en las afueras, valla, matas y lena."""
+    a = math.radians(giro)
+    m = c.med[nombre]
+    en = lambda u, v: (q[0] + u * math.cos(a) - v * math.sin(a), q[1] + u * math.sin(a) + v * math.cos(a))  # noqa: E731
+    hx, hy = m["max"][0], m["max"][1]
+    if rng.random() < 0.6:
+        obj = elegir({"SM_flower_box_01": 3, "SM_bench_01": 2, "SM_box_04": 1, "SM_bamboo_box_01": 0.6})
+        x, y = en(hx - 0.5, rng.uniform(-0.7, 0.7) * hy)
+        c.poner(obj, x, y, giro + 90, 0.8)
+    if r > 230:
+        for _ in range(int(rng.integers(3, 8))):                  # matas contra las paredes
+            u, v = (rng.uniform(-hx, hx * 0.5), rng.choice((-1, 1)) * (hy + 0.3)) if rng.random() < 0.6 else (-hx - 0.2, rng.uniform(-hy, hy))
+            c.pequeno(elegir({"SM_bush_01": 3, "SM_bush_flower_01": 2, "SM_tree_bush_01": 1}), *en(u, v), rng.uniform(0, 360), rng.uniform(0.6, 1.1), 0.3, 0.1)
+        if rng.random() < 0.7:                                    # valla del huerto, por detras y por un lado
+            g, la = -hx - rng.uniform(4, 8), rng.choice((-1, 1))
+            for v in np.arange(-hy, hy, 4.0):
+                x, y = en(g, v + 2)
+                if c.libre(np.array([en(g - 0.3, v), en(g + 0.3, v), en(g + 0.3, v + 4), en(g - 0.3, v + 4)])):
+                    c.poner("SM_wooden_fence_01", x, y, giro + 90, 1.0, None, 0.05)
+            for u in np.arange(g, -hx + 4, 4.0):
+                x, y = en(u + 2, la * (hy + 2))
+                if c.libre(np.array([en(u, la * (hy + 1.7)), en(u + 4, la * (hy + 1.7)), en(u + 4, la * (hy + 2.3)), en(u, la * (hy + 2.3))])):
+                    c.poner("SM_wooden_fence_01", x, y, giro, 1.0, None, 0.05)
+
+
+def luces(c, lineas):
+    """Farolas en las calles, farolillos en los caminos y faroles de piedra junto al rio y el bosque."""
+    for nombre, (pts, ancho, r_losa, r_max) in CAMINOS.items():
+        p = lineas[nombre]
+        t = np.gradient(p, axis=0)
+        t /= np.hypot(*t.T)[:, None]
+        s, lado = 9.0, 1
+        while s < (len(p) - 1) * 2.0:
+            i = int(s / 2)
+            r = math.hypot(*p[i])
+            if r > 660:
+                break
+            if r < 47:                                             # la plaza tiene las suyas
+                s += 3.0
+                continue
+            n = np.array((-t[i, 1], t[i, 0])) * lado
+            q = p[i] + n * (ancho / 2 - 0.35 if r < 200 else ancho / 2 + 0.5)
+            g = math.degrees(math.atan2(t[i, 1], t[i, 0]))
+            obj = "FarolPiedra" if nombre in ("rio", "ermita", "puentecillo") or r > 420 else ("Farola" if rng.random() < 0.6 else "FarolCalle")
+            c.pequeno(obj, q[0], q[1], g, 1.0, 0.25, 0.05, camino=True)
+            if 50 < r < 200 and nombre != "pagoda" and rng.random() < 0.35:
+                q = p[i] - n * (ancho / 2 - 0.3)
+                c.pequeno("SM_flag_banner_01", q[0], q[1], g + 90, 0.75, 0.25, 0.05, camino=True)
+            s += 15 if r < 200 else 24 if r < 420 else 42
+            lado = -lado
+    # Torii grandes en las calles y fila de torii pequenos en la senda de la ermita
+    for nombre, s in (("norte", 58.0), ("sur", 262.0), ("oeste", 168.0)):
+        p = lineas[nombre]
+        i = int(s / 2)
+        t = p[i + 2] - p[i - 2]
+        c.poner("Torii", p[i][0], p[i][1], math.degrees(math.atan2(t[1], t[0])), 1.15)
+        n = np.array((-t[1], t[0])) / np.hypot(*t) * 4.2
+        for e in (-1, 1):
+            c.ocupar(np.array([p[i] + n * e + w for w in ((-0.9, -0.9), (0.9, -0.9), (0.9, 0.9), (-0.9, 0.9))]))
+    p = lineas["ermita"]
+    for s in np.arange(60, 190, 4.2):
+        i = int(s / 2)
+        t = p[i + 2] - p[i - 2]
+        z = c.z(*p[i])
+        c.poner("ToriiChico", p[i][0], p[i][1], math.degrees(math.atan2(t[1], t[0])), 0.85, z)
+    q = p[-1]
+    g = math.degrees(math.atan2(*(p[-6] - p[-1])[::-1]))
+    c.edificio("Almacen", q[0] - 9 * math.cos(math.radians(g)), q[1] - 9 * math.sin(math.radians(g)), g, comprobar=False)
+
+
+def bosque(c, lineas):
+    """Cerezos gigantes: separados en el centro, tupidos alrededor. Nunca en caminos, casas, rio ni plaza."""
+    bloqueo = cv2.dilate(c.ocupado, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(3.0 * K) | 1,) * 2))
+    bloqueo |= cv2.dilate(c.camino, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(2.4 * K) | 1,) * 2))
+    bloqueo |= cv2.dilate(c.agua, np.ones((int(2 * K) | 1,) * 2, np.uint8))
+    for nombre, margen in (("Pagoda5", 11.0), ("Templo", 8.0), ("Posada", 5.0)):         # la copa no toca los edificios altos
+        for x, y, z, g, e in c.copias.get(nombre, []):
+            cv2.fillConvexPoly(bloqueo, c.px(c.caja(nombre, x, y, g, e, margen)), 1)
+    # Vista abierta desde la plaza a la escalinata y la pagoda
+    hx, hy, hr, _ = c.t["colina"]
+    cv2.fillConvexPoly(bloqueo, c.px(np.array([(20, -24), (hx - hr + 10, hy - 48), (hx - hr + 10, hy + 18), (20, 22)])), 1)
+    largos = [(p[(np.hypot(*p.T) > MEDIO - 20)], CAMINOS[n][1] / 2 + 1.6) for n, p in lineas.items()]
+    largos.append((c.rio[np.hypot(c.rio[:, 0], c.rio[:, 1]) > MEDIO - 20, :2], 9.0))
+    R = 1950.0
+    celda = 6.0
+    rej = {}
+    puestos, n = [], 0
+    cand = rng.uniform(-R, R, (420000, 2))
+    rr = np.hypot(*cand.T)
+    prob = np.where(rr < R_CLARO - 20, 1.0, 0.75 * (1 - suave(R_CLARO - 20, R, rr)) ** 1.5)
+    cand = cand[(rr < R) & (rng.random(len(cand)) < prob)]
+    n_claros = rng.random((60, 60)).astype(np.float32)
+    for x, y in cand:
+        r = math.hypot(x, y)
+        claro = float(cv2.remap(n_claros, np.array([[(x + R) / 2 / R * 58]], np.float32), np.array([[(y + R) / 2 / R * 58]], np.float32), cv2.INTER_LINEAR)[0, 0])
+        sep = 23.0 - 6.5 * float(suave(190, 480, r)) + 9.0 * (claro - 0.4) * float(suave(200, 420, r))   # abierto en el pueblo, con claros en el bosque
+        i, j = int(x // celda), int(y // celda)
+        k = int(sep // celda) + 1
+        if any((x - a) ** 2 + (y - b) ** 2 < sep * sep for u in range(i - k, i + k + 1) for v in range(j - k, j + k + 1) for a, b in rej.get((u, v), ())):
+            continue
+        if max(abs(x), abs(y)) < MEDIO - 2:
+            u, v = c.px(np.array([[x, y]]))[0]
+            if bloqueo[v, u]:
+                continue
+        elif any(len(p) and np.min((p[:, 0] - x) ** 2 + (p[:, 1] - y) ** 2) < m * m for p, m in largos):
+            continue
+        h = [c.z(x + a, y + b) for a, b in ((0, 0), (2, 0), (-2, 0), (0, 2), (0, -2))]
+        if max(h) - min(h) > 2.6:                                  # ni en paredes
+            continue
+        rej.setdefault((i, j), []).append((x, y))
+        esc = float(np.clip(rng.normal(1.0, 0.09), 0.84, 1.2)) * (1.0 - 0.35 * float(suave(R_CLARO, R, r)))
+        c.poner(GRANDES[rng.choice(4, p=(0.3, 0.2, 0.27, 0.23))], x, y, rng.uniform(0, 360), esc, min(h), 0.05)
+        puestos.append((x, y))
+        n += 1
+    # Sotobosque: cerezos jovenes, matas y helechos en grupos, mas junto a los troncos
+    matas = jovenes = 0
+    puestos = np.array(puestos)
+    for x, y in puestos[rng.random(len(puestos)) < 0.6]:
+        r = math.hypot(x, y)
+        for _ in range(int(rng.integers(1, 5 if r < 700 else 3))):
+            a, d = rng.uniform(0, 2 * math.pi), rng.uniform(1.6, 6.5)
+            u, v = x + d * math.cos(a), y + d * math.sin(a)
+            joven = rng.random() < 0.10 and d > 5
+            nombre = "CerezoJoven" if joven else elegir({"SM_bush_01": 4, "SM_bush_flower_01": 2, "SM_bush_flower_02": 1, "SM_tree_bush_01": 1.5})
+            esc = rng.uniform(0.7, 1.15) if joven else rng.uniform(0.7, 1.5)
+            if max(abs(u), abs(v)) < MEDIO - 4:
+                if not c.pequeno(nombre, u, v, rng.uniform(0, 360), esc, 0.9 if joven else 0.6, 0.1):
                     continue
-                if c.edificio(nombre, x, y, 90 * rng.integers(4), color=color_tejado(x, y), margen=0.2):
-                    total += 1
-    arboles = matas = 0
-    for _ in range(3):
-        d = huecos(R_CLARO + 6)
-        u, v, dd = cima(d)
-        for a, b, q in zip(u, v, dd):
-            x, y = a / c.k - R_SUELO, b / c.k - R_SUELO
-            if q > 2.3:
-                arboles += arbol(c, x, y, radio=1.8)
-            elif q > 1.5:
-                arboles += arbol(c, x, y, elegir({"SM_bamboo_01": 1, "SM_bamboo_02": 1, "SM_tree_03": 1, "SM_bamboo_low_01": 2}), radio=1.2)
-    d = huecos(R_CLARO + 6)
-    u, v, dd = cima(d)
-    for a, b, q in zip(u, v, dd):
-        if q > 1.1 and rng.random() < 0.35:
-            x, y = a / c.k - R_SUELO, b / c.k - R_SUELO
-            c.poner(elegir({"SM_bush_01": 2, "SM_bush_flower_01": 2, "SM_tree_bush_01": 1, "SM_box_04": .6, "SM_bamboo_box_01": .3}), x, y, rng.uniform(0, 360))
-            matas += 1
-    d = huecos(R_CLARO)
-    return total, arboles, matas, float(d.max())
+            elif any(len(p) and np.min((p[:, 0] - u) ** 2 + (p[:, 1] - v) ** 2) < (m + 1) ** 2 for p, m in largos):
+                continue
+            else:
+                c.poner(nombre, u, v, rng.uniform(0, 360), esc, None, 0.1)
+            jovenes, matas = jovenes + joven, matas + (not joven)
+    # Rocas en las orillas del rio y del estanque
+    rocas = 0
+    for x, y, w in c.rio[::2]:
+        for _ in range(2):
+            a, d = rng.uniform(0, 2 * math.pi), abs(rng.normal(6.2, 1.5))
+            u, v = x + d * math.cos(a), y + d * math.sin(a)
+            dr = np.hypot(c.rio[:, 0] - u, c.rio[:, 1] - v).min()
+            if 4.2 < dr < 9 and (max(abs(u), abs(v)) > MEDIO - 3 or c.libre(np.array([(u - .5, v - .5), (u + .5, v - .5), (u + .5, v + .5), (u - .5, v + .5)]), c.ocupado, c.camino)):
+                c.poner("ROCA%d" % rng.integers(6), u, v, rng.uniform(0, 360), float(np.clip(np.exp(rng.normal(0.0, 0.45)), 0.4, 2.4)), None, 0.15)
+                rocas += 1
+    e = c.t["estanque"]
+    for a in np.arange(0, 2 * math.pi, 0.055):
+        f = 1.0 + rng.normal(0.02, 0.04)
+        x, y = e["x"] + e["rx"] * f * math.cos(a), e["y"] + e["ry"] * f * math.sin(a)
+        if np.hypot(c.rio[:, 0] - x, c.rio[:, 1] - y).min() > 7 and rng.random() < 0.75:
+            c.poner("ROCA%d" % rng.integers(6), x, y, rng.uniform(0, 360), rng.uniform(0.5, 1.7), None, 0.15)
+            rocas += 1
+    return n, jovenes, matas, rocas, puestos
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--vista", default=os.path.join(RAIZ, "Saved", "Historia", "pagoda", "ciudad.png"))
-    a = ap.parse_args()
-    med = os.path.join(RAIZ, "Saved", "Historia", "pagoda", "medidas.json")
-    if not os.path.exists(med):
-        sys.exit("Faltan las medidas: ejecuta antes Scripts/Python/pagoda_edificios.py en Unreal")
-    with open(med) as f:
+    ruta = os.path.join(VISTA, "medidas.json")
+    if not os.path.exists(ruta):
+        sys.exit("Faltan las medidas: python Scripts/Python/pagoda_modelos.py --guardar")
+    with open(ruta) as f:
         medidas = json.load(f)
-    with open(os.path.join(GEN, "datos_unreal.json"), encoding="utf-8") as f:
-        e1 = next(e for e in json.load(f)["asentamientos"] if e["id"] == "E1")
-    u16 = cv2.imread(os.path.join(GEN, "GranContinente_Alturas_6351x4827.png"), cv2.IMREAD_UNCHANGED)
-    alt = (u16.astype(np.float32) - 32768.0) / 32768.0 * PR.RANGO_M + PR.ALTURA_CENTRO_M
-    c = Ciudad(medidas, alt, e1["rel_cm"][0] / 100.0, e1["rel_cm"][1] / 100.0)
-    casas, hx, hy = barrios(c)
-    muralla_exterior(c)
-    ext = arrabales(c)
-    mas, arboles, matas, hueco = rellenar(c)
-    # Suelo: los mismos vertices que el terreno, para que vaya paralelo a el
-    n = int(R_SUELO / PR.ESPACIADO_M) + 2
-    i0, j0 = int(round(c.cx / PR.ESPACIADO_M)) - n, int(round(c.cy / PR.ESPACIADO_M)) - n
-    trozo = alt[j0:j0 + 2 * n + 1, i0:i0 + 2 * n + 1]
+    with open(os.path.join(A.GEN, "pagoda_terreno.json"), encoding="utf-8") as f:
+        t = json.load(f)
+    c = Pueblo(medidas, A.a_metros(cv2.imread(A.ALTURAS, cv2.IMREAD_UNCHANGED).astype(np.float32)), t)
+    lineas = trazar_caminos(c)
+    santuario(c)
+    puentes(c, lineas)
+    # Posadas: en la plaza y junto al puente
+    for x, y, g in ((-36, 34, -40), (40, -38, 135), (-124, 128, 30), (30, 44, -120)):
+        for k in range(14):
+            f = 1 + 0.06 * k
+            if c.edificio("Posada", x * f, y * f, g, 0.3, 2.6):
+                break
+    casas = {n: casas_de(c, lineas[n], CAMINOS[n][1], CAMINOS[n][3]) for n in CAMINOS if CAMINOS[n][3]}
+    luces(c, lineas)
+    n, jovenes, matas, rocas, troncos = bosque(c, lineas)
+
+    # Suelo: patios de tierra junto a las casas y petalos bajo las copas
+    patio = cv2.GaussianBlur(cv2.dilate(c.ocupado, np.ones((int(1.6 * K) | 1,) * 2, np.uint8)).astype(np.float32), (0, 0), 1.3 * K)
+    c.tierra = np.clip(np.maximum(c.tierra, patio * 0.85), 0, 1)
+    pet = np.zeros((MASC // 4, MASC // 4), np.float32)
+    for x, y in troncos[np.abs(troncos).max(1) < MEDIO + 12]:
+        cv2.circle(pet, (int((x + MEDIO) * K / 4), int((y + MEDIO) * K / 4)), int(8.5 * K / 4), 1.0, -1)
+    pet = cv2.resize(cv2.GaussianBlur(pet, (0, 0), 3.5 * K / 4), (MASC, MASC), interpolation=cv2.INTER_LINEAR)
+    borde = 1 - suave(MEDIO - 45, MEDIO - 8, np.maximum(np.abs(c.X), np.abs(c.Y)))       # al borde de la caja, nada
+    suelo = np.dstack([c.losa * borde, c.tierra * borde, np.clip(pet, 0, 1) * borde])
     os.makedirs(SAL, exist_ok=True)
-    cv2.imwrite(os.path.join(SAL, "T_PagodaSuelo.png"), c.suelo[:, :, ::-1])
+    cv2.imwrite(os.path.join(SAL, "T_PagodaSuelo.png"), (suelo[:, :, ::-1] * 255).round().astype(np.uint8))
+    # Donde no crece cesped: caminos, plaza y casas (1 byte por celda de 0,7 m; 255 = cesped normal)
+    quita = np.clip(1.15 - 1.5 * np.maximum(suelo[:, :, 0], suelo[:, :, 1]), 0, 1)
+    quita[c.agua > 0] = 0
+    quita = cv2.resize(quita, (MASC // 2, MASC // 2), interpolation=cv2.INTER_AREA)
+    with open(os.path.join(RAIZ, "Content", "DatosJuego", "suelo_pagoda.bin"), "wb") as f:
+        f.write(b"HSM1" + struct.pack("<iddd", MASC // 2, (c.cx - MEDIO) * 100, (c.cy - MEDIO) * 100, 2 * MEDIO * 100))
+        f.write((quita * 255).round().astype(np.uint8).tobytes())
     with open(os.path.join(SAL, "pagoda.json"), "w", encoding="utf-8") as f:
-        json.dump(dict(centro_rel_cm=e1["rel_cm"], radio_suelo=R_SUELO, alza=ALZA, copias=c.copias, terrazas=c.terrazas, cesped=c.cesped,
-                       suelo=dict(i0=i0, j0=j0, n=2 * n + 1, paso=PR.ESPACIADO_M, z=[round(float(z), 3) for z in trozo.ravel()])), f, separators=(",", ":"))
-    edif = sum(len(v) for k, v in c.copias.items() if not k.startswith("SM_") and not k.startswith(("Muralla", "TorreMuralla")))
-    print("Casas en barrios %d, arrabales %d, en huecos %d. Edificios en total: %d" % (casas, ext, mas, edif))
-    print("Arboles %d, matas y cajas %d, copias en total %d" % (arboles, matas, sum(map(len, c.copias.values()))))
-    print("Hueco libre mas grande: circulo de %.1f m de radio" % hueco)
-    yy, xx = np.mgrid[0:MASC, 0:MASC]
-    disco = np.hypot(xx - MASC / 2, yy - MASC / 2) < R_CLARO * c.k
-    print("Cubierto: edificios y arboles %.0f %%, calles y plazas %.0f %%" % (100 * (c.ocupado[disco] > 0).mean(), 100 * ((c.suelo[:, :, :2].max(2) > 100) & (c.ocupado == 0))[disco].mean()))
-    if a.vista:
-        im = np.full((MASC, MASC, 3), (70, 110, 140), np.uint8)
-        im[~disco] = (60, 90, 40)
-        im[c.suelo[:, :, 0] > 100] = (150, 150, 150)
-        im[c.suelo[:, :, 1] > 100] = (190, 200, 205)
-        im[c.suelo[:, :, 2] > 100] = (70, 160, 80)
-        col = [(120, 110, 60), (130, 70, 40), (90, 140, 50), (50, 70, 190)]
-        for k, v in c.copias.items():
-            nombre, tono = k.split("|")
-            for x, y, z, g, e, ez in v:
-                if nombre in c.med:
-                    q = c._poli(c.caja(nombre, x, y, g, e))
-                    cc = (50, 190, 230) if nombre.startswith("Paja") else (60, 60, 200) if nombre.startswith(("Mur", "Torre", "Puer")) else (60, 170, 60) if nombre in ("GranPagoda", "PagodaLado", "Templete") else col[int(tono)]
-                    cv2.fillConvexPoly(im, q, cc)
-                    cv2.polylines(im, [q], True, (20, 20, 20), 1)
-                elif "tree" in nombre or "bamboo_0" in nombre:
-                    u, w = c.px(x, y)
-                    cv2.circle(im, (int(u), int(w)), int(2.6 * c.k), (190, 150, 240) if tono == "1" else (60, 130, 60), -1)
-        os.makedirs(os.path.dirname(a.vista), exist_ok=True)
-        cv2.imwrite(a.vista, im)
+        json.dump(dict(centro_rel_cm=[c.cx * 100, c.cy * 100], medio=MEDIO, copias=c.copias, rio=t["rio"], estanque=t["estanque"],
+                       comprobar=[[x, y, round(c.z(x, y), 3)] for x, y in rng.uniform(-1200, 1200, (40, 2)).round(1).tolist()]), f, separators=(",", ":"))
+    print("Casas: %d %s, posadas %d" % (sum(casas.values()), casas, len(c.copias.get("Posada", []))))
+    print("Cerezos gigantes %d, jovenes %d, matas %d, rocas %d. Copias en total %d" % (n, jovenes, matas, rocas, sum(map(len, c.copias.values()))))
+
+    im = np.full((MASC, MASC, 3), (70, 120, 80), np.float32)
+    for w, col in ((suelo[:, :, 1], (95, 140, 175)), (suelo[:, :, 0], (205, 205, 205))):
+        im = im * (1 - w[..., None]) + np.array(col, np.float32) * w[..., None]
+    im = im.astype(np.uint8)
+    im[c.agua > 0] = (190, 130, 60)
+    copa = im.copy()
+    for x, y in troncos[np.abs(troncos).max(1) < MEDIO]:
+        cv2.circle(copa, tuple(int(q) for q in c.px(np.array([[x, y]]))[0]), int(8 * K), (200, 160, 245), -1)
+    im = cv2.addWeighted(im, 0.6, copa, 0.4, 0)
+    for nombre, v in c.copias.items():
+        if nombre in c.med and "Cerezo" not in nombre:
+            col = (40, 40, 210) if nombre in ("Pagoda5", "Templo", "Torii", "ToriiChico", "Puente", "PuenteChico") else (60, 60, 90) if nombre.startswith("Mach") else (70, 110, 160)
+            for x, y, z, g, e in v:
+                if max(abs(x), abs(y)) < MEDIO:
+                    cv2.fillConvexPoly(im, c.px(c.caja(nombre, x, y, g, e)), col)
+    cv2.imwrite(os.path.join(VISTA, "ciudad.png"), cv2.resize(im, (1600, 1600), interpolation=cv2.INTER_AREA))
 
 
 if __name__ == "__main__":

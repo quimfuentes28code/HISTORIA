@@ -30,6 +30,7 @@ void ADispersorSuelo::BeginPlay()
 		SetActorTickEnabled(false);
 		return;
 	}
+	CargarMascara();
 	for (int32 i = 0; i < Datos->Variedades.Num(); ++i)
 	{
 		const FVariedadDispersa& V = Datos->Variedades[i];
@@ -63,6 +64,44 @@ bool ADispersorSuelo::CargarCapas()
 	}
 	Capas.Append(Bytes.GetData() + 16, int32(Esperado - 16));
 	return true;
+}
+
+void ADispersorSuelo::CargarMascara()
+{
+	// "HSM1", lado (int32), x, y y tamano en cm desde la esquina del mapa (double), y un byte por celda
+	TArray<uint8> Bytes;
+	const FString Ruta = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("DatosJuego/suelo_pagoda.bin"));
+	if (!FFileHelper::LoadFileToArray(Bytes, *Ruta, FILEREAD_Silent) || Bytes.Num() < 32 || FMemory::Memcmp(Bytes.GetData(), "HSM1", 4) != 0)
+	{
+		return;
+	}
+	int32 Lado = 0;
+	double Caja[3];
+	FMemory::Memcpy(&Lado, Bytes.GetData() + 4, 4);
+	FMemory::Memcpy(Caja, Bytes.GetData() + 8, 24);
+	if (Lado <= 0 || Lado > 16384 || Caja[2] <= 0.0 || int64(Bytes.Num()) < 32 + int64(Lado) * Lado)
+	{
+		return;
+	}
+	Mascara.Append(Bytes.GetData() + 32, Lado * Lado);
+	LadoMascara = Lado;
+	OrigenMascara = FVector2D(Datos->Esquina.X + Caja[0], Datos->Esquina.Y + Caja[1]);
+	TamanoMascara = Caja[2];
+}
+
+float ADispersorSuelo::MascaraEn(double X, double Y) const
+{
+	if (LadoMascara <= 0)
+	{
+		return 1.0f;
+	}
+	const int32 I = FMath::FloorToInt32((X - OrigenMascara.X) / TamanoMascara * LadoMascara);
+	const int32 J = FMath::FloorToInt32((Y - OrigenMascara.Y) / TamanoMascara * LadoMascara);
+	if (I < 0 || J < 0 || I >= LadoMascara || J >= LadoMascara)
+	{
+		return 1.0f;
+	}
+	return Mascara[J * LadoMascara + I] / 255.0f;
 }
 
 FVector4 ADispersorSuelo::PesosEn(double X, double Y) const
@@ -279,7 +318,7 @@ void ADispersorSuelo::CrearTrozo(int32 Grupo, const FIntPoint& Celda)
 		{
 			const double X = X0 + Azar.FRand() * T;
 			const double Y = Y0 + Azar.FRand() * T;
-			const float Peso = FMath::Clamp(float(Dot4(PesosEn(X, Y), V.Capas)), 0.0f, 1.0f);
+			const float Peso = FMath::Clamp(float(Dot4(PesosEn(X, Y), V.Capas)), 0.0f, 1.0f) * MascaraEn(X, Y);
 			const float Tirada = Azar.FRand();
 			const float Escala = Azar.FRandRange(V.EscalaMin, V.EscalaMax);
 			const float Giro = Azar.FRandRange(0.0f, 360.0f);

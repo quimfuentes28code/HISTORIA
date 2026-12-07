@@ -3,7 +3,6 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
-#include "Materials/MaterialInterface.h"
 
 ACiudadSector::ACiudadSector()
 {
@@ -14,7 +13,7 @@ ACiudadSector::ACiudadSector()
 }
 
 void ACiudadSector::AnadirCopias(UStaticMesh* Malla, const TArray<FTransform>& Transformaciones, float DistanciaFin,
-	bool bColision, bool bSombra, const TMap<UMaterialInterface*, UMaterialInterface*>& Cambios)
+	bool bColision, bool bSombra, bool bViento)
 {
 	if (!Malla || Transformaciones.Num() == 0)
 	{
@@ -26,13 +25,7 @@ void ACiudadSector::AnadirCopias(UStaticMesh* Malla, const TArray<FTransform>& T
 	Ism->SetMobility(EComponentMobility::Static);
 	Ism->SetupAttachment(Raiz);
 	Ism->SetStaticMesh(Malla);
-	for (int32 i = 0; i < Malla->GetStaticMaterials().Num(); ++i)
-	{
-		if (UMaterialInterface* const* Nuevo = Cambios.Find(Malla->GetMaterial(i)))
-		{
-			Ism->SetMaterial(i, *Nuevo);
-		}
-	}
+	Ism->SetEvaluateWorldPositionOffset(bViento);
 	if (bColision)
 	{
 		Ism->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);

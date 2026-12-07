@@ -3,6 +3,17 @@
 Cada vez que se sube un cambio a GitHub se añade aquí una versión nueva, arriba del todo, con lo que cambia para quien juega.
 La más reciente va primero. Entre paréntesis, el código del commit en GitHub.
 
+## Versión 0.20 · 7 de diciembre de 2026
+**La Ciudad de la pagoda, rehecha dentro de un bosque de cerezos gigantes**
+- Arreglado: los árboles y plantas de la ciudad flotaban y giraban sin parar.
+- La ciudad es ahora un pueblo japonés integrado en el bosque: unas 440 casas de madera junto a caminos curvos, en vez de 13.400 edificios en cuadrícula. Ya no hay muralla y en las casas no se puede entrar.
+- El centro tiene calles de losas, farolillos, torii y una plaza con mercado. Hacia las afueras, caminos de tierra y casas sueltas.
+- Unos 18.000 cerezos de más de 20 m, con las copas por encima de las casas, y pétalos cayendo.
+- La pagoda (64 m) y el templo están en una colina, al final de una escalinata.
+- El terreno ya no es plano: las montañas del este bajan poco a poco hasta el pueblo y la tundra. De ellas baja un río con puentes que acaba en un estanque donde se puede nadar.
+- Rendimiento: unos 86 fps en la calle principal, 73 en el bosque y 65 junto al río y volando.
+- **En el otro PC:** pide a Claude "actualiza los archivos del juego" con Unreal cerrado. Vuelve a construir el pueblo (unos 20 minutos).
+
 ## Versión 0.19 · 7 de diciembre de 2026
 **Ciudad de la pagoda e instalación de todos los add-ons**
 - Primera ciudad construida: la Ciudad de la pagoda llena todo el claro, hasta los primeros árboles. Desde el aire ya no se ve descampado.

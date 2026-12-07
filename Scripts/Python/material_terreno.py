@@ -10,6 +10,8 @@
       (para que no se vea la repeticion) y con el color de cada zona (T_GranContinente_ColorBiomas).
 - Variantes por bioma (json "variantes"): dentro de una capa, en ciertos biomas se usa otra textura
   (hierba seca en la sabana, agujas de pino en el pinar...). Cuanto, lo dicen T_Capas_D/E/F.png.
+- Ciudad de la pagoda (E1): losas, caminos de tierra y petalos caidos pintados en el propio terreno, segun la mascara
+  generado/ciudades/T_PagodaSuelo.png (Tools/ciudad_pagoda_plano.py). {"solo_mascara": true} solo reimporta esa mascara.
 - Instancia MI_TerrenoCapas con la esquina real del landscape, asignada al landscape si hay uno abierto.
 
 Argumentos (JSON, opcionales): {"asignar": false} no toca el landscape; {"reimportar": true} vuelve a importar las texturas.
@@ -90,6 +92,27 @@ class Grafo:
         e.set_editor_property("constant", unreal.LinearColor(v[0], v[1], v[2], 1.0))
         return e
 
+    def constante2(self, v):
+        e = self.nodo(unreal.MaterialExpressionConstant2Vector)
+        e.set_editor_property("r", float(v[0]))
+        e.set_editor_property("g", float(v[1]))
+        return e
+
+    def codigo(self, texto, salida, **entradas):
+        ent = []
+        for k in entradas:
+            ci = unreal.CustomInput()
+            ci.set_editor_property("input_name", k)
+            ent.append(ci)
+        e = self.nodo(unreal.MaterialExpressionCustom)
+        e.set_editor_property("inputs", ent)
+        e.set_editor_property("output_type", getattr(unreal.CustomMaterialOutputType, "CMOT_FLOAT%d" % salida))
+        e.set_editor_property("code", texto)
+        for k, (n, pin) in entradas.items():
+            if not MEL.connect_material_expressions(n, pin, e, k):
+                raise RuntimeError("No se pudo conectar " + k)
+        return e
+
     def escalar(self, nombre, v):
         e = self.nodo(unreal.MaterialExpressionScalarParameter)
         e.set_editor_property("parameter_name", nombre)
@@ -152,7 +175,7 @@ class Grafo:
         return self.saturar(self.div(self.resta(x, self.constante(a), pin), self.constante(b - a)))
 
 
-def crear_material(cfg, texturas, pesos, color_biomas, tam_cm, lg=None, variantes=None, lava=None):
+def crear_material(cfg, texturas, pesos, color_biomas, tam_cm, lg=None, variantes=None, lava=None, pueblo=None):
     ruta = BASE + "/Materiales/M_TerrenoCapas"
     # Se borra y se crea de nuevo: delete_all_material_expressions deja el nodo del cesped
     # y con dos nodos de cesped el material no compila (el suelo sale a cuadros).
@@ -319,6 +342,29 @@ def crear_material(cfg, texturas, pesos, color_biomas, tam_cm, lg=None, variante
         costra = g.constante3((0.025, 0.02, 0.018))
         final = g.lerp(final, costra, g.rampa(m_lava, 0.08, 0.3))
         rugosidad = g.lerp(rugosidad, g.constante(0.55), g.rampa(m_lava, 0.08, 0.3))
+    # Ciudad de la pagoda: losas en el centro, caminos de tierra y petalos caidos bajo los cerezos
+    if pueblo:
+        uv_l = g.div(g.resta(pos_xy, g.suma(esq, g.constante2(pueblo["esquina_cm"]))), g.constante(pueblo["lado_cm"]))
+        t_m = g.textura(pueblo["mascara"], uv_l, LINEAL)
+        t_m.set_editor_property("sampler_source", unreal.SamplerSourceMode.SSM_CLAMP_WORLD_GROUP_SETTINGS)
+        # Las losas van alineadas con la calle principal (30 grados)
+        giro = g.codigo("float2 q = P * %.3f; return float2(q.x * 0.866 + q.y * 0.5, -q.x * 0.5 + q.y * 0.866);" % (pueblo["lado_cm"] / 300.0), 2, P=(uv_l, ""))
+        uv_t = g.div(pos_xy, g.constante(700.0))
+        l_c, l_n = g.textura(pueblo["losa"][0], giro, COLOR), g.textura(pueblo["losa"][1], giro, NORMAL)
+        t_c, t_n = g.textura(pueblo["tierra"][0], uv_t, COLOR), g.textura(pueblo["tierra"][1], uv_t, NORMAL)
+        t_p = g.textura(pueblo["petalos"], g.div(pos_xy, g.constante(240.0)), COLOR)
+        pesos_p = g.codigo("""
+float l = dot(C, 0.333);
+float losa = smoothstep(0.38, 0.62, M.r + (l - 0.28) * 0.5);
+float tierra = smoothstep(0.25, 0.75, M.g + (0.18 - dot(T, 0.333)) * 1.2);
+return float3(losa, tierra, saturate(A * smoothstep(0.1, 0.9, M.b) * 0.9));
+""", 3, C=(l_c, "RGB"), T=(t_c, "RGB"), M=(t_m, "RGB"), A=(t_p, "A"))
+        final = g.codigo("""
+float3 c = lerp(F, T * float3(1.02, 0.90, 0.95), W.y);
+c = lerp(c, lerp(dot(L, 0.333), L, 0.7) * 0.78, W.x);
+return lerp(c, P * P * 0.9, W.z);
+""", 3, F=(final, ""), T=(t_c, "RGB"), L=(l_c, "RGB"), P=(t_p, "RGB"), W=(pesos_p, ""))
+        normal = g.codigo("float3 n = lerp(N, T, W.y); return lerp(n, L, W.x);", 3, N=(normal, ""), T=(t_n, "RGB"), L=(l_n, "RGB"), W=(pesos_p, ""))
     MEL.connect_material_property(final, "", unreal.MaterialProperty.MP_BASE_COLOR)
 
     # Flores y piedras: flores en la hierba; piedras donde la textura tiene roca (hierba rocosa, roca, roca roja)
@@ -440,11 +486,42 @@ def crear_tipos_suelo():
     return tipos
 
 
+def losas():
+    ph = os.path.join(RAIZ, "SourceAssets", "PolyHaven", "rock_tile_floor", "textures", "rock_tile_floor")
+    return (importar(ph + "_diff_2k.jpg", CARPETA_SUELOS, "T_rock_tile_floor_diff", True),
+            importar(ph + "_nor_gl_2k.jpg", CARPETA_SUELOS, "T_rock_tile_floor_nor", False, normal=True))
+
+
+def suelo_pueblo():
+    """Mascara y texturas de la Ciudad de la pagoda (None si falta la mascara y tampoco esta importada)."""
+    carpeta, nombre = BASE + "/Texturas", "T_PagodaSuelo"
+    png = os.path.join(GEN, "ciudades", nombre + ".png")
+    if not os.path.exists(png) and not EAL.does_asset_exist(carpeta + "/" + nombre):
+        hc.informar("Aviso: sin suelo de la Ciudad de la pagoda (falta python Tools/ciudad_pagoda_plano.py)")
+        return None
+    masc = importar(png, carpeta, nombre, False, clamp=True, forzar=os.path.exists(png))
+    with open(os.path.join(GEN, "pagoda_terreno.json"), encoding="utf-8") as f:
+        c = json.load(f)["centro_m"]
+    medio = 720.0                                              # MEDIO de Tools/ciudad_pagoda_plano.py
+    r = dict(mascara=masc, esquina_cm=[(v - medio) * 100.0 for v in c], lado_cm=medio * 200.0)
+    r["losa"] = losas()
+    r["tierra"] = tuple(EAL.load_asset(CARPETA_SUELOS + "/T_coast_sand_01_" + s) for s in ("diff", "nor"))
+    r["petalos"] = importar(os.path.join(RAIZ, "SourceAssets", "Pagoda", "T_PetalosSuelo.png"), carpeta, "T_PetalosSuelo", True)
+    return r
+
+
 def g_val(nombre, v):
     return v
 
 
 def main():
+    if hc.argumentos().get("solo_losas"):          # no van en Git: cada PC las importa (PrepararCiudades.ps1)
+        losas()
+        return
+    if hc.argumentos().get("solo_mascara"):
+        suelo_pueblo()
+        hc.informar("Mascara del suelo de la Ciudad de la pagoda actualizada")
+        return
     with open(os.path.join(RAIZ, "SourceAssets", "GranContinente", "texturas_terreno.json"), encoding="utf-8") as f:
         cfg = json.load(f)
     with open(os.path.join(GEN, "datos_unreal.json"), encoding="utf-8") as f:
@@ -501,7 +578,7 @@ def main():
         letra = "DEFGH"[n_var // 3]
         if letra in t_frac:
             lava = (t_frac[letra], CANALES[n_var % 3])
-    mat = crear_material(cfg, texturas, pesos, color_biomas, datos["landscape"]["tamano_cm"], lg, variantes, lava)
+    mat = crear_material(cfg, texturas, pesos, color_biomas, datos["landscape"]["tamano_cm"], lg, variantes, lava, suelo_pueblo())
 
     ruta_mi = BASE + "/Materiales/MI_TerrenoCapas"
     mi = EAL.load_asset(ruta_mi) if EAL.does_asset_exist(ruta_mi) else HERR.create_asset(

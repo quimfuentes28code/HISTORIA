@@ -5,7 +5,6 @@
 #include "CiudadSector.generated.h"
 
 class UInstancedStaticMeshComponent;
-class UMaterialInterface;
 class UStaticMesh;
 
 /**
@@ -22,11 +21,12 @@ public:
 
 	/**
 	 * Anade copias de una malla. DistanciaFin: hasta donde se ven, en cm (0 = siempre; para adornos pequenos, 30000 o asi).
-	 * Cambios: material original -> material nuevo (por ejemplo, otro color de tejado).
+	 * bViento: deja que el material mueva la malla. Falso con las plantas de packs: su viento usa el centro del objeto y
+	 * en las copias ese centro no es el de cada planta, asi que flotan y giran.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Historia|Ciudad")
 	void AnadirCopias(UStaticMesh* Malla, const TArray<FTransform>& Transformaciones, float DistanciaFin, bool bColision,
-		bool bSombra, const TMap<UMaterialInterface*, UMaterialInterface*>& Cambios);
+		bool bSombra, bool bViento);
 
 	/** Numero total de copias. */
 	UFUNCTION(BlueprintCallable, Category = "Historia|Ciudad")

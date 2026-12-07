@@ -72,6 +72,15 @@ private:
 	void CrearTrozo(int32 Grupo, const FIntPoint& Celda);
 	void BorrarTrozo(FTrozo& Trozo);
 
+	/** Mascara fina de la Ciudad de la pagoda (opcional): sin cesped en caminos, casas ni agua. */
+	void CargarMascara();
+	float MascaraEn(double X, double Y) const;
+
+	TArray<uint8> Mascara;
+	int32 LadoMascara = 0;
+	FVector2D OrigenMascara = FVector2D::ZeroVector;
+	double TamanoMascara = 1.0;
+
 	TArray<uint8> Capas;
 	int32 AnchoCapas = 0;
 	int32 AltoCapas = 0;

@@ -298,3 +298,4 @@ SourceAssets/GranContinente/generado/vistas/
 # Copias intermedias de Tools/repaso_terreno.py (30 MB cada una; la "sin repaso" es el mapa de alturas del commit e04ad08)
 SourceAssets/GranContinente/generado/GranContinente_Alturas_sin_repaso_*.png
 SourceAssets/GranContinente/generado/GranContinente_Alturas_sin_cauces_*.png
+SourceAssets/GranContinente/generado/GranContinente_Alturas_sin_pagoda_*.png
