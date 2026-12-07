@@ -3,6 +3,14 @@
 Cada vez que se sube un cambio a GitHub se añade aquí una versión nueva, arriba del todo, con lo que cambia para quien juega.
 La más reciente va primero. Entre paréntesis, el código del commit en GitHub.
 
+## Versión 0.18 · 7 de diciembre de 2026
+**Primeras granjas en la Aldea agrícola del bosque (este)**
+- Prueba para empezar a colocar estructuras: 3 granjas en la Aldea agrícola del bosque (asentamiento E5, unos 13 km al este del inicio). Más adelante aquí se hará el pueblo de verdad.
+- Cada granja tiene casa, cobertizo, cercado con valla y puerta, leña, troncos, barriles, cubo, cajas, carretilla, mesas y tablas. Todo apoyado en el suelo, sin nada flotando ni enterrado (probado por Eric).
+- Para ir rápido en el juego: tecla º, `EnableCheats`, y luego `BugItGo 838520 627005 16500`.
+- Se coloca y se puede rehacer con `Scripts/Python/colocar_granja.py` (etiqueta `Granja_Este`, carpeta `Granja/AldeaAgricola` del Outliner).
+- **En el otro PC:** usa 3 packs de Fab que ahora son obligatorios: Modular Rural Cabins, Free Medieval German Half-Timbered House (Low Poly) y Wooden House 3D Asset (ver `Tools/assets_fab.json`). Sin ellos, las granjas no se ven.
+
 ## Versión 0.17 · 7 de diciembre de 2026
 **Los 48 packs de Fab, listos para empezar las ciudades**
 - En el juego todavía no cambia nada: los packs están instalados en el PC de Quim, pero aún no se ha colocado ni probado ninguno en el mapa.
