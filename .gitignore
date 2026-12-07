@@ -39,8 +39,126 @@ Content/StylizedEnvironment/
 Content/Modular_Rural_Cabin/
 Content/GwolnaegagsaComplex/
 Content/KimMyeonggwanHouse/
+Content/Fantastic_Village_Pack/
+Content/Asian_Village/
+Content/Stylized_Egypt/
+Content/AnimalVarietyPack/
+Content/ToyWorkshop/
+Content/Desert_Castle/
+Content/LogCabins/
+Content/JapaneseStreet/
+Content/__ExternalActors__/JapaneseStreet/
+Content/__ExternalObjects__/JapaneseStreet/
+Content/AfricanAnimalsPack/
+Content/Farm_House/
+Content/BarnHouse/
+Content/Viking_Village_Pack/
+Content/Polygon-MedievalCamp/
+Content/StylizedProvencal/
+Content/Nimikko_WesternTown/
+Content/OldWest/
+Content/QuadrapedCreatures/
+Content/FourEvilDragonsPBR/
+Content/BattleWizardPBR/
+Content/EnclosKit/
+Content/PK_Equestrian/
+Content/Realistic_Cow/
+Content/German_Shepherd_3D_Model/
+Content/Arapaima_Gigas/
+Content/__ExternalActors__/Arapaima_Gigas/
+Content/__ExternalObjects__/Arapaima_Gigas/
+Content/EgyptStatue/
+Content/FantasyRuins/
+Content/Gothic_Environment/
+Content/EnchantedPotionRoom/
+Content/Blacksmith_Setup/
+Content/Scene_OldMine/
+Content/SoulCave/
+Content/Free_Spells/
+Content/__ExternalActors__/Free_Spells/
+Content/__ExternalObjects__/Free_Spells/
+Content/EDO_CITIZEN_X/
+Content/DEMO/
+# Actor suelto que trae Toy Maker's Workshop
+Content/__ExternalActors__/FirstPerson/
+# ElderBoom Hollow
+Content/ElderboomVillage/
+# Faymere River Village
+Content/FaymereVillage/
+# Medieval Banquet
+Content/Scene_Banquet/
+Content/__ExternalActors__/Scene_Banquet/
+# Bazaar
+Content/Scene_Bazaar_Vol1/
+Content/__ExternalActors__/Scene_Bazaar_Vol1/
+# Goddess Temple Megascans Sample
+/Content/Blueprints/
+/Content/Cinematics/
+/Content/CustomAssets/
+/Content/FX/
+/Content/HDRI/
+/Content/Maps/
+/Content/Masters/
+# Dark Ruins Megascans Sample
+/Content/AssetZoo/
+/Content/Effects/
+/Content/Geometry/
+/Content/Lighting/
+/Content/MS/
+/Content/Main.umap
+/Content/Main_HLODLayer_Instanced.uasset
+/Content/Main_HLODLayer_Merged.uasset
+/Content/Materials/
+/Content/PLBPs/
+/Content/Previewer/
+/Content/Sequences/
+/Content/Smart/
+/Content/Splash/
+/Content/StarterContent/
+/Content/Textures/
+/Content/ThirdPerson/
+/Content/__ExternalActors__/Main/
+/Content/__ExternalActors__/Maps/
+/Content/__ExternalActors__/PLBPs/
+/Content/__ExternalObjects__/Main/
+/Content/__ExternalObjects__/Maps/
+/Content/__ExternalObjects__/PLBPs/
+# Factory Environment Collection
+/Content/Audio/Cue_AssemblyLine.uasset
+/Content/Audio/Cue_CrashZone.uasset
+/Content/Audio/Cue_Drone.uasset
+/Content/Audio/Cue_MainAmbient.uasset
+/Content/Audio/Cue_Office.uasset
+/Content/Audio/Cue_Reservoir.uasset
+/Content/Audio/Cue_Shower.uasset
+/Content/Audio/Cue_Storage.uasset
+/Content/Audio/Cue_Ventilation.uasset
+/Content/Audio/S_AssemblyLine.uasset
+/Content/Audio/S_Car_crash.uasset
+/Content/Audio/S_CrashZone.uasset
+/Content/Audio/S_Drone.uasset
+/Content/Audio/S_LightSwitch.uasset
+/Content/Audio/S_MainAmbient.uasset
+/Content/Audio/S_Motorized.uasset
+/Content/Audio/S_Office.uasset
+/Content/Audio/S_Reservoir.uasset
+/Content/Audio/S_Shower.uasset
+/Content/Audio/S_Storage.uasset
+/Content/Audio/S_Ventilation.uasset
+/Content/Audio/S_Welding.uasset
+/Content/Meshes/
+# Modular Fantasy Castle
+Content/ModularFantasyCastle/
+# Smuggler's Cove Asset Pack
+Content/Smugglers_cove/
+# Yun Seon-do Garden: Seyeonjeong
+Content/YunseondoGarden/
 # Miniatura que Fab deja suelta en la raiz al anadir StylizedEnvironment
 /StylizedEnvironment.png
+# Archivos sueltos que dejan Stylized Provencal y Animal Enclosures
+/SylizedProvencal.png
+/ModularFantasyCastle.png
+/README.txt
 
 # --- Descargas temporales de assets (se guardan en SourceAssets/ solo si se usan) ---
 Descargas/

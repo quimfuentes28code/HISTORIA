@@ -1,7 +1,29 @@
 # Packs gratis de Fab para el mapa, por biomas
 
 Revisado el **7 de diciembre de 2026** en la ficha de cada pack en fab.com: todos salían a **0 €** ese día.
-Todavía **no hay ninguno añadido** al proyecto. Se añaden con vuestra cuenta de Epic.
+**Ya añadidos en el PC de Quim** (7 de diciembre, los 48). El compañero tiene que añadirlos en su PC: no van en GitHub.
+
+- FANTASTIC - Village Pack, Stylized Eastern Village, Stylized Egypt, Animal Variety Pack, Toy Maker's Workshop, Modular Rural Cabins;
+- Stylized Japanese Street, African Animals Pack, Stylized Farm House Kitbash, Medieval Farm Barn, Viking Village, POLY - Medieval Camp;
+- Stylized Fantasy Provencal, Wild West Town, Old West VOL. 6 - Town and Industrial, Quadruped Fantasy Creatures, Dragon for Boss Monster: PBR, Wizard for Battle: PBR;
+- FREE Animal Enclosures Pack, FREE Farm Paths and Stone Walls Kit, Low Poly Cow, German Shepherd 3D Dog, Arapaima Gigas, Egypt Statues (muestra);
+- Fantasy Desert Ruins (muestra), Dark Fantasy Gothic (muestra), EnchantedPotionRoom Free, Medieval Blacksmith Set, Old Mine, Soul: Cave;
+- [18] Free Spells Niagara, EDO_CITIZEN_X, Megaplants: Giant Bamboo, Megaplants: Common Bulrush, Desert Castle, Medieval Log Cabins;
+- los dos faros: Lighthouse (DylanHayes) y Lighthouse #SketchfabWeeklyChallenge;
+- ElderBoom Hollow, Faymere River Village, Medieval Banquet, Bazaar, Goddess Temple, Dark Ruins, Factory Environment Collection, Modular Fantasy Castle, Smuggler's Cove, Yun Seon-do Garden.
+
+Todavía no se ha probado ninguno en el mapa. Los que no son para Unreal 5.8 hay que mirarlos antes de usarlos.
+
+**Proyectos completos**: Stylized Japanese Street, FREE Farm Paths, Factory Environment Collection, Goddess Temple, Dark Ruins,
+Faymere River Village y ElderBoom Hollow no tienen "Add to project". Se crean como proyecto desde el Epic Games Launcher
+y después Claude mueve su contenido a HISTORIA, en las mismas carpetas. Mientras se instalan ocupan el doble.
+
+Notas para Claude al repetirlo en otro PC:
+- Goddess Temple y Dark Ruins traen 4 texturas de velas con la misma ruta y distinto contenido. Mueve primero Goddess Temple,
+  renombra las suyas en Unreal a `T_CandlesGoddess_01_N`, `_01_R`, `_02_N` y `_02_R`, guarda también `MI_Candles_01` y `MI_Candles_02`, y después mueve Dark Ruins.
+- No copies `Content/Splash/Splash.png` ni `EdSplash.png` de Dark Ruins: cambiarían la portada de arranque de HISTORIA.
+- Los sonidos de la fábrica caen en `Content/Audio`, que también es la carpeta de nuestros sonidos. Git ignora solo los de la fábrica, uno a uno.
+- No guardes trabajo propio en `Content/Materials`, `Meshes`, `Textures`, `Maps`, `Blueprints` ni `FX`: son de los packs y Git los ignora.
 
 ## Por cuáles empezar
 
@@ -78,8 +100,8 @@ Las **Islas Cardinales** (centro) van en un mapa aparte, así que no tienen pack
 
 - **Estándar**: la licencia normal de Fab. La "Personal" es para quien ingresa poco dinero al año (el límite está en las
   condiciones de Fab). Donde pone "solo la personal", la versión profesional es de pago.
-- **CC-BY**: gratis también para vender el juego, pero hay que **nombrar al autor en los créditos**. `ASSETS.md` aún no
-  admite esta licencia: decidid si os parece bien antes de añadir uno.
+- **CC-BY**: gratis también para vender el juego, pero hay que **nombrar al autor en los créditos**.
+  Aceptada el 7 de diciembre: los autores se apuntan en [CREDITOS.md](../CREDITOS.md).
 - **Versión**: "5.8 ✔" es que el autor dice que funciona con nuestro Unreal. En los demás hay que elegir la versión más
   alta al añadirlos. Suelen funcionar, pero no está probado.
 - Muchos autores prohíben usar sus modelos para alimentar IA generativa. No los subáis a Meshy ni a programas parecidos.

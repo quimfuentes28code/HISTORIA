@@ -40,25 +40,25 @@
       "uso": "Aun no se usa en el mapa (plantas, rocas y suelo estilizados). Se queda donde lo deja Fab (no se mueve)"
     },
     {
-      "nombre": "Modular Rural Cabin",
-      "enlace": "",
+      "nombre": "Modular Rural Cabins",
+      "enlace": "https://www.fab.com/listings/508fe84a-4976-4cfe-9a40-c2b9533da601",
       "carpeta": "Content/Modular_Rural_Cabin",
       "obligatorio": false,
       "uso": "Aun no se usa en el mapa (cabana rural por piezas). Se queda donde lo deja Fab (no se mueve)"
     },
     {
       "nombre": "Gwolnaegagsa Complex",
-      "enlace": "",
+      "enlace": "https://www.fab.com/listings/50ef2f6d-ea62-4174-a8bf-46bceec78cc8",
       "carpeta": "Content/GwolnaegagsaComplex",
       "obligatorio": false,
       "uso": "Aun no se usa en el mapa (templo coreano). Se queda donde lo deja Fab (no se mueve)"
     },
     {
       "nombre": "Kim Myeonggwan House",
-      "enlace": "",
+      "enlace": "https://www.fab.com/listings/45c89cc0-b3db-4937-953a-90d84195cdcf",
       "carpeta": "Content/KimMyeonggwanHouse",
       "obligatorio": false,
-      "uso": "Aun no se usa en el mapa (casa tradicional coreana). Se queda donde lo deja Fab (no se mueve)"
+      "uso": "Aun no se usa en el mapa (casa tradicional coreana). Licencia CC-BY: autor en CREDITOS.md. Se queda donde lo deja Fab (no se mueve)"
     },
     {
       "nombre": "Dock Pier",
@@ -164,6 +164,335 @@
       "carpeta": "Content/EuropeanBeech",
       "obligatorio": true,
       "uso": "Hayas del bosque del este. Se queda donde lo deja Fab (7 GB)"
+    },
+    {
+      "nombre": "FANTASTIC - Village Pack",
+      "enlace": "https://www.fab.com/listings/52529a12-e88e-41a0-8834-b87306f20c24",
+      "carpeta": "Content/Fantastic_Village_Pack",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (aldea de fantasia: runas, ciudad colgante y aldea agricola). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Stylized Eastern Village",
+      "enlace": "https://www.fab.com/listings/9841fee2-683f-4e68-adb8-bafec270a251",
+      "carpeta": "Content/Asian_Village",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (aldea oriental: ciudad de la pagoda y garganta de la cascada). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Stylized Egypt",
+      "enlace": "https://www.fab.com/listings/c935ca3e-dbb1-4b7d-a080-65de129c60bd",
+      "carpeta": "Content/Stylized_Egypt",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (templo egipcio: gran piramide). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Animal Variety Pack",
+      "enlace": "https://www.fab.com/listings/2dd7964c-a601-4264-a53d-465dcae1644c",
+      "carpeta": "Content/AnimalVarietyPack",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (animales: laguna del este y coto de caza). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Toy Maker's Workshop Environment",
+      "enlace": "https://www.fab.com/listings/c8189b81-15f5-466a-b70d-e0958b0f6209",
+      "carpeta": "Content/ToyWorkshop",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (taller de juguetes; gratis solo hasta el 15-12-2026). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Stylized Japanese Street",
+      "enlace": "https://www.fab.com/listings/8c77296d-9bd5-4c15-b4b5-402a89a81352",
+      "carpeta": "Content/JapaneseStreet",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (calle japonesa: ciudad de la pagoda). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "African Animals Pack",
+      "enlace": "https://www.fab.com/listings/9d73ed2e-7917-4afe-9f89-e68420e6b1b7",
+      "carpeta": "Content/AfricanAnimalsPack",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (animales africanos animados: sabana y laguna del este). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Stylized Farm House Kitbash",
+      "enlace": "https://www.fab.com/listings/81c9e5de-57e7-4b11-b96b-48941fa35f1e",
+      "carpeta": "Content/Farm_House",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (casa de campo por piezas: granja del lago y casa de la pradera). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Medieval Farm Barn",
+      "enlace": "https://www.fab.com/listings/3d4cf892-0971-49a8-b910-20b08e080816",
+      "carpeta": "Content/BarnHouse",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (granero, molino y silo; licencia Personal: granja del lago y aldea agricola). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Viking Village",
+      "enlace": "https://www.fab.com/listings/5b4988ac-d86c-482b-91bb-39a093412851",
+      "carpeta": "Content/Viking_Village_Pack",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (aldea vikinga: cazadores de dragones). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "POLY - Medieval Camp",
+      "enlace": "https://www.fab.com/listings/436d467a-6955-4aac-be0d-a05c99966ea2",
+      "carpeta": "Content/Polygon-MedievalCamp",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (campamento: nomadas del hielo y campamento del bosque). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Stylized Fantasy Provencal",
+      "enlace": "https://www.fab.com/listings/ced19ea1-31ed-437f-ae64-2b6b1561fede",
+      "carpeta": "Content/StylizedProvencal",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (casas provenzales: barrio portuario del sur). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Wild West Town",
+      "enlace": "https://www.fab.com/listings/25d8d2df-3c68-4642-adc9-53169e12ad12",
+      "carpeta": "Content/Nimikko_WesternTown",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (pueblo del oeste; licencia Personal: poblado del canon). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Old West VOL. 6 - Town and Industrial",
+      "enlace": "https://www.fab.com/listings/cde1beac-3971-47ce-86d2-73d6dc9b042d",
+      "carpeta": "Content/OldWest",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (objetos del oeste: poblado del canon). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Quadruped Fantasy Creatures",
+      "enlace": "https://www.fab.com/listings/52d686b6-1180-4f26-901f-ce3c69a14767",
+      "carpeta": "Content/QuadrapedCreatures",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (bestias animadas: coto de caza). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Dragon for Boss Monster: PBR",
+      "enlace": "https://www.fab.com/listings/6c4bd321-0263-44fe-a3d9-82599eeee12c",
+      "carpeta": "Content/FourEvilDragonsPBR",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (dragones animados: cazadores de dragones). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Wizard for Battle: PBR",
+      "enlace": "https://www.fab.com/listings/a42813d8-92bd-4ee4-a3de-fd12f568ded2",
+      "carpeta": "Content/BattleWizardPBR",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (mago animado: aldea elfica de las runas). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "FREE Animal Enclosures Pack",
+      "enlace": "https://www.fab.com/listings/3380ef1b-0b55-41b4-adf5-59c771e82d90",
+      "carpeta": "Content/EnclosKit",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (corrales: granja del lago). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "FREE Farm Paths and Stone Walls Kit",
+      "enlace": "https://www.fab.com/listings/ccd7c525-fa69-4585-8799-74e6f4785c87",
+      "carpeta": "Content/PK_Equestrian",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (caminos y muros de piedra: aldea agricola del bosque). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Low Poly Cow",
+      "enlace": "https://www.fab.com/listings/01a64d14-45b2-461c-ad7e-f35f8199406c",
+      "carpeta": "Content/Realistic_Cow",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (vaca animada: granja del lago). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "German Shepherd 3D Dog",
+      "enlace": "https://www.fab.com/listings/5ffcabde-3356-4d75-b98e-580825f15e47",
+      "carpeta": "Content/German_Shepherd_3D_Model",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (perro: refugio de viajeros). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Arapaima Gigas",
+      "enlace": "https://www.fab.com/listings/48c33417-d251-4eab-8881-571e63e96b81",
+      "carpeta": "Content/Arapaima_Gigas",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (pez animado: laguna del este). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Egypt Statues (muestra)",
+      "enlace": "https://www.fab.com/listings/9f45bb98-5b6a-4013-9a3f-6d69ab3e0f81",
+      "carpeta": "Content/EgyptStatue",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (estatuas egipcias: gran piramide). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Fantasy Desert Ruins (muestra)",
+      "enlace": "https://www.fab.com/listings/e1224238-fca3-42fd-b6e8-8b88ec47bcaa",
+      "carpeta": "Content/FantasyRuins",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (ruinas del desierto: embarcadero del desierto). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Dark Fantasy Gothic (muestra)",
+      "enlace": "https://www.fab.com/listings/338af1ae-80da-4d94-b3ef-38368e287678",
+      "carpeta": "Content/Gothic_Environment",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (edificio gotico: ciudad de las brujas). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "EnchantedPotionRoom Free",
+      "enlace": "https://www.fab.com/listings/6bee477a-f8a8-42d5-b987-c6937305ab58",
+      "carpeta": "Content/EnchantedPotionRoom",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (sala de pociones: ciudad de las brujas). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Medieval Blacksmith Set",
+      "enlace": "https://www.fab.com/listings/4962b847-825e-4be8-8ab4-f61e9f88ac57",
+      "carpeta": "Content/Blacksmith_Setup",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (herreria: forja del volcan). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Old Mine",
+      "enlace": "https://www.fab.com/listings/dc4dc139-f3a3-4375-875f-d1831506953e",
+      "carpeta": "Content/Scene_OldMine",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (mina: forja del volcan). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Soul: Cave",
+      "enlace": "https://www.fab.com/listings/75f42402-40bb-4a1b-b557-18e2c9604273",
+      "carpeta": "Content/SoulCave",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (cueva: cueva helada). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "[18] Free Spells Niagara",
+      "enlace": "https://www.fab.com/listings/967b7892-d46c-4d75-8121-33418a6899ce",
+      "carpeta": "Content/Free_Spells",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (hechizos; licencia Personal: aldea elfica de las runas). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "EDO_CITIZEN_X",
+      "enlace": "https://www.fab.com/listings/fc0f38e7-3b6e-4b77-8ce9-fa53a076e7c7",
+      "carpeta": "Content/EDO_CITIZEN_X",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (vecino de la epoca samurai: ciudad de la pagoda). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Megaplants: Giant Bamboo",
+      "enlace": "https://www.fab.com/listings/73f94dc9-9642-4c44-9f8e-c37eebe3205c",
+      "carpeta": "Content/Megaplant_Library/Tree_Giant_Bamboo",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (bambu gigante: ciudad de la pagoda). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Megaplants: Common Bulrush",
+      "enlace": "https://www.fab.com/listings/764be2a2-72e0-4fb8-8108-532a4a3dc046",
+      "carpeta": "Content/Megaplant_Library/Plant_Bulrush",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (juncos: aldea del pantano). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Desert Castle",
+      "enlace": "https://www.fab.com/listings/178c1ed7-b5e8-4768-8a86-da3af516778b",
+      "carpeta": "Content/Desert_Castle",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (fortaleza del desierto: ciudad del oasis y fuerte de la sabana). Licencia CC-BY: autor en CREDITOS.md. Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Medieval Log Cabins",
+      "enlace": "https://www.fab.com/listings/3c94b681-6cdb-4fd7-9366-4731c46ed1bd",
+      "carpeta": "Content/LogCabins",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (cabanas de troncos: refugio de viajeros). Licencia CC-BY: autor en CREDITOS.md. Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Lighthouse",
+      "enlace": "https://www.fab.com/listings/42454f1c-67a2-4460-bd41-741aeb6ecf3f",
+      "carpeta": "Content/Fab/Lighthouse",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (faro animado: faro de la bahia). Licencia CC-BY: autor en CREDITOS.md. Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Lighthouse #SketchfabWeeklyChallenge",
+      "enlace": "https://www.fab.com/listings/d5d8f718-b714-47c4-b56d-3f5c249b9032",
+      "carpeta": "Content/Fab/Lighthouse__SketchfabWeeklyChallenge",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (faro sencillo: faro de la bahia). Licencia CC-BY: autor en CREDITOS.md. Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "ElderBoom Hollow",
+      "enlace": "https://www.fab.com/listings/e12de9d5-be28-40df-a387-42ae6f84e05c",
+      "carpeta": "Content/ElderboomVillage",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (aldea medieval: ciudad gemela norte). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Faymere River Village",
+      "enlace": "https://www.fab.com/listings/6e579cff-a28f-499b-a0ad-30649d40774a",
+      "carpeta": "Content/FaymereVillage",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (aldea junto al rio: ciudad gemela sur). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Medieval Banquet",
+      "enlace": "https://www.fab.com/listings/d422ac6c-ce50-4273-8d4a-2ac594a3a2b2",
+      "carpeta": "Content/Scene_Banquet",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (banquete medieval: fortaleza de los caballeros y ciudad gemela norte). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Bazaar",
+      "enlace": "https://www.fab.com/listings/ccde8d34-48fc-4876-b1cd-1658af34ffbb",
+      "carpeta": "Content/Scene_Bazaar_Vol1",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (puestos de mercado: ciudad del oasis). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Goddess Temple Megascans Sample",
+      "enlace": "https://www.fab.com/listings/471eaad7-3c05-45bd-ac37-02dddb17780f",
+      "carpeta": "Content/Masters",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (templo de piedra: templo de la selva). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Dark Ruins Megascans Sample",
+      "enlace": "https://www.fab.com/listings/836ed2f8-e2d6-49be-98d3-59d104bd351e",
+      "carpeta": "Content/AssetZoo",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (ruinas oscuras: ciudad de las brujas). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Factory Environment Collection",
+      "enlace": "https://www.fab.com/listings/2ee66462-8c2b-4303-892c-83f7fc0d9b3e",
+      "carpeta": "Content/Meshes",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (naves de fabrica: forja del volcan). Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Modular Fantasy Castle",
+      "enlace": "https://www.fab.com/listings/6c8fd8d8-9295-4844-8466-0a9096e8872c",
+      "carpeta": "Content/ModularFantasyCastle",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (castillo por piezas: fortaleza de los caballeros). Licencia CC-BY: autor en CREDITOS.md. Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Smuggler's Cove Asset Pack",
+      "enlace": "https://www.fab.com/listings/a0935013-5959-47c2-97d9-75478ded0e6b",
+      "carpeta": "Content/Smugglers_cove",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (cala de contrabandistas: barrio portuario del sur y embarcadero del desierto). Licencia CC-BY: autor en CREDITOS.md. Se queda donde lo deja Fab (no se mueve)"
+    },
+    {
+      "nombre": "Yun Seon-do Garden: Seyeonjeong",
+      "enlace": "https://www.fab.com/listings/1b218798-b574-4353-82a7-0ae8bc253ff9",
+      "carpeta": "Content/YunseondoGarden",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (jardin coreano con pabellon: aldea de la garganta de la cascada). Licencia CC-BY: autor en CREDITOS.md. Se queda donde lo deja Fab (no se mueve)"
     }
   ]
 }

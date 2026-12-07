@@ -3,7 +3,14 @@
 Cada vez que se sube un cambio a GitHub se añade aquí una versión nueva, arriba del todo, con lo que cambia para quien juega.
 La más reciente va primero. Entre paréntesis, el código del commit en GitHub.
 
-## Versión 0.16 · 7 de diciembre de 2026
+## Versión 0.17 · 7 de diciembre de 2026
+**Los 48 packs de Fab, listos para empezar las ciudades**
+- En el juego todavía no cambia nada: los packs están instalados en el PC de Quim, pero aún no se ha colocado ni probado ninguno en el mapa.
+- Cada pack queda registrado con su enlace, autor, licencia y tamaño en `ASSETS.md` y `Tools/assets_fab.json`.
+- Nuevo `CREDITOS.md` con los autores que hay que nombrar por su licencia. Falta hacer la pantalla de créditos del juego.
+- **En el otro PC:** los packs no van en GitHub. Hay que añadirlos desde Fab siguiendo `docs/PacksFab.md` (pídeselo a Claude).
+
+## Versión 0.16 · 7 de diciembre de 2026 (`c8def94`)
 **Puente entre las ciudades gemelas, cráteres de lava líquida, bosques tupidos y agua nivelada**
 - Puente de piedra de 543 m entre la Ciudad gemela norte y la Ciudad gemela sur, con arcos, pretil y una puerta con torres en cada extremo. Cruza un brazo de mar nuevo: antes las dos ciudades estaban unidas por tierra.
 - Cráteres: la lava llena casi toda la cima. Es un líquido que gira y se pliega, con burbujas que crecen y revientan, y el borde es redondeado.
