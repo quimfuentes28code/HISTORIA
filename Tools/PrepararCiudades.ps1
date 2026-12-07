@@ -11,6 +11,7 @@ param([switch]$Todo)
 $ErrorActionPreference = "Stop"
 $Raiz = Split-Path -Parent $PSScriptRoot
 Set-Location $Raiz
+. "$PSScriptRoot/Comun.ps1"
 
 if (-not (Test-Path "Content/Asian_Village")) {
     throw "Falta el pack gratuito de Fab 'Stylized Eastern Village' (enlace en Tools/assets_fab.json)"
@@ -32,4 +33,5 @@ if ($LASTEXITCODE -ne 0) { throw "Fallo ciudad_pagoda_plano.py" }
 Write-Host "==> Construyendo la ciudad en el mapa"
 Invoke-Paso "Scripts/Python/ciudad_pagoda.py"
 & python Tools/arboles_locales.py
+Set-Construido "pagoda"
 Write-Host "[OK] Ciudad de la pagoda construida."

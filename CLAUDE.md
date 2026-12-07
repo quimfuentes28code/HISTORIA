@@ -46,10 +46,11 @@ Controles actuales:
 | `Config/` | Ajustes. Mapa por defecto `/Game/Mapas/L_Mundo` |
 | `Scripts/Python/` | Scripts del editor para crear mapas, importar assets, colocar objetos y sacar capturas. Ayudantes en `historia_comun.py` |
 | `Tools/*.ps1` | `ComprobarPC`, `Compilar`, `EjecutarPython`, `Empaquetar`, con funciones comunes en `Comun.ps1` |
+| `Tools/InstalarAddons.ps1` | Add-ons que no van en Git: qué falta, copia entre PCs y construcción de árboles y ciudades (skill `instalar-addons`) |
 | `Tools/descargar_polyhaven.py` | Descarga modelos CC0 de Poly Haven a `SourceAssets/PolyHaven/<id>/` |
 | `SourceAssets/` | Archivos fuente de los assets (FBX y texturas), en LFS. Cada carpeta tiene un `fuente.json` con origen y licencia |
 | `Content/` | Assets de Unreal (`.uasset`/`.umap`, en LFS). Con OFPA, cada actor del mapa está en `Content/__ExternalActors__/…` |
-| `.claude/` | Plugins del proyecto, aviso de inicio (hook) y skills: `preparar-pc`, `inicio-sesion`, `guardar-cambios`, `empaquetar` |
+| `.claude/` | Plugins del proyecto, aviso de inicio (hook) y skills: `preparar-pc`, `inicio-sesion`, `instalar-addons`, `guardar-cambios`, `empaquetar` |
 | `.mcp.json` | Conexión al servidor MCP del editor: `http://127.0.0.1:8000/mcp` |
 
 Principio: **la lógica va en C++; los Blueprints, si hacen falta, son una capa fina** (subclases para asignar mallas, sonidos o valores).
@@ -60,7 +61,8 @@ Todo asset que se pueda generar con un script se genera con un script reproducib
 1. `git pull` y `git lfs pull`.
 2. `git lfs locks`: qué tiene bloqueado el compañero.
 3. Compilar con `Tools/Compilar.ps1`.
-4. Contar al usuario en 2-3 líneas qué ha cambiado desde la última vez.
+4. Instalar los add-ons que falten → skill `instalar-addons`.
+5. Contar al usuario en 2-3 líneas qué ha cambiado desde la última vez.
 
 Si el aviso de inicio (hook `Tools/ComprobarPC.ps1 -Hook`) dice que falta algo, usa la skill `preparar-pc`.
 
@@ -192,7 +194,7 @@ Por origen:
 - **Fab (Quixel Megascans incluido)**: va con la cuenta de Epic del usuario.
   - Dile exactamente qué añadir: nombre del asset, enlace y botón "Add to project" → HISTORIA.
   - **No se sube a GitHub** (pesan demasiado: Black Alder = 8 GB). Cada persona lo añade **una sola vez** en su PC; Git ignora `Content/Assets/Fab/`, `Content/MSPresets/` y `Content/Megaplant_Library/`.
-  - Al añadir uno nuevo: apúntalo en `Tools/assets_fab.json` (enlace, carpeta, `obligatorio`). El aviso de inicio (`ComprobarPC.ps1 -Hook`) avisa al compañero si le falta.
+  - Al añadir uno nuevo: apúntalo en `Tools/assets_fab.json` (enlace, autor, carpeta, `mb`, `via`, `instalar`, `obligatorio`). El aviso de inicio (`ComprobarPC.ps1 -Hook`) avisa al compañero si le falta.
   - Después: `Scripts/Python/organizar_fab.py` (lo mueve a `/Game/Assets/Fab/<nombre>`) y `Scripts/Python/preparar_texturas.py` (prepara las texturas una vez por PC; si no, se ven negras o grises).
   - Los árboles **Megaplant** (`/Game/Megaplant_Library`) no se mueven: se rompen.
   - Los Megaplant tienen esqueleto y sus hojas son un ensamblado Nanite: necesitan `r.Nanite.Foliage=1` (ya en `Config/DefaultEngine.ini`) y se plantan con `AArbolesCelda::AnadirInstanciasEsqueleto`. Convertirlos a malla estática pierde las hojas.

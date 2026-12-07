@@ -46,3 +46,42 @@ function Write-Paso([string]$texto) { Write-Host "==> $texto" -ForegroundColor C
 function Write-Ok([string]$texto)   { Write-Host "[OK]    $texto" -ForegroundColor Green }
 function Write-Falta([string]$texto){ Write-Host "[FALTA] $texto" -ForegroundColor Yellow }
 function Write-Error2([string]$texto){ Write-Host "[ERROR] $texto" -ForegroundColor Red }
+
+# --- Add-ons de Fab (Tools/assets_fab.json) ---
+function Get-ListaFab {
+    return @((Get-Content (Join-Path $PSScriptRoot 'assets_fab.json') -Raw -Encoding UTF8 | ConvertFrom-Json).assets)
+}
+
+function Test-AddonFab($a, [switch]$Completo) {
+    <# True si el add-on esta en este PC. -Completo mira tambien el tamano, por si una descarga quedo a medias (mas lento). #>
+    foreach ($c in @($a.carpeta) + @($a.carpetas_extra | Where-Object { $_ })) {
+        $ruta = Join-Path $Script:RaizProyecto $c
+        if (-not (Test-Path -LiteralPath $ruta)) { return $false }
+        if (-not (Get-ChildItem -LiteralPath $ruta -Recurse -File -Filter *.uasset -ErrorAction SilentlyContinue | Select-Object -First 1)) { return $false }
+    }
+    if ($Completo -and $a.mb) {
+        $mb = (Get-ChildItem -LiteralPath (Join-Path $Script:RaizProyecto $a.carpeta) -Recurse -File | Measure-Object Length -Sum).Sum / 1e6
+        if ($mb -lt 0.7 * $a.mb) { return $false }
+    }
+    return $true
+}
+
+# --- Que version de los arboles y de la ciudad hay construida en este PC (no van en Git) ---
+$Script:FuentesConstruidas = @{
+    'arboles' = @('Tools/arboles_mapa.py', 'Scripts/Python/colocar_arboles_mapa.py')
+    'pagoda'  = @('Tools/ciudad_pagoda_plano.py', 'Scripts/Python/ciudad_pagoda.py', 'Scripts/Python/pagoda_edificios.py')
+}
+function Get-Huella([string]$que) {
+    Push-Location $Script:RaizProyecto
+    $h = (& git hash-object $Script:FuentesConstruidas[$que]) -join ' '
+    Pop-Location
+    return $h
+}
+function Test-Construido([string]$que) {
+    $f = Join-Path $Script:RaizProyecto "Saved\Historia\construido_$que.txt"
+    return (Test-Path $f) -and ((Get-Content $f -Raw).Trim() -eq (Get-Huella $que))
+}
+function Set-Construido([string]$que) {
+    New-Item -ItemType Directory -Force (Join-Path $Script:RaizProyecto 'Saved\Historia') | Out-Null
+    Get-Huella $que | Out-File -Encoding ascii (Join-Path $Script:RaizProyecto "Saved\Historia\construido_$que.txt")
+}

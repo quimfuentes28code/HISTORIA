@@ -3,6 +3,15 @@
 Cada vez que se sube un cambio a GitHub se añade aquí una versión nueva, arriba del todo, con lo que cambia para quien juega.
 La más reciente va primero. Entre paréntesis, el código del commit en GitHub.
 
+## Versión 0.19 · 7 de diciembre de 2026
+**Ciudad de la pagoda e instalación de todos los add-ons**
+- Primera ciudad construida: la Ciudad de la pagoda llena todo el claro, hasta los primeros árboles. Desde el aire ya no se ve descampado.
+- En el centro hay una pagoda de unos 90 m sobre terrazas, con jardines de cerezos y muralla. Alrededor, barrios con tejados de colores, plazas con mercado, parques, una muralla con cuatro puertas y casas de paja en las afueras. Son unos 13.400 edificios, y en varios se puede entrar.
+- El lugar descubrible de la ciudad está ahora en la plaza, delante de la pagoda.
+- Rendimiento en la ciudad: unos 67 fps volando y unos 80 en la calle.
+- Al actualizar el juego, Claude detecta qué add-ons faltan en ese PC (packs de Fab, césped, árboles y ciudad) y los instala él. También se pueden copiar de un PC a otro con un disco externo.
+- **En el otro PC:** pide a Claude "actualiza los archivos del juego". Hay que iniciar sesión en Epic, dar permiso una vez y tener unos 180 GB libres para instalarlo todo.
+
 ## Versión 0.18 · 7 de diciembre de 2026
 **Primeras granjas en la Aldea agrícola del bosque (este)**
 - Prueba para empezar a colocar estructuras: 3 granjas en la Aldea agrícola del bosque (asentamiento E5, unos 13 km al este del inicio). Más adelante aquí se hará el pueblo de verdad.

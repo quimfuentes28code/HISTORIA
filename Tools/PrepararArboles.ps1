@@ -17,6 +17,7 @@ param(
 $ErrorActionPreference = "Stop"
 $Raiz = Split-Path -Parent $PSScriptRoot
 Set-Location $Raiz
+. "$PSScriptRoot/Comun.ps1"
 
 $Ids = @("fir_tree_01", "fir_sapling_medium", "pine_sapling_medium", "jacaranda_tree", "island_tree_01", "island_tree_02",
          "island_tree_03", "searsia_burchellii", "searsia_lucida", "dead_tree_trunk", "dead_tree_trunk_02", "quiver_tree_01",
@@ -112,4 +113,5 @@ Write-Host "==> Fotos de cada arbol para los arboles lejanos (impostores)"
 & python Tools/componer_impostores.py
 & "$PSScriptRoot/EjecutarPython.ps1" -Script Scripts/Python/arboles_lejanos.py
 & python Tools/arboles_locales.py
+Set-Construido "arboles"
 Write-Host "[OK] Arboles plantados."

@@ -1,7 +1,7 @@
 # Packs gratis de Fab para el mapa, por biomas
 
 Revisado el **7 de diciembre de 2026** en la ficha de cada pack en fab.com: todos salían a **0 €** ese día.
-**Ya añadidos en el PC de Quim** (7 de diciembre, los 48). El compañero tiene que añadirlos en su PC: no van en GitHub.
+**Ya añadidos en el PC de Quim** (7 de diciembre, los 48). En el otro PC los instala su Claude al actualizar el juego (skill `instalar-addons`): no van en GitHub.
 
 - FANTASTIC - Village Pack, Stylized Eastern Village, Stylized Egypt, Animal Variety Pack, Toy Maker's Workshop, Modular Rural Cabins;
 - Stylized Japanese Street, African Animals Pack, Stylized Farm House Kitbash, Medieval Farm Barn, Viking Village, POLY - Medieval Camp;
@@ -12,7 +12,7 @@ Revisado el **7 de diciembre de 2026** en la ficha de cada pack en fab.com: todo
 - los dos faros: Lighthouse (DylanHayes) y Lighthouse #SketchfabWeeklyChallenge;
 - ElderBoom Hollow, Faymere River Village, Medieval Banquet, Bazaar, Goddess Temple, Dark Ruins, Factory Environment Collection, Modular Fantasy Castle, Smuggler's Cove, Yun Seon-do Garden.
 
-Todavía no se ha probado ninguno en el mapa. Los que no son para Unreal 5.8 hay que mirarlos antes de usarlos.
+Ya se usan en el mapa Stylized Eastern Village (Ciudad de la pagoda) y Modular Rural Cabins (granjas). Los demás están sin probar. Los que no son para Unreal 5.8 hay que mirarlos antes de usarlos.
 
 **Proyectos completos**: Stylized Japanese Street, FREE Farm Paths, Factory Environment Collection, Goddess Temple, Dark Ruins,
 Faymere River Village y ElderBoom Hollow no tienen "Add to project". Se crean como proyecto desde el Epic Games Launcher

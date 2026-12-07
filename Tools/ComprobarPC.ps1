@@ -146,12 +146,9 @@ $fabFaltan = New-Object System.Collections.Generic.List[object]
 $fabSinOrganizar = New-Object System.Collections.Generic.List[object]
 $listaFab = Join-Path $PSScriptRoot 'assets_fab.json'
 if (Test-Path $listaFab) {
-    $fab = (Get-Content $listaFab -Raw -Encoding UTF8 | ConvertFrom-Json).assets
-    foreach ($a in $fab) {
-        $esta = Test-Path (Join-Path $RaizProyecto $a.carpeta)
-        $enRaiz = $a.carpeta_fab -and (Test-Path (Join-Path $RaizProyecto $a.carpeta_fab))
-        if ($enRaiz) { $fabSinOrganizar.Add($a) }
-        elseif (-not $esta -and $a.obligatorio) { $fabFaltan.Add($a) }
+    foreach ($a in (Get-ListaFab)) {
+        if ($a.carpeta_fab -and (Test-Path (Join-Path $RaizProyecto $a.carpeta_fab))) { $fabSinOrganizar.Add($a) }
+        elseif ($a.instalar -and -not (Test-AddonFab $a)) { $fabFaltan.Add($a) }
     }
 }
 
@@ -163,24 +160,17 @@ if ($Hook) {
         Write-Output 'Comprobacion del PC (HISTORIA): FALTAN herramientas. Explicaselo al usuario en espanol sencillo y ofrece instalarlas con la skill /preparar-pc:'
         foreach ($r in $faltan) { Write-Output (" - {0}: {1}. Arreglo: {2}" -f $r.Nombre, $r.Detalle, $r.Arreglo) }
     }
+    # Add-ons, arboles plantados y ciudades: no van en Git, cada PC los instala y construye (skill instalar-addons)
+    $pendiente = @()
     if ($fabFaltan.Count -gt 0) {
-        Write-Output 'FALTAN assets de Fab en este PC (no se suben a GitHub; se anaden una sola vez). Pidele al usuario que abra cada enlace, pulse "Add to project" y elija HISTORIA (con el editor cerrado o abierto), y luego ejecuta Scripts/Python/organizar_fab.py:'
-        foreach ($a in $fabFaltan) { Write-Output (" - {0}: {1}" -f $a.nombre, $a.enlace) }
+        $imp = @($fabFaltan | Where-Object { $_.obligatorio } | ForEach-Object { $_.nombre })
+        $pendiente += " - $($fabFaltan.Count) packs de Fab" + $(if ($imp.Count) { ", de ellos IMPRESCINDIBLES para el mapa: $($imp -join ', ')" })
     }
-    # Arboles de Poly Haven del Gran Continente (1 GB, no estan en Git)
-    $faltaGC = -not (Test-Path (Join-Path $RaizProyecto 'Content/Assets/PolyHaven/fir_tree_01')) -or -not (Test-Path (Join-Path $RaizProyecto 'Content/Assets/PolyHaven/rock_09')) -or -not (Test-Path (Join-Path $RaizProyecto 'Content/Assets/PolyHaven/Suelos'))
-    if ((Test-Path (Join-Path $RaizProyecto 'Content/GranContinente')) -and $faltaGC) {
-        Write-Output 'FALTAN los modelos de arboles, rocas o texturas del suelo del Gran Continente en este PC (no estan en Git). Con el editor cerrado: powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/PrepararArboles.ps1 (descarga, importa y planta los arboles; unos 30-40 min).'
-    }
-    # Arboles plantados (actores ArbolesCelda): no van en Git, cada PC los planta. Tools/arboles_locales.py deja una marca.
-    $exclude = Join-Path $RaizProyecto '.git/info/exclude'
-    $hayArboles = (Test-Path $exclude) -and (Select-String -Path $exclude -SimpleMatch 'HISTORIA: arboles plantados' -Quiet)
-    if ((Test-Path (Join-Path $RaizProyecto 'Content/GranContinente')) -and -not $faltaGC -and -not $hayArboles) {
-        Write-Output 'FALTAN los arboles plantados del Gran Continente en este PC (no van en Git: cada PC los planta y salen iguales). Avisa al usuario de que cierre el editor y ejecuta: powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/PrepararArboles.ps1 (planta los arboles, unos 15-20 min).'
-    }
-    # Ciudades hechas con packs de Fab: no van en Git, cada PC las construye
-    if ((Test-Path (Join-Path $RaizProyecto 'Content/Asian_Village')) -and -not (Test-Path (Join-Path $RaizProyecto 'Content/Ciudades/Pagoda/SM_PagodaTerrazas.uasset'))) {
-        Write-Output 'FALTA construir la Ciudad de la pagoda en este PC (no va en Git: cada PC la construye y sale igual). Con el editor cerrado: powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/PrepararCiudades.ps1 (unos 10 min).'
+    if (-not (Test-Construido 'arboles')) { $pendiente += ' - los arboles del Gran Continente, sin plantar o de una version antigua' }
+    if (-not (Test-Construido 'pagoda')) { $pendiente += ' - la Ciudad de la pagoda, sin construir o de una version antigua' }
+    if ($pendiente.Count -gt 0) {
+        Write-Output 'FALTAN add-ons del juego en este PC. Al actualizar el juego, instalalos TODOS tu con la skill instalar-addons (el usuario solo inicia sesion en su cuenta de Epic y da permiso una vez):'
+        $pendiente | ForEach-Object { Write-Output $_ }
     }
     if ($fabSinOrganizar.Count -gt 0) {
         Write-Output ('Assets de Fab recien anadidos sin organizar ({0}): ejecuta Tools/EjecutarPython.ps1 -Script Scripts/Python/organizar_fab.py' -f (($fabSinOrganizar | ForEach-Object { $_.nombre }) -join ', '))
