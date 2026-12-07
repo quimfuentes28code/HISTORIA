@@ -177,6 +177,31 @@ Un pueblo japonés dentro de un bosque de cerezos gigantes. `Tools/PrepararCiuda
   - un material de agua no se puede rehacer vaciando sus nodos (queda el del agua repetido y sale gris): se borra y se crea otra vez.
 - **Rendimiento** a 1080p: unos 86 fps en la calle principal, 73 en el bosque, 64 junto al río y 65 volando por encima.
 
+### Paso 10: Cordillera volcánica entre el Oeste y el Norte (2026-12-07)
+
+Diseño de Eric:
+- una muralla de volcanes del mar exterior al mar interior que no se puede rodear por tierra;
+- dragones que anidan dentro de los volcanes;
+- mineros del Norte que cruzan la cordillera por dentro de los volcanes;
+- la aldea de los cazadores de dragones (O3), en una meseta muy por encima de la Forja (N4).
+
+| Qué | Cómo |
+|---|---|
+| Relieve | `python Tools/cordillera_volcanica.py` (sí va en Git). Solo toca su zona (x 6,5-23,5 km, y 6-18,5 km). Dentro de ella parte siempre de la copia `_sin_cordillera_`, que no va en Git. Tarda 1,5 min. Las tablas del principio (`EJE`, `ANCHO`, `CRESTA`, `VOLCANES`, `NIDOS`, `BRECHAS`, `CANONES`, `MESETA`, `LADERA`) definen la forma. Guarda los datos en `generado/cordillera.json` |
+| Muralla | Todo el pie es un acantilado de unos 120 m (78° de mediana; el personaje sube hasta 52°) y las dos puntas caen al mar. Por tierra solo se cruza por los desfiladeros mineros |
+| Volcanes | Volcán del Mar (1.950 m), Gran Nido (2.450 m), Volcán de la Mina (2.050 m) y Volcán del Lago (1.650 m). Son calderas de 1.000 a 1.550 m de hondo, con paredes casi verticales, suelo llano y un pozo de lava en el centro |
+| Dragones | 13 repisas-nido en las paredes interiores y 5 brechas en los bordes por donde entran y salen volando (`nidos` y `brechas` en `cordillera.json`). Aún no hay dragones |
+| Caminos mineros | Desfiladeros de 70 m de ancho que atraviesan el cono hasta el suelo de la caldera: Forja (N4) → Volcán de la Mina → meseta de la aldea, y llanura del norte → Volcán del Mar → selva del oeste |
+| Aldea O3 | Meseta a 1.000 m (la Forja está a 460 m). Se sube desde el Oeste por una ladera de 28° con un camino en zigzag de 8 km. `Scripts/Python/cordillera_actores.py` sube a la meseta el lugar descubrible y el letrero de O3 |
+| Lava | Quita las coladas y lagos antiguos de la zona en `lava.json` y `T_Lava.png` y pone un lago en el pozo de cada caldera. Después, en Unreal: `lava_liquida.py` |
+| En Unreal | `copiar_alturas.py` con `{"rectangulo": [825, 762, 2984, 2349]}`, luego `lava_liquida.py` y `cordillera_actores.py`. Cada PC replanta con `PrepararArboles.ps1 -Plantar` |
+| Orden con otros scripts | Si otro script rehace el terreno de la zona desde su propia copia, después hay que pasar `cordillera_volcanica.py --desde_actual`. `lava_mapa.py --cauces` ya lo hace solo al terminar |
+
+Pendiente:
+- las paredes verticales (acantilados, desfiladeros e interior de los cráteres) estiran la textura del terreno: hay que cubrirlas con mallas de roca;
+- colores volcánicos (roca oscura y ceniza) en las capas del suelo;
+- los dragones.
+
 ### Qué debe probar el usuario
 
 1. Abre `L_GranContinente` y mira desde arriba: el continente debe tener la forma del mapa 2D, con la cordillera nevada al norte, los volcanes al noroeste y el cañón rojo al sur.

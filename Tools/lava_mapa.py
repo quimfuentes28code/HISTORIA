@@ -482,6 +482,9 @@ def main():
         lava = cv2.GaussianBlur(lava, (0, 0), 0.8)
         cv2.imwrite(LAVA_PNG, (np.clip(lava, 0, 1) * 255 + 0.5).astype(np.uint8))
         print("Alturas con cauces -> %s; lava.json con %d coladas y %d lagos" % (A.ALTURAS, len(cintas), len(discos)))
+        # La cordillera volcanica (Tools/cordillera_volcanica.py) va encima: sustituye los volcanes de su zona
+        import subprocess
+        subprocess.run([sys.executable, os.path.join(RAIZ, "Tools", "cordillera_volcanica.py"), "--desde_actual"], check=True)
         return
     if a.solo_liquida:
         h = A.a_metros(cv2.imread(A.ALTURAS, cv2.IMREAD_UNCHANGED).astype(np.float32))

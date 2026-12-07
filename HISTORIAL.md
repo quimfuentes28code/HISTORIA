@@ -3,6 +3,17 @@
 Cada vez que se sube un cambio a GitHub se añade aquí una versión nueva, arriba del todo, con lo que cambia para quien juega.
 La más reciente va primero. Entre paréntesis, el código del commit en GitHub.
 
+## Versión 0.21 · 7 de diciembre de 2026
+**Cordillera volcánica entre el Oeste y el Norte (diseño de Eric)**
+- Los volcanes sueltos del noroeste son ahora una sola cordillera, del mar exterior al mar interior. No se puede rodear por tierra: todo su pie es un acantilado y sus dos puntas caen al mar.
+- Cuatro volcanes grandes y profundos: Volcán del Mar, Gran Nido (el más alto, 2.450 m), Volcán de la Mina y Volcán del Lago. Por dentro tienen paredes de más de 1.000 m, suelo llano y un pozo de lava.
+- Nidos de dragón: repisas en las paredes de dentro de los volcanes y brechas en los bordes por donde entrarán volando. Los dragones vendrán más adelante.
+- Caminos mineros: desfiladeros que entran en los volcanes. Desde la Forja del volcán (Norte) se cruza por el Volcán de la Mina hasta la aldea, y más al oeste por el Volcán del Mar.
+- La Aldea de los cazadores de dragones está en una meseta a 1.000 m, muy por encima de la Forja (460 m). Desde el Oeste se sube por un camino en zigzag.
+- Para ir rápido: tecla º, `EnableCheats`, y luego `BugItGo -680000 -330000 105000` (meseta de la aldea).
+- Falta: cubrir las paredes verticales con roca de verdad, los colores volcánicos del suelo y los dragones.
+- **En el otro PC:** hay que volver a plantar los árboles una vez con `Tools/PrepararArboles.ps1 -Plantar` (pídeselo a Claude).
+
 ## Versión 0.20 · 7 de diciembre de 2026
 **La Ciudad de la pagoda, rehecha dentro de un bosque de cerezos gigantes**
 - Arreglado: los árboles y plantas de la ciudad flotaban y giraban sin parar.
