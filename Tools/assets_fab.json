@@ -43,7 +43,7 @@
       "nombre": "Modular Rural Cabins",
       "enlace": "https://www.fab.com/listings/508fe84a-4976-4cfe-9a40-c2b9533da601",
       "carpeta": "Content/Modular_Rural_Cabin",
-      "obligatorio": false,
+      "obligatorio": true,
       "uso": "Aun no se usa en el mapa (cabana rural por piezas). Se queda donde lo deja Fab (no se mueve)"
     },
     {
@@ -71,7 +71,7 @@
       "nombre": "Free Medieval German Half-Timbered House (Low Poly)",
       "enlace": "",
       "carpeta": "Content/Fab/Free_Medieval_German_Half-Timbered_House___Low_Poly",
-      "obligatorio": false,
+      "obligatorio": true,
       "uso": "Aun no se usa en el mapa (casa medieval). Se queda donde lo deja Fab (no se mueve)"
     },
     {
@@ -92,7 +92,7 @@
       "nombre": "Wooden House 3D Asset",
       "enlace": "",
       "carpeta": "Content/Fab/Wooden_House_3D_Asset",
-      "obligatorio": false,
+      "obligatorio": true,
       "uso": "Aun no se usa en el mapa (casa de madera). Se queda donde lo deja Fab (no se mueve)"
     },
     {
