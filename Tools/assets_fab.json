@@ -176,8 +176,8 @@
       "nombre": "Stylized Eastern Village",
       "enlace": "https://www.fab.com/listings/9841fee2-683f-4e68-adb8-bafec270a251",
       "carpeta": "Content/Asian_Village",
-      "obligatorio": false,
-      "uso": "Aun no se usa en el mapa (aldea oriental: ciudad de la pagoda y garganta de la cascada). Se queda donde lo deja Fab (no se mueve)"
+      "obligatorio": true,
+      "uso": "Ciudad de la pagoda (Tools/PrepararCiudades.ps1). Mas adelante, garganta de la cascada. Se queda donde lo deja Fab (no se mueve)"
     },
     {
       "nombre": "Stylized Egypt",

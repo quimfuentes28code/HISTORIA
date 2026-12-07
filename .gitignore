@@ -160,6 +160,10 @@ Content/YunseondoGarden/
 /ModularFantasyCastle.png
 /README.txt
 
+# Ciudades construidas con packs de Fab: cada PC las construye con Tools/PrepararCiudades.ps1
+Content/Ciudades/
+SourceAssets/GranContinente/generado/ciudades/
+
 # --- Descargas temporales de assets (se guardan en SourceAssets/ solo si se usan) ---
 Descargas/
 

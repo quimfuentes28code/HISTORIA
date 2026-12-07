@@ -20,7 +20,8 @@ MARCA_INICIO = "# >>> HISTORIA: arboles plantados en este PC (Tools/arboles_loca
 MARCA_FIN = "# <<< HISTORIA"
 
 
-def buscar():
+def buscar(marcas=(b"ArbolesCelda", b"CiudadPagoda")):
+    """Arboles (ArbolesCelda) y ciudades hechas con packs de Fab (etiqueta CiudadPagoda, Tools/PrepararCiudades.ps1)."""
     rutas = []
     for base, _, archivos in os.walk(CARPETA):
         for nombre in archivos:
@@ -28,16 +29,17 @@ def buscar():
                 continue
             ruta = os.path.join(base, nombre)
             with open(ruta, "rb") as f:
-                if b"ArbolesCelda" in f.read():
+                datos = f.read()
+                if any(m in datos for m in marcas):
                     rutas.append(os.path.relpath(ruta, RAIZ).replace("\\", "/"))
     return sorted(rutas)
 
 
 def main():
-    rutas = buscar()
     if "--contar" in sys.argv:
-        print(len(rutas))
+        print(len(buscar((b"ArbolesCelda",))))
         return
+    rutas = buscar()
     git_dir = subprocess.run(["git", "rev-parse", "--git-dir"], cwd=RAIZ, capture_output=True, text=True).stdout.strip()
     exclude = os.path.join(RAIZ, git_dir, "info", "exclude")
     os.makedirs(os.path.dirname(exclude), exist_ok=True)
@@ -52,7 +54,7 @@ def main():
     # Si alguno estaba ya en Git (version antigua), avisa: hay que borrarlo de Git (git rm --cached)
     en_git = set(subprocess.run(["git", "ls-files", "--", CARPETA], cwd=RAIZ, capture_output=True, text=True).stdout.split())
     seguidos = [r for r in rutas if r in en_git]
-    print("Trozos de arboles en este PC: %d (apuntados para no subirlos)" % len(rutas))
+    print("Trozos de arboles y ciudades en este PC: %d (apuntados para no subirlos)" % len(rutas))
     if seguidos:
         print("AVISO: %d siguen en Git; quitalos con: git rm --cached <archivo>" % len(seguidos))
 

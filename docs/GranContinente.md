@@ -161,6 +161,20 @@ Packs gratuitos de Fab por zona: `docs/PacksFab.md`.
 
 Fotos dentro del juego, sin ventana: `Tools/FotoJuego.ps1 -Puntos "x,y,z,giro,cabeceo,volando;..." -Espera 40` → `Saved/Capturas/juego_ir_N.png`.
 
+### Paso 9: Ciudad de la pagoda (2026-12-07)
+
+`Tools/PrepararCiudades.ps1` (editor cerrado, unos 10 minutos). Necesita el pack gratuito de Fab «Stylized Eastern Village». La ciudad no va en Git: cada PC la construye y sale igual.
+
+- **Extensión**: llena todo el claro sin árboles, un círculo de 1380 m de radio (`tamano_m` / 2 + 80 m, de `arboles_mapa.py`). Si cambia ese claro o el relieve, hay que repetir el plano.
+- **Edificios** (`pagoda_edificios.py`): recorta los del mapa de muestra del pack y une cada uno en una malla con choque exacto. Se puede entrar en varios.
+- **Plano** (`ciudad_pagoda_plano.py`): recinto con la gran pagoda, barrios en cuadrícula, plazas, parques, muralla con 4 puertas y arrabales en anillos. Al final busca los huecos y los rellena.
+- **Construcción** (`ciudad_pagoda.py`): suelo que sigue el terreno, terrazas y unas 92.000 copias en 60 actores `ACiudadSector`.
+- **Trampas resueltas**:
+  - un solo cristal transparente saca la casa entera de Nanite (35 fps en vez de 67): ahora es opaco;
+  - de lejos el terreno pierde detalle y asomaría por encima del suelo: el material lo sube con la distancia, y la malla lleva margen en sus límites para que no desaparezca;
+  - las hojas se volvían transparentes de lejos: copias propias del material (`M_PagodaHojas`).
+- **Rendimiento** a 1080p: unos 67 fps volando sobre la ciudad y unos 80 en la calle.
+
 ### Qué debe probar el usuario
 
 1. Abre `L_GranContinente` y mira desde arriba: el continente debe tener la forma del mapa 2D, con la cordillera nevada al norte, los volcanes al noroeste y el cañón rojo al sur.

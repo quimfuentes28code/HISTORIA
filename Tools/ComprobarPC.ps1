@@ -178,6 +178,10 @@ if ($Hook) {
     if ((Test-Path (Join-Path $RaizProyecto 'Content/GranContinente')) -and -not $faltaGC -and -not $hayArboles) {
         Write-Output 'FALTAN los arboles plantados del Gran Continente en este PC (no van en Git: cada PC los planta y salen iguales). Avisa al usuario de que cierre el editor y ejecuta: powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/PrepararArboles.ps1 (planta los arboles, unos 15-20 min).'
     }
+    # Ciudades hechas con packs de Fab: no van en Git, cada PC las construye
+    if ((Test-Path (Join-Path $RaizProyecto 'Content/Asian_Village')) -and -not (Test-Path (Join-Path $RaizProyecto 'Content/Ciudades/Pagoda/SM_PagodaTerrazas.uasset'))) {
+        Write-Output 'FALTA construir la Ciudad de la pagoda en este PC (no va en Git: cada PC la construye y sale igual). Con el editor cerrado: powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/PrepararCiudades.ps1 (unos 10 min).'
+    }
     if ($fabSinOrganizar.Count -gt 0) {
         Write-Output ('Assets de Fab recien anadidos sin organizar ({0}): ejecuta Tools/EjecutarPython.ps1 -Script Scripts/Python/organizar_fab.py' -f (($fabSinOrganizar | ForEach-Object { $_.nombre }) -join ', '))
     }
