@@ -175,7 +175,7 @@ class Grafo:
         return self.saturar(self.div(self.resta(x, self.constante(a), pin), self.constante(b - a)))
 
 
-def crear_material(cfg, texturas, pesos, color_biomas, tam_cm, lg=None, variantes=None, lava=None, pueblo=None):
+def crear_material(cfg, texturas, pesos, color_biomas, tam_cm, lg=None, variantes=None, lava=None, pueblo=None, volcan=None):
     ruta = BASE + "/Materiales/M_TerrenoCapas"
     # Se borra y se crea de nuevo: delete_all_material_expressions deja el nodo del cesped
     # y con dos nodos de cesped el material no compila (el suelo sale a cuadros).
@@ -300,6 +300,18 @@ def crear_material(cfg, texturas, pesos, color_biomas, tam_cm, lg=None, variante
     k = g.lerp(mezcla_cerca, mezcla_lejos, lejos)
     # En las paredes de roca manda el color de la propia roca (si no, las montanas parecen de plastico)
     k = g.mul(k, g.resta(g.constante(1.0), g.mul(w_pend, g.constante(0.85))))
+    # Cordillera volcanica (mascara en un canal de T_Capas_F, Tools/suelo_cordillera.py): alli el suelo y la roca de las
+    # laderas toman sobre todo el color de zona (basalto oscuro, oxido, azufre), con el relieve de su textura, en vez del
+    # pardo de la tierra quemada y de la roca. Sin muestras de textura nuevas:
+    # T_Capas_F ya se lee para las variantes y la lava.
+    m_volcan = None
+    if volcan:
+        tex_v, canal_v = volcan
+        if tex_v.get_name() not in muestras_frac:
+            muestras_frac[tex_v.get_name()] = g.textura(tex_v, uv_mapa, LINEAL)
+        m_volcan = g.mascara(muestras_frac[tex_v.get_name()], canal_v.lower())
+        k_volcan = g.lerp(g.escalar("ColorZonaVolcanCerca", 0.92), g.escalar("ColorZonaVolcanLejos", 1.0), lejos)
+        k = g.lerp(k, k_volcan, m_volcan)
     final = g.mul(g.lerp(color, tenido, k), g.escalar("Brillo", 1.0))
     rugosidad = g.escalar("Rugosidad", 0.9)
 
@@ -310,6 +322,10 @@ def crear_material(cfg, texturas, pesos, color_biomas, tam_cm, lg=None, variante
     w_cesped = g.suma(g.suma(g.mascara(t_pesos["A"], "r"), g.mul(g.mascara(t_pesos["A"], "g"), g.constante(0.35))),
                       g.suma(g.mul(g.mascara(t_pesos["A"], "b"), g.constante(0.08)), g.mul(g.mascara(t_pesos["B"], "r"), g.constante(0.3))))
     w_cesped = g.mul(g.saturar(g.mul(w_cesped, g.constante(1.4))), g.resta(g.constante(1.0), w_pend))
+    if m_volcan is not None:
+        # En la cordillera solo hay cesped donde hay hierba de verdad (meseta de la aldea y faldas bajas)
+        sin_hierba = g.resta(g.constante(1.0), g.saturar(g.mul(g.mascara(t_pesos["A"], "r"), g.constante(2.0))))
+        w_cesped = g.mul(w_cesped, g.resta(g.constante(1.0), g.mul(m_volcan, sin_hierba)))
     # De cerca un poco (entre las matas se ve algo de suelo verdoso) y del todo desde ~90 m
     dist_cesped = g.lerp(g.escalar("CespedCerca", 0.3), g.escalar("CespedLejos", 0.85), g.rampa(prof, 3000.0, 9000.0))
     luz = g.mascara(g.div(color, g.op(unreal.MaterialExpressionMax, medio_color, g.constante(0.02))), "g")
@@ -573,12 +589,15 @@ def main():
     lg = crear_tipos_suelo() if USAR_HIERBA_DEL_LANDSCAPE else {}
     # Lava: canal libre de la ultima textura de variantes (3 por textura)
     n_var = len(cfg.get("variantes", {}))
-    lava = None
+    lava = volcan = None
     if n_var % 3 and os.path.exists(os.path.join(GEN, "T_Lava.png")):
         letra = "DEFGH"[n_var // 3]
         if letra in t_frac:
             lava = (t_frac[letra], CANALES[n_var % 3])
-    mat = crear_material(cfg, texturas, pesos, color_biomas, datos["landscape"]["tamano_cm"], lg, variantes, lava, suelo_pueblo())
+            # y en el canal siguiente, la cordillera volcanica (Tools/generador_mapa/capas_material.py)
+            if n_var % 3 == 1 and os.path.exists(os.path.join(GEN, "T_Volcan.png")):
+                volcan = (t_frac[letra], CANALES[n_var % 3 + 1])
+    mat = crear_material(cfg, texturas, pesos, color_biomas, datos["landscape"]["tamano_cm"], lg, variantes, lava, suelo_pueblo(), volcan)
 
     ruta_mi = BASE + "/Materiales/MI_TerrenoCapas"
     mi = EAL.load_asset(ruta_mi) if EAL.does_asset_exist(ruta_mi) else HERR.create_asset(

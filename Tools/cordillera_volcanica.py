@@ -16,7 +16,7 @@ lava_mapa.py --cauces, que ya lo hace solo al terminar), hay que pasar este con 
 Ademas de las alturas, quita la lava antigua de la zona (lava.json y T_Lava.png) y pone los lagos de lava del fondo
 de cada caldera. Guarda los datos de la cordillera (volcanes, nidos, brechas, caminos) en generado/cordillera.json.
 
-Despues: python Tools/generador_mapa/capas_material.py, python Tools/generador_mapa/datos_suelo.py y, en Unreal,
+Despues: python Tools/suelo_cordillera.py (suelo volcanico; pasa capas_material.py y datos_suelo.py) y, en Unreal,
 agua_mapa.py con {"alturas_todo": true, "solo_alturas": true}, lava_liquida.py y material_terreno.py; y replantar.
 
 Uso: python Tools/cordillera_volcanica.py [--desde_actual] [--sin_erosion]
@@ -43,6 +43,7 @@ from erosion import erosionar  # noqa: E402
 
 SIN_CORDILLERA = A.ALTURAS.replace("_Alturas_", "_Alturas_sin_cordillera_")
 DATOS = os.path.join(A.GEN, "cordillera.json")
+MASCARA = os.path.join(A.GEN, "cordillera_mascara.png")
 ESP = PR.ESPACIADO_M                     # metros entre vertices
 KM = 1000.0 / ESP                        # vertices por km
 
@@ -380,6 +381,10 @@ def main():
     salida[y0:y1, x0:x1] = v[y0:y1, x0:x1]
     salida[cambiado] = A.a_valor(H)[cambiado]
     cv2.imwrite(A.ALTURAS, salida)
+    # Mascara de la cordillera (lo que ha cambiado, en la zona): la usa Tools/suelo_cordillera.py para pintar el suelo
+    mascara = cv2.morphologyEx((cambiado[y0:y1, x0:x1] | dentro).astype(np.uint8) * 255, cv2.MORPH_CLOSE,
+                               np.ones((5, 5), np.uint8))
+    cv2.imwrite(MASCARA, mascara)
 
     # Pendiente del pie (comprobacion: debe superar los 52 grados que sube el personaje)
     gy, gx = np.gradient(nuevo, ESP)

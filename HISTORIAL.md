@@ -3,6 +3,15 @@
 Cada vez que se sube un cambio a GitHub se añade aquí una versión nueva, arriba del todo, con lo que cambia para quien juega.
 La más reciente va primero. Entre paréntesis, el código del commit en GitHub.
 
+## Versión 0.23 · 8 de diciembre de 2026
+**Suelo volcánico en la cordillera (diseño de Eric)**
+- La cordillera ya no tiene el suelo beige de la sabana ni nieve en la cresta: laderas de roca oscura y ceniza, crestas algo más claras y regueros rojizos de óxido por los barrancos de los volcanes.
+- Dentro de los cráteres, el suelo es casi negro, con tierra quemada roja y azufre amarillo alrededor de los pozos de lava, que ahora brillan.
+- Los desfiladeros mineros son de tierra roja pisada, el zigzag de la aldea es de barro y la meseta tiene hierba seca. En las laderas ya no salen hierba ni piedras con musgo.
+- Alrededor de la cordillera, el rectángulo de ceniza de los volcanes antiguos se ha cambiado por una lluvia de ceniza que se aclara poco a poco hasta la nieve y los prados.
+- Rendimiento: no gasta nada más, porque usa las mismas texturas que ya cargaba el juego. Medido: 109 fps de media.
+- Falta: cubrir las paredes verticales con roca de verdad, y los dragones.
+
 ## Versión 0.22 · 7 de diciembre de 2026
 **Ciudad de la pagoda más realista, peces vivos y vista bajo el agua**
 - Casas, posada, templo, pagoda, torii, faroles y puentes rehechos: cada teja, tabla y piedra es una pieza, con madera, yeso y piedra de fotos reales, cantos gastados y pintura desconchada. Las calles no cambian.
