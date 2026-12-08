@@ -3,6 +3,15 @@
 Cada vez que se sube un cambio a GitHub se añade aquí una versión nueva, arriba del todo, con lo que cambia para quien juega.
 La más reciente va primero. Entre paréntesis, el código del commit en GitHub.
 
+## Versión 0.24 · 8 de diciembre de 2026
+**Aldea agrícola del bosque (E5), construida desde el plano de Eric (provisional, pendiente de revisar)**
+- La aldea E5 sale del plano dibujado en el Unreal Map Builder (`SourceAssets/Planos/plano_E5.json`, construido con `Scripts/Python/construir_plano.py`): 117 casas y edificios, 27 objetos (pozos, almiares…), 8 caminos y campos de trigo, maíz y huerto.
+- De momento todo son formas provisionales: las casas son cajas blancas, los caminos losas planas y los cultivos bloques marrones. Los campos solo se dibujan a menos de 400 m.
+- Se ha quitado la granja de prueba anterior (237 piezas con la etiqueta Granja_Este).
+- Los árboles ya no salen encima de las casas, caminos y campos de los planos (`Tools/planos_sin_arboles.py`, que también usa `Tools/arboles_mapa.py`). En este PC se han quitado 2.979 árboles.
+- Para ir: tecla º, `EnableCheats` y `BugItGo 986000 457000 13000`.
+- **En el otro PC** (Claude lo hace al actualizar), como los árboles no van en Git: `python Tools/planos_sin_arboles.py` y después `Tools/EjecutarPython.ps1 -Script Scripts/Python/quitar_arboles_planos.py`.
+
 ## Versión 0.23 · 8 de diciembre de 2026
 **Suelo volcánico en la cordillera (diseño de Eric)**
 - La cordillera ya no tiene el suelo beige de la sabana ni nieve en la cresta: laderas de roca oscura y ceniza, crestas algo más claras y regueros rojizos de óxido por los barrancos de los volcanes.

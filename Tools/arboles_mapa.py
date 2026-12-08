@@ -124,6 +124,9 @@ def main():
               RADIO_ASENT_M.get(e["id"], max(e["tamano_m"]) * 0.5 + SEPARACION_ASENT))
              for e in datos["asentamientos"] if e["id"] not in SIN_HUECO]
 
+    import planos_sin_arboles as PSA   # casas, caminos y campos de los planos (SourceAssets/Planos): sin arboles
+    planos = PSA.mascaras()
+
     zonas = os.path.join(GEN, "zonas")
     dens_px = cv2.imread(os.path.join(zonas, "densidad_arboles.png"), cv2.IMREAD_GRAYSCALE)
     color_px = cv2.imread(os.path.join(zonas, "color_cerezos.png"), cv2.IMREAD_GRAYSCALE)
@@ -228,6 +231,11 @@ def main():
         if roca:
             escala = np.clip(np.exp(rng.normal(np.log(1.3), 0.55, xm.size)), 0.3, 5.0)
             z = z - escala * 0.25  # algo enterradas
+        # Planos: al final, para no cambiar los numeros al azar de los demas arboles (salen igual que sin planos)
+        libre = np.ones(xm.size, bool)
+        for mk in planos:
+            libre &= ~mk.dentro(xm, ym)
+        xm, ym, z, elegida, giro, escala, sx, sy = (v[libre] for v in (xm, ym, z, elegida, giro, escala, sx, sy))
         cx = (xm * 100.0 // CELDA_CM).astype(int)
         cy = (ym * 100.0 // CELDA_CM).astype(int)
         for i in range(xm.size):
