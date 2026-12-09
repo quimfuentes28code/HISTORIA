@@ -716,7 +716,7 @@
       "enlace": "https://www.fab.com/listings/836ed2f8-e2d6-49be-98d3-59d104bd351e",
       "carpeta": "Content/AssetZoo",
       "obligatorio": false,
-      "uso": "Aun no se usa en el mapa (ruinas oscuras: ciudad de las brujas). Se queda donde lo deja Fab (no se mueve)",
+      "uso": "Sus rocas Megascans (/Game/Megascans/3D_Assets: IcelandicBoulder, RockGranite, QuarryCliff, VolcanicDolerite) forman los rincones naturales de World Alive; sin el pack esos rincones salen sin rocas. Mas adelante: ciudad de las brujas. No se mueve",
       "instalar": true,
       "via": "proyecto",
       "mb": 43,
