@@ -767,6 +767,17 @@
       "via": "fab",
       "mb": 3862,
       "autor": "kcisa"
+    },
+    {
+      "nombre": "Game Animation Sample (GASP)",
+      "enlace": "https://www.fab.com/listings/880e319a-a59e-4ed2-b268-b32dac7fa016",
+      "carpeta": "Content/GASP",
+      "obligatorio": false,
+      "uso": "Aun no instalado. Animaciones de motion matching para el avatar. Plan completo en docs/AnimacionesGASP.md (se mueve todo a /Game/GASP en el proyecto temporal antes de pasarlo). Al instalarlo: poner mb real e instalar=true",
+      "instalar": false,
+      "via": "proyecto",
+      "mb": 0,
+      "autor": "Epic Games"
     }
   ]
 }
