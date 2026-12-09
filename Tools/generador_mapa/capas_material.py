@@ -111,6 +111,11 @@ def mascaras_variantes(cfg, forma):
         if lava is not None and len(variantes[i:i + 3]) < 3:
             canales[len(variantes[i:i + 3])] = cv2.resize(lava, (forma[1], forma[0]), interpolation=cv2.INTER_AREA)
             print("  + lava en el canal %d de T_Capas_%s" % (len(variantes[i:i + 3]), letra))
+            # Y en el siguiente, la mascara de la cordillera volcanica (Tools/suelo_cordillera.py)
+            volcan = cv2.imread(os.path.join(GEN, "T_Volcan.png"), cv2.IMREAD_GRAYSCALE)
+            if volcan is not None and len(variantes[i:i + 3]) < 2:
+                canales[len(variantes[i:i + 3]) + 1] = cv2.resize(volcan, (forma[1], forma[0]), interpolation=cv2.INTER_AREA)
+                print("  + cordillera volcanica en el canal %d de T_Capas_%s" % (len(variantes[i:i + 3]) + 1, letra))
         cv2.imwrite(os.path.join(GEN, "T_Capas_%s.png" % letra), np.stack(canales, -1)[..., ::-1])
         print("T_Capas_%s: %s" % (letra, ", ".join(n for n, _ in variantes[i:i + 3])))
 

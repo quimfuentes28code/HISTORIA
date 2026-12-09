@@ -299,3 +299,7 @@ SourceAssets/GranContinente/generado/vistas/
 SourceAssets/GranContinente/generado/GranContinente_Alturas_sin_repaso_*.png
 SourceAssets/GranContinente/generado/GranContinente_Alturas_sin_cauces_*.png
 SourceAssets/GranContinente/generado/GranContinente_Alturas_sin_pagoda_*.png
+# Copias locales de la cordillera volcanica (Tools/cordillera_volcanica.py, Tools/suelo_cordillera.py)
+SourceAssets/GranContinente/generado/*_sin_cordillera_*.png
+*_sin_suelo_cordillera.png
+*_sin_suelo_cordillera.jpg

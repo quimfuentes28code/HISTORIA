@@ -3,6 +3,24 @@
 Cada vez que se sube un cambio a GitHub se añade aquí una versión nueva, arriba del todo, con lo que cambia para quien juega.
 La más reciente va primero. Entre paréntesis, el código del commit en GitHub.
 
+## Versión 0.24 · 8 de diciembre de 2026
+**Aldea agrícola del bosque (E5), construida desde el plano de Eric (provisional, pendiente de revisar)**
+- La aldea E5 sale del plano dibujado en el Unreal Map Builder (`SourceAssets/Planos/plano_E5.json`, construido con `Scripts/Python/construir_plano.py`): 117 casas y edificios, 27 objetos (pozos, almiares…), 8 caminos y campos de trigo, maíz y huerto.
+- De momento todo son formas provisionales: las casas son cajas blancas, los caminos losas planas y los cultivos bloques marrones. Los campos solo se dibujan a menos de 400 m.
+- Se ha quitado la granja de prueba anterior (237 piezas con la etiqueta Granja_Este).
+- Los árboles ya no salen encima de las casas, caminos y campos de los planos (`Tools/planos_sin_arboles.py`, que también usa `Tools/arboles_mapa.py`). En este PC se han quitado 2.979 árboles.
+- Para ir: tecla º, `EnableCheats` y `BugItGo 986000 457000 13000`.
+- **En el otro PC** (Claude lo hace al actualizar), como los árboles no van en Git: `python Tools/planos_sin_arboles.py` y después `Tools/EjecutarPython.ps1 -Script Scripts/Python/quitar_arboles_planos.py`.
+
+## Versión 0.23 · 8 de diciembre de 2026
+**Suelo volcánico en la cordillera (diseño de Eric)**
+- La cordillera ya no tiene el suelo beige de la sabana ni nieve en la cresta: laderas de roca oscura y ceniza, crestas algo más claras y regueros rojizos de óxido por los barrancos de los volcanes.
+- Dentro de los cráteres, el suelo es casi negro, con tierra quemada roja y azufre amarillo alrededor de los pozos de lava, que ahora brillan.
+- Los desfiladeros mineros son de tierra roja pisada, el zigzag de la aldea es de barro y la meseta tiene hierba seca. En las laderas ya no salen hierba ni piedras con musgo.
+- Alrededor de la cordillera, el rectángulo de ceniza de los volcanes antiguos se ha cambiado por una lluvia de ceniza que se aclara poco a poco hasta la nieve y los prados.
+- Rendimiento: no gasta nada más, porque usa las mismas texturas que ya cargaba el juego. Medido: 109 fps de media.
+- Falta: cubrir las paredes verticales con roca de verdad, y los dragones.
+
 ## Versión 0.22 · 7 de diciembre de 2026
 **Ciudad de la pagoda más realista, peces vivos y vista bajo el agua**
 - Casas, posada, templo, pagoda, torii, faroles y puentes rehechos: cada teja, tabla y piedra es una pieza, con madera, yeso y piedra de fotos reales, cantos gastados y pintura desconchada. Las calles no cambian.

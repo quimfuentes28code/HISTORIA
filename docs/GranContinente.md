@@ -210,9 +210,19 @@ Diseño de Eric:
 | En Unreal | `copiar_alturas.py` con `{"rectangulo": [825, 762, 2984, 2349]}`, luego `lava_liquida.py` y `cordillera_actores.py`. Cada PC replanta con `PrepararArboles.ps1 -Plantar` |
 | Orden con otros scripts | Si otro script rehace el terreno de la zona desde su propia copia, después hay que pasar `cordillera_volcanica.py --desde_actual`. `lava_mapa.py --cauces` ya lo hace solo al terminar |
 
+#### Suelo volcánico (2026-12-08)
+
+| Qué | Cómo |
+|---|---|
+| Script | `python Tools/suelo_cordillera.py [--vista]` (sí va en Git). Repinta solo la cordillera (`generado/cordillera_mascara.png`, la escribe `cordillera_volcanica.py`) con un borde suave de unos 150 m. Parte siempre de las copias `*_sin_suelo_cordillera*`, que no van en Git; con `--desde_actual` las rehace (si `generar_todo.py`, `nieve_pinar.py`... han rehecho las capas). Al final pasa `capas_material.py` y `datos_suelo.py` |
+| Capas | Ceniza (basalto) en las laderas, regueros rojizos por los barrancos de los conos, costra negra junto a la lava, tierra roja en los desfiladeros, barro en el zigzag y hierba seca en la meseta y en las faldas bajas. La capa Roca se cambia por Ceniza: la roca lleva césped (30 %) |
+| Color de zona | Basalto oscuro, crestas algo más claras, fondo de las calderas casi negro, óxido y azufre alrededor de los pozos de lava. El rectángulo del bioma volcánico viejo se borra: debajo se rellena con lo de alrededor y encima cae una "lluvia de ceniza" que se aclara a unos 1,6 km |
+| Material | La máscara de la cordillera va en el canal B de `T_Capas_F` (`T_Volcan.png`). Allí el suelo y la roca de las pendientes toman el color de zona (`ColorZonaVolcanCerca` 0,92, `ColorZonaVolcanLejos` 1,0) conservando el relieve de su textura, y el césped visto de lejos solo sale donde hay hierba |
+| Rendimiento | Coste cero: ninguna textura nueva ni muestra nueva en el material (`T_Capas_F` ya se leía para las variantes y la lava); solo unas pocas operaciones. Medido: 109 fps de media en el arranque |
+| En Unreal | `material_terreno.py` con `{"asignar": false}` (con `true` vuelve a guardar los 131 trozos del landscape sin cambios reales) |
+
 Pendiente:
-- las paredes verticales (acantilados, desfiladeros e interior de los cráteres) estiran la textura del terreno: hay que cubrirlas con mallas de roca;
-- colores volcánicos (roca oscura y ceniza) en las capas del suelo;
+- las paredes verticales (acantilados, desfiladeros e interior de los cráteres) se ven lisas: hay que cubrirlas con mallas de roca;
 - los dragones.
 
 ### Qué debe probar el usuario
