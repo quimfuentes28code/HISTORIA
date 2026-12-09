@@ -16,7 +16,10 @@ public class Historia : ModuleRules
 			"InputCore",
 			"EnhancedInput",
 			"Landscape",
-			"Water"
+			"Water",
+			"RenderCore",
+			"RHI",
+			"Json"
 		});
 
 		// Herramientas para los scripts del editor (HerramientasEditor.cpp)

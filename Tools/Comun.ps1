@@ -5,6 +5,10 @@ $Script:VersionUnreal = '5.8'
 $Script:RaizProyecto  = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $Script:Uproject      = Join-Path $Script:RaizProyecto 'HISTORIA.uproject'
 
+# Windows trae un "python.exe" falso (WindowsApps) que solo abre la tienda: si va antes que el de verdad, los scripts fallan
+$Script:PythonReal = @(Get-Command python -All -ErrorAction SilentlyContinue | Where-Object { $_.Source -and $_.Source -notlike '*WindowsApps*' })
+if ($Script:PythonReal.Count -gt 0) { $env:Path = (Split-Path $Script:PythonReal[0].Source) + ';' + $env:Path }
+
 function Get-RutaUnreal {
     <# Devuelve la carpeta de instalacion de Unreal 5.8 (la que contiene Engine\), o $null. #>
     if ($env:UE_ROOT -and (Test-Path (Join-Path $env:UE_ROOT 'Engine\Binaries\Win64'))) { return $env:UE_ROOT }

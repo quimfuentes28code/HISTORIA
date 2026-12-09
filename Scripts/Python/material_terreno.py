@@ -381,6 +381,22 @@ c = lerp(c, lerp(dot(L, 0.333), L, 0.7) * 0.78, W.x);
 return lerp(c, P * P * 0.9, W.z);
 """, 3, F=(final, ""), T=(t_c, "RGB"), L=(l_c, "RGB"), P=(t_p, "RGB"), W=(pesos_p, ""))
         normal = g.codigo("float3 n = lerp(N, T, W.y); return lerp(n, L, W.x);", 3, N=(normal, ""), T=(t_n, "RGB"), L=(l_n, "RGB"), W=(pesos_p, ""))
+    # Suelo mojado por la lluvia (MPC_Naturaleza, lo mueve AClimaMundo): mas oscuro y brillante, con charcos en lo llano.
+    # La nieve y el hielo no se mojan. En seco no cambia nada.
+    ruta_mpc = "/Game/Naturaleza/Materiales/MPC_Naturaleza"
+    if EAL.does_asset_exist(ruta_mpc):
+        mojado = g.nodo(unreal.MaterialExpressionCollectionParameter)
+        mojado.set_editor_property("collection", EAL.load_asset(ruta_mpc))
+        mojado.set_editor_property("parameter_name", "Mojado")
+        agua = g.codigo("""
+float frio = saturate(B.b + C.b);
+float m = M * (1.0 - frio);
+float charco = smoothstep(0.10, 0.04, I) * smoothstep(0.50, 0.75, M) * smoothstep(0.13, 0.07, R) * saturate(1.0 - D / 12000.0);
+return float2(m, m * charco);
+""", 2, M=(mojado, ""), B=(t_pesos["B"], "RGB"), C=(t_pesos["C"], "RGB"), I=(inclinacion, ""), R=(ruido, ""), D=(prof, ""))
+        final = g.codigo("return F * lerp(1.0, 0.62, W.x) * lerp(1.0, 0.7, W.y);", 3, F=(final, ""), W=(agua, ""))
+        rugosidad = g.codigo("return lerp(lerp(R, min(R, 0.5), W.x), 0.08, W.y);", 1, R=(rugosidad, ""), W=(agua, ""))
+        normal = g.codigo("return lerp(N, float3(0.0, 0.0, 1.0), W.y);", 3, N=(normal, ""), W=(agua, ""))
     MEL.connect_material_property(final, "", unreal.MaterialProperty.MP_BASE_COLOR)
 
     # Flores y piedras: flores en la hierba; piedras donde la textura tiene roca (hierba rocosa, roca, roca roja)

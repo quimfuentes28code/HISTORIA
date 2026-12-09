@@ -1,0 +1,618 @@
+[
+ {
+  "tipo": "arbol_anciano",
+  "x": 34950.9,
+  "y": 19907.2,
+  "semilla": 804256533,
+  "bioma": "bosque_este",
+  "claro": 25.4
+ },
+ {
+  "tipo": "arbol_anciano",
+  "x": 45268.5,
+  "y": 15257.4,
+  "semilla": 280408692,
+  "bioma": "pradera_este",
+  "claro": 155.6
+ },
+ {
+  "tipo": "arbol_anciano",
+  "x": 33830.7,
+  "y": 18244.6,
+  "semilla": 376416539,
+  "bioma": "cerezos",
+  "claro": 26.3
+ },
+ {
+  "tipo": "arbol_anciano",
+  "x": 16076.2,
+  "y": 25901.4,
+  "semilla": 205040560,
+  "bioma": "llanura_oeste",
+  "claro": 81.2
+ },
+ {
+  "tipo": "arbol_anciano",
+  "x": 5400.7,
+  "y": 17493.3,
+  "semilla": 376476390,
+  "bioma": "montana_oeste",
+  "claro": 31.4
+ },
+ {
+  "tipo": "arbol_anciano",
+  "x": 39505.6,
+  "y": 22578.4,
+  "semilla": 27773031,
+  "bioma": "bosque_este",
+  "claro": 25.4
+ },
+ {
+  "tipo": "arbol_anciano",
+  "x": 47535.8,
+  "y": 18910.4,
+  "semilla": 263021618,
+  "bioma": "pradera_este",
+  "claro": 28.9
+ },
+ {
+  "tipo": "arbol_anciano",
+  "x": 39509.1,
+  "y": 18814.5,
+  "semilla": 828708091,
+  "bioma": "cerezos",
+  "claro": 27.2
+ },
+ {
+  "tipo": "arbol_anciano",
+  "x": 15761.3,
+  "y": 24673.3,
+  "semilla": 739761294,
+  "bioma": "llanura_oeste",
+  "claro": 74.6
+ },
+ {
+  "tipo": "arbol_anciano",
+  "x": 6943.8,
+  "y": 12013.9,
+  "semilla": 24538159,
+  "bioma": "montana_oeste",
+  "claro": 43.8
+ },
+ {
+  "tipo": "arbol_anciano",
+  "x": 39626.6,
+  "y": 23728.6,
+  "semilla": 911303979,
+  "bioma": "bosque_este",
+  "claro": 25.9
+ },
+ {
+  "tipo": "arbol_anciano",
+  "x": 43914.4,
+  "y": 14186.8,
+  "semilla": 897658722,
+  "bioma": "pradera_este",
+  "claro": 170.4
+ },
+ {
+  "tipo": "tronco_gigante",
+  "x": 38822.8,
+  "y": 27373.0,
+  "semilla": 387037215,
+  "bioma": "bosque_este",
+  "claro": 26.3
+ },
+ {
+  "tipo": "tronco_gigante",
+  "x": 9053.7,
+  "y": 18753.0,
+  "semilla": 80666077,
+  "bioma": "jungla",
+  "claro": 36.0
+ },
+ {
+  "tipo": "tronco_gigante",
+  "x": 15761.3,
+  "y": 19792.2,
+  "semilla": 28887169,
+  "bioma": "colgante",
+  "claro": 38.4
+ },
+ {
+  "tipo": "tronco_gigante",
+  "x": 8460.9,
+  "y": 28010.8,
+  "semilla": 107398505,
+  "bioma": "pantano",
+  "claro": 25.3
+ },
+ {
+  "tipo": "tronco_gigante",
+  "x": 26032.4,
+  "y": 8828.3,
+  "semilla": 240594376,
+  "bioma": "pinar",
+  "claro": 25.2
+ },
+ {
+  "tipo": "tronco_gigante",
+  "x": 36083.1,
+  "y": 30283.7,
+  "semilla": 545031842,
+  "bioma": "bosque_muerto",
+  "claro": 26.1
+ },
+ {
+  "tipo": "tronco_gigante",
+  "x": 42231.8,
+  "y": 25502.1,
+  "semilla": 773726717,
+  "bioma": "bosque_este",
+  "claro": 26.2
+ },
+ {
+  "tipo": "tronco_gigante",
+  "x": 7983.0,
+  "y": 22747.3,
+  "semilla": 944285083,
+  "bioma": "jungla",
+  "claro": 26.0
+ },
+ {
+  "tipo": "tronco_gigante",
+  "x": 17935.7,
+  "y": 19346.8,
+  "semilla": 790613291,
+  "bioma": "colgante",
+  "claro": 27.4
+ },
+ {
+  "tipo": "tronco_gigante",
+  "x": 11756.9,
+  "y": 28105.8,
+  "semilla": 60781179,
+  "bioma": "pantano",
+  "claro": 26.1
+ },
+ {
+  "tipo": "tronco_gigante",
+  "x": 30147.7,
+  "y": 11233.1,
+  "semilla": 1020980079,
+  "bioma": "pinar",
+  "claro": 25.1
+ },
+ {
+  "tipo": "tronco_gigante",
+  "x": 32088.7,
+  "y": 29680.4,
+  "semilla": 498825064,
+  "bioma": "bosque_muerto",
+  "claro": 25.0
+ },
+ {
+  "tipo": "corro_rocas",
+  "x": 45903.3,
+  "y": 20740.4,
+  "semilla": 831521056,
+  "bioma": "pradera_este",
+  "claro": 26.8
+ },
+ {
+  "tipo": "corro_rocas",
+  "x": 38349.9,
+  "y": 23395.1,
+  "semilla": 400961331,
+  "bioma": "bosque_este",
+  "claro": 25.6
+ },
+ {
+  "tipo": "corro_rocas",
+  "x": 32912.5,
+  "y": 18764.5,
+  "semilla": 335080795,
+  "bioma": "cerezos",
+  "claro": 25.7
+ },
+ {
+  "tipo": "corro_rocas",
+  "x": 17398.8,
+  "y": 26342.3,
+  "semilla": 168994616,
+  "bioma": "llanura_oeste",
+  "claro": 40.4
+ },
+ {
+  "tipo": "corro_rocas",
+  "x": 7258.7,
+  "y": 16485.6,
+  "semilla": 1067844904,
+  "bioma": "montana_oeste",
+  "claro": 65.6
+ },
+ {
+  "tipo": "corro_rocas",
+  "x": 24988.2,
+  "y": 9337.1,
+  "semilla": 802240562,
+  "bioma": "pinar",
+  "claro": 35.0
+ },
+ {
+  "tipo": "corro_rocas",
+  "x": 46496.6,
+  "y": 16265.2,
+  "semilla": 366408665,
+  "bioma": "pradera_este",
+  "claro": 125.4
+ },
+ {
+  "tipo": "corro_rocas",
+  "x": 36262.0,
+  "y": 23645.6,
+  "semilla": 242980575,
+  "bioma": "bosque_este",
+  "claro": 25.7
+ },
+ {
+  "tipo": "corro_rocas",
+  "x": 34791.9,
+  "y": 14087.3,
+  "semilla": 513328538,
+  "bioma": "cerezos",
+  "claro": 25.0
+ },
+ {
+  "tipo": "corro_rocas",
+  "x": 19981.1,
+  "y": 24326.9,
+  "semilla": 671034069,
+  "bioma": "llanura_oeste",
+  "claro": 44.8
+ },
+ {
+  "tipo": "corro_rocas",
+  "x": 7762.6,
+  "y": 12990.1,
+  "semilla": 688912841,
+  "bioma": "montana_oeste",
+  "claro": 27.1
+ },
+ {
+  "tipo": "corro_rocas",
+  "x": 22468.9,
+  "y": 13651.4,
+  "semilla": 953653710,
+  "bioma": "pinar",
+  "claro": 40.1
+ },
+ {
+  "tipo": "corro_rocas",
+  "x": 45677.9,
+  "y": 23634.1,
+  "semilla": 705800349,
+  "bioma": "pradera_este",
+  "claro": 57.5
+ },
+ {
+  "tipo": "corro_rocas",
+  "x": 36345.0,
+  "y": 20049.1,
+  "semilla": 260763637,
+  "bioma": "bosque_este",
+  "claro": 25.1
+ },
+ {
+  "tipo": "agujas_hielo",
+  "x": 37742.1,
+  "y": 12895.6,
+  "semilla": 288467404,
+  "bioma": "llanura_nevada",
+  "claro": 28.7
+ },
+ {
+  "tipo": "agujas_hielo",
+  "x": 33238.9,
+  "y": 5689.1,
+  "semilla": 468606219,
+  "bioma": "taiga",
+  "claro": 28.0
+ },
+ {
+  "tipo": "agujas_hielo",
+  "x": 13682.9,
+  "y": 4298.5,
+  "semilla": 471537934,
+  "bioma": "glaciar",
+  "claro": 28.3
+ },
+ {
+  "tipo": "agujas_hielo",
+  "x": 27319.1,
+  "y": 13598.9,
+  "semilla": 634181117,
+  "bioma": "pinar",
+  "claro": 25.7
+ },
+ {
+  "tipo": "agujas_hielo",
+  "x": 34844.9,
+  "y": 11824.9,
+  "semilla": 362400498,
+  "bioma": "llanura_nevada",
+  "claro": 671.4
+ },
+ {
+  "tipo": "agujas_hielo",
+  "x": 33112.9,
+  "y": 4393.0,
+  "semilla": 76426209,
+  "bioma": "taiga",
+  "claro": 42.6
+ },
+ {
+  "tipo": "agujas_hielo",
+  "x": 16044.7,
+  "y": 3448.3,
+  "semilla": 461762418,
+  "bioma": "glaciar",
+  "claro": 230.2
+ },
+ {
+  "tipo": "agujas_hielo",
+  "x": 26693.7,
+  "y": 10061.4,
+  "semilla": 765839601,
+  "bioma": "pinar",
+  "claro": 25.8
+ },
+ {
+  "tipo": "agujas_hielo",
+  "x": 35978.6,
+  "y": 11478.5,
+  "semilla": 167589907,
+  "bioma": "llanura_nevada",
+  "claro": 1487.7
+ },
+ {
+  "tipo": "agujas_arenisca",
+  "x": 22028.0,
+  "y": 30719.6,
+  "semilla": 381115118,
+  "bioma": "desierto",
+  "claro": 210.1
+ },
+ {
+  "tipo": "agujas_arenisca",
+  "x": 26184.9,
+  "y": 29837.8,
+  "semilla": 481147376,
+  "bioma": "canon",
+  "claro": 52.6
+ },
+ {
+  "tipo": "agujas_arenisca",
+  "x": 12454.7,
+  "y": 29113.5,
+  "semilla": 194465266,
+  "bioma": "sabana",
+  "claro": 28.4
+ },
+ {
+  "tipo": "agujas_arenisca",
+  "x": 36073.1,
+  "y": 32514.6,
+  "semilla": 390150510,
+  "bioma": "desierto",
+  "claro": 121.1
+ },
+ {
+  "tipo": "agujas_arenisca",
+  "x": 27066.6,
+  "y": 25019.7,
+  "semilla": 955240012,
+  "bioma": "canon",
+  "claro": 101.7
+ },
+ {
+  "tipo": "agujas_arenisca",
+  "x": 12927.1,
+  "y": 31884.8,
+  "semilla": 969490413,
+  "bioma": "sabana",
+  "claro": 45.6
+ },
+ {
+  "tipo": "agujas_arenisca",
+  "x": 19571.7,
+  "y": 33868.7,
+  "semilla": 739321864,
+  "bioma": "desierto",
+  "claro": 135.3
+ },
+ {
+  "tipo": "agujas_arenisca",
+  "x": 24200.9,
+  "y": 28137.3,
+  "semilla": 437158980,
+  "bioma": "canon",
+  "claro": 80.2
+ },
+ {
+  "tipo": "agujas_arenisca",
+  "x": 18343.6,
+  "y": 28389.2,
+  "semilla": 156599532,
+  "bioma": "sabana",
+  "claro": 26.6
+ },
+ {
+  "tipo": "agujas_arenisca",
+  "x": 29239.5,
+  "y": 34341.1,
+  "semilla": 1010974572,
+  "bioma": "desierto",
+  "claro": 73.9
+ },
+ {
+  "tipo": "basalto",
+  "x": 19067.9,
+  "y": 10187.4,
+  "semilla": 675328197,
+  "bioma": "volcanico",
+  "claro": 33.1
+ },
+ {
+  "tipo": "basalto",
+  "x": 30688.1,
+  "y": 28861.6,
+  "semilla": 279817238,
+  "bioma": "bosque_muerto",
+  "claro": 27.2
+ },
+ {
+  "tipo": "basalto",
+  "x": 40922.7,
+  "y": 4298.5,
+  "semilla": 589988099,
+  "bioma": "cordillera",
+  "claro": 86.3
+ },
+ {
+  "tipo": "basalto",
+  "x": 21083.3,
+  "y": 15351.9,
+  "semilla": 978268896,
+  "bioma": "volcanico",
+  "claro": 773.9
+ },
+ {
+  "tipo": "basalto",
+  "x": 33165.9,
+  "y": 29145.0,
+  "semilla": 661169569,
+  "bioma": "bosque_muerto",
+  "claro": 25.9
+ },
+ {
+  "tipo": "basalto",
+  "x": 39600.1,
+  "y": 6125.0,
+  "semilla": 502327568,
+  "bioma": "cordillera",
+  "claro": 30.3
+ },
+ {
+  "tipo": "rocas_orilla",
+  "x": 29554.4,
+  "y": 22626.4,
+  "semilla": 981489414,
+  "bioma": "bosque_este",
+  "claro": 66.5
+ },
+ {
+  "tipo": "rocas_orilla",
+  "x": 4424.5,
+  "y": 22311.5,
+  "semilla": 569413579,
+  "bioma": "jungla",
+  "claro": 49.7
+ },
+ {
+  "tipo": "rocas_orilla",
+  "x": 14926.6,
+  "y": 22358.0,
+  "semilla": 1050415695,
+  "bioma": "jungla",
+  "claro": 16.9
+ },
+ {
+  "tipo": "rocas_orilla",
+  "x": 13722.9,
+  "y": 22793.3,
+  "semilla": 691433896,
+  "bioma": "pantano",
+  "claro": 16.8
+ },
+ {
+  "tipo": "rocas_orilla",
+  "x": 23193.2,
+  "y": 16306.7,
+  "semilla": 140068232,
+  "bioma": "pinar",
+  "claro": 26.6
+ },
+ {
+  "tipo": "rocas_orilla",
+  "x": 5495.2,
+  "y": 28231.8,
+  "semilla": 285508774,
+  "bioma": "llanura_oeste",
+  "claro": 38.2
+ },
+ {
+  "tipo": "rocas_orilla",
+  "x": 10359.8,
+  "y": 28031.4,
+  "semilla": 467177704,
+  "bioma": "pantano",
+  "claro": 25.9
+ },
+ {
+  "tipo": "rocas_orilla",
+  "x": 13336.5,
+  "y": 33459.3,
+  "semilla": 955394155,
+  "bioma": "sabana",
+  "claro": 160.1
+ },
+ {
+  "tipo": "rocas_orilla",
+  "x": 39411.1,
+  "y": 30310.2,
+  "semilla": 663161487,
+  "bioma": "desierto",
+  "claro": 161.2
+ },
+ {
+  "tipo": "rocas_orilla",
+  "x": 28515.2,
+  "y": 23287.7,
+  "semilla": 753617812,
+  "bioma": "islas",
+  "claro": 456.2
+ },
+ {
+  "tipo": "rocas_orilla",
+  "x": 47409.9,
+  "y": 15383.4,
+  "semilla": 881788225,
+  "bioma": "pradera_este",
+  "claro": 144.5
+ },
+ {
+  "tipo": "rocas_orilla",
+  "x": 4896.9,
+  "y": 25807.0,
+  "semilla": 645367186,
+  "bioma": "pantano",
+  "claro": 83.4
+ },
+ {
+  "tipo": "rocas_orilla",
+  "x": 25777.0,
+  "y": 14369.2,
+  "semilla": 291229004,
+  "bioma": "pinar",
+  "claro": 25.6
+ },
+ {
+  "tipo": "rocas_orilla",
+  "x": 14533.2,
+  "y": 34970.9,
+  "semilla": 31937911,
+  "bioma": "sabana",
+  "claro": 25.5
+ }
+]

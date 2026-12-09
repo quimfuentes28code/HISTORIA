@@ -9,9 +9,14 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
+#include "HAL/IConsoleManager.h"
 #include "LandscapeProxy.h"
+#include "MapaNaturaleza.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+
+static TAutoConsoleVariable<float> CVarDensidad(TEXT("historia.DensidadPlantas"), 1.0f,
+	TEXT("Cantidad de plantas, setas e insectos de la naturaleza viva (0-1)"), ECVF_Scalability);
 
 ADispersorSuelo::ADispersorSuelo()
 {
@@ -31,10 +36,12 @@ void ADispersorSuelo::BeginPlay()
 		return;
 	}
 	CargarMascara();
+	Naturaleza = GetWorld()->GetSubsystem<UMapaNaturaleza>();
+	DensidadPuesta = CVarDensidad.GetValueOnGameThread();
 	for (int32 i = 0; i < Datos->Variedades.Num(); ++i)
 	{
 		const FVariedadDispersa& V = Datos->Variedades[i];
-		if (V.Malla && V.Densidad > 0.0f)
+		if (V.Malla && V.Densidad > 0.0f && (!V.bNatural || (Naturaleza && Naturaleza->HayMapa())))
 		{
 			VariedadesGrupo[FMath::Clamp(V.Grupo, 0, 1)].Add(i);
 		}
@@ -135,6 +142,20 @@ void ADispersorSuelo::Tick(float DeltaSeconds)
 	}
 	const FVector Camara = Pc->PlayerCameraManager->GetCameraLocation();
 
+	if (DensidadPuesta != CVarDensidad.GetValueOnGameThread())
+	{
+		// Han cambiado los ajustes graficos: se rehacen los trozos (solo los de la naturaleza viva)
+		DensidadPuesta = CVarDensidad.GetValueOnGameThread();
+		for (int32 g = 0; g < 2 && !Datos->bPiedras; ++g)
+		{
+			for (TPair<FIntPoint, FTrozo>& Par : Trozos[g])
+			{
+				BorrarTrozo(Par.Value);
+			}
+			Trozos[g].Reset();
+		}
+	}
+
 	// Crear trozos (el que falte mas cercano de los dos grupos) hasta gastar el presupuesto del fotograma
 	const double Inicio = FPlatformTime::Seconds();
 	for (int32 Vuelta = 0; Vuelta < 64; ++Vuelta)
@@ -228,13 +249,13 @@ void ADispersorSuelo::ActualizarPiedras(const FVector& Jugador)
 			Par.Value.bChoques = bChoques;
 			for (UInstancedStaticMeshComponent* Ism : Par.Value.Componentes)
 			{
-				if (Ism)
+				if (Ism && (Datos->bPiedras || Ism->ComponentHasTag(TEXT("Solido"))))
 				{
 					Ism->SetCollisionEnabled(bChoques ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 				}
 			}
 		}
-		if (!bChoques || D > RadioSoltarPiedras)
+		if (!bChoques || D > RadioSoltarPiedras || !Datos->bPiedras)
 		{
 			continue;
 		}
@@ -296,6 +317,19 @@ void ADispersorSuelo::ActualizarPiedras(const FVector& Jugador)
 	}
 }
 
+float ADispersorSuelo::CorroEn(double X, double Y, const FVariedadDispersa& V, int32 Semilla)
+{
+	if (V.Corro <= 0.0f)
+	{
+		return 1.0f;
+	}
+	// Ruido suave con bordes rotos: cada variedad tiene sus propios corros
+	const FVector2D P(X / V.Corro + Semilla * 17.31, Y / V.Corro - Semilla * 9.77);
+	const float R = 0.5f + 0.5f * (FMath::PerlinNoise2D(P) * 1.25f + 0.35f * FMath::PerlinNoise2D(P * 3.7));
+	const float Umbral = 1.0f - V.Ocupa;
+	return FMath::SmoothStep(Umbral - 0.06f, Umbral + 0.10f, 0.5f + (R - 0.5f) * 1.5f);
+}
+
 void ADispersorSuelo::CrearTrozo(int32 Grupo, const FIntPoint& Celda)
 {
 	FTrozo& Trozo = Trozos[Grupo].Add(Celda);
@@ -312,13 +346,31 @@ void ADispersorSuelo::CrearTrozo(int32 Grupo, const FIntPoint& Celda)
 	for (const int32 Indice : VariedadesGrupo[Grupo])
 	{
 		const FVariedadDispersa& V = Datos->Variedades[Indice];
-		const int32 Intentos = FMath::RoundToInt32(V.Densidad * AreaM2);
+		float Densidad = V.Densidad;
+		if (V.bNatural)
+		{
+			// Si a esta planta no le gusta ningun bioma de por aqui, ni se intenta
+			float Mejor = 0.0f;
+			for (int32 e = 0; e < 5; ++e)
+			{
+				const double Ex = X0 + T * (e == 4 ? 0.5 : double(e & 1)), Ey = Y0 + T * (e == 4 ? 0.5 : double(e >> 1));
+				Mejor = FMath::Max(Mejor, Naturaleza->Muestra(Ex, Ey).Valor(V.Biomas));
+			}
+			if (Mejor <= 0.01f)
+			{
+				continue;
+			}
+			Densidad *= V.bSolido ? 1.0f : DensidadPuesta;
+		}
+		// Lo que no llega a uno por trozo sale a veces (si no, las cosas raras no saldrian nunca)
+		const double Cuantos = Densidad * AreaM2;
+		const int32 Intentos = V.bNatural ? FMath::FloorToInt32(Cuantos + Azar.FRand()) : FMath::RoundToInt32(Cuantos);
 		TArray<FTransform> Transformadas;
 		for (int32 i = 0; i < Intentos; ++i)
 		{
 			const double X = X0 + Azar.FRand() * T;
 			const double Y = Y0 + Azar.FRand() * T;
-			const float Peso = FMath::Clamp(float(Dot4(PesosEn(X, Y), V.Capas)), 0.0f, 1.0f) * MascaraEn(X, Y);
+			const float Peso = (V.Capas.X < 0.0 ? 1.0f : FMath::Clamp(float(Dot4(PesosEn(X, Y), V.Capas)), 0.0f, 1.0f)) * MascaraEn(X, Y);
 			const float Tirada = Azar.FRand();
 			const float Escala = Azar.FRandRange(V.EscalaMin, V.EscalaMax);
 			const float Giro = Azar.FRandRange(0.0f, 360.0f);
@@ -326,19 +378,33 @@ void ADispersorSuelo::CrearTrozo(int32 Grupo, const FIntPoint& Celda)
 			{
 				continue;
 			}
+			if (V.bNatural)
+			{
+				const FMuestraNaturaleza M = Naturaleza->Muestra(X, Y);
+				const float Orilla = V.Agua > 0.0f ? FMath::Clamp((M.Agua - V.Agua + 0.1f) * 10.0f, 0.0f, 1.0f) : 1.0f;
+				if (M.Protegido > 0.35f || Tirada >= Peso * M.Valor(V.Biomas) * Orilla * CorroEn(X, Y, V, Indice))
+				{
+					continue;
+				}
+			}
 			FHitResult Hit;
 			if (!GetWorld()->LineTraceSingleByObjectType(Hit, FVector(X, Y, 500000.0), FVector(X, Y, -100000.0), Objetos, Params)
 				|| !Cast<ALandscapeProxy>(Hit.GetActor()))
 			{
 				continue;  // sin suelo o encima de un arbol / roca grande
 			}
-			if (Hit.ImpactNormal.Z < V.NormalMinima || Hit.ImpactPoint.Z < 30.0)
+			const bool bAlturaMal = V.bNatural ? Hit.ImpactPoint.Z < V.Altura.X || Hit.ImpactPoint.Z > V.Altura.Y : Hit.ImpactPoint.Z < 30.0;
+			if (Hit.ImpactNormal.Z < V.NormalMinima || bAlturaMal)
 			{
 				continue;  // demasiada pendiente, o en la orilla del mar
 			}
 			const FVector Arriba = FMath::Lerp(FVector::UpVector, FVector(Hit.ImpactNormal), V.Inclinar).GetSafeNormal();
 			const FQuat Giros = FQuat::FindBetweenNormals(FVector::UpVector, Arriba) * FQuat(FVector::UpVector, FMath::DegreesToRadians(Giro));
-			const FVector Pos = Hit.ImpactPoint - Arriba * (V.Hundir * Escala);
+			FVector Pos = Hit.ImpactPoint - Arriba * (V.Hundir * Escala);
+			if (V.Elevar.Y > 0.0)
+			{
+				Pos.Z = FMath::Max(Pos.Z, UMapaNaturaleza::NivelAgua) + Azar.FRandRange(V.Elevar.X, V.Elevar.Y);
+			}
 			Transformadas.Add(FTransform(Giros, Pos, FVector(Escala)));
 		}
 		if (Transformadas.Num() == 0)
@@ -349,7 +415,15 @@ void ADispersorSuelo::CrearTrozo(int32 Grupo, const FIntPoint& Celda)
 		UInstancedStaticMeshComponent* Ism = NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
 		Ism->SetMobility(EComponentMobility::Movable);
 		Ism->SetStaticMesh(V.Malla);
-		if (Grupo == 1)
+		for (int32 m = 0; V.Material && m < V.Malla->GetStaticMaterials().Num(); ++m)
+		{
+			Ism->SetMaterial(m, V.Material);
+		}
+		if (V.bSolido)
+		{
+			Ism->ComponentTags.Add(TEXT("Solido"));
+		}
+		if (Grupo == 1 && (Datos->bPiedras || V.bSolido))
 		{
 			// Piedras: solidas (los choques se activan solo de cerca, en ActualizarPiedras)
 			Ism->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
@@ -357,6 +431,11 @@ void ADispersorSuelo::CrearTrozo(int32 Grupo, const FIntPoint& Celda)
 		Ism->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Ism->SetCastShadow(V.bSombra);
 		Ism->bAffectDistanceFieldLighting = false;
+		if (V.bNatural && !V.bSolido)
+		{
+			Ism->bAffectDynamicIndirectLighting = false;
+			Ism->SetCanEverAffectNavigation(false);
+		}
 		Ism->SetCullDistances(int32(V.Distancia * 0.75f), int32(V.Distancia));
 		Ism->SetCachedMaxDrawDistance(V.Distancia * 1.1f);
 		Ism->SetupAttachment(RootComponent);

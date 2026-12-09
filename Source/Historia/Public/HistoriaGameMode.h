@@ -15,4 +15,8 @@ public:
 
 	/** En L_GranContinente crea el dispersor de cesped y piedras (si existe DA_SueloCercano). */
 	virtual void StartPlay() override;
+
+private:
+	/** Plantas por bioma, animales, tiempo y sonidos de la naturaleza (World Alive). */
+	void CrearNaturaleza(UWorld* Mundo);
 };

@@ -1,0 +1,232 @@
+[
+ {
+  "nombre": "bosque_este",
+  "x": 1334044,
+  "y": 696443,
+  "z": 13992,
+  "giro": 0,
+  "cabeceo": -6.0,
+  "velocidad": 600.0,
+  "aire": false
+ },
+ {
+  "nombre": "bosque_muerto",
+  "x": 647538,
+  "y": 1014503,
+  "z": 15493,
+  "giro": 67,
+  "cabeceo": -6.0,
+  "velocidad": 600.0,
+  "aire": false
+ },
+ {
+  "nombre": "canon",
+  "x": -16925,
+  "y": 904284,
+  "z": 31163,
+  "giro": 134,
+  "cabeceo": -6.0,
+  "velocidad": 600.0,
+  "aire": false
+ },
+ {
+  "nombre": "cerezos",
+  "x": 1431667,
+  "y": -235694,
+  "z": 17319,
+  "giro": 201,
+  "cabeceo": -6.0,
+  "velocidad": 600.0,
+  "aire": false
+ },
+ {
+  "nombre": "colgante",
+  "x": -766414,
+  "y": 126454,
+  "z": 12669,
+  "giro": 268,
+  "cabeceo": -6.0,
+  "velocidad": 600.0,
+  "aire": false
+ },
+ {
+  "nombre": "cordillera",
+  "x": -262556,
+  "y": -1574067,
+  "z": 183986,
+  "giro": 335,
+  "cabeceo": -6.0,
+  "velocidad": 600.0,
+  "aire": false
+ },
+ {
+  "nombre": "desierto",
+  "x": 833335,
+  "y": 1395546,
+  "z": 11035,
+  "giro": 42,
+  "cabeceo": -6.0,
+  "velocidad": 600.0,
+  "aire": false
+ },
+ {
+  "nombre": "glaciar",
+  "x": -1223035,
+  "y": -1422910,
+  "z": 29578,
+  "giro": 109,
+  "cabeceo": -6.0,
+  "velocidad": 600.0,
+  "aire": false
+ },
+ {
+  "nombre": "islas",
+  "x": 83847,
+  "y": 202032,
+  "z": 3705,
+  "giro": 176,
+  "cabeceo": -6.0,
+  "velocidad": 600.0,
+  "aire": false
+ },
+ {
+  "nombre": "jungla",
+  "x": -1645016,
+  "y": 3638,
+  "z": 10416,
+  "giro": 243,
+  "cabeceo": -6.0,
+  "velocidad": 600.0,
+  "aire": false
+ },
+ {
+  "nombre": "llanura_nevada",
+  "x": 912063,
+  "y": -972586,
+  "z": 18605,
+  "giro": 310,
+  "cabeceo": -6.0,
+  "velocidad": 600.0,
+  "aire": false
+ },
+ {
+  "nombre": "llanura_oeste",
+  "x": -864036,
+  "y": 639759,
+  "z": 5095,
+  "giro": 17,
+  "cabeceo": -6.0,
+  "velocidad": 600.0,
+  "aire": false
+ },
+ {
+  "nombre": "montana_oeste",
+  "x": -1588332,
+  "y": -405746,
+  "z": 98882,
+  "giro": 84,
+  "cabeceo": -6.0,
+  "velocidad": 600.0,
+  "aire": false
+ },
+ {
+  "nombre": "pantano",
+  "x": -1257675,
+  "y": 740531,
+  "z": 10354,
+  "giro": 151,
+  "cabeceo": -6.0,
+  "velocidad": 600.0,
+  "aire": false
+ },
+ {
+  "nombre": "pinar",
+  "x": -57864,
+  "y": -852920,
+  "z": 16610,
+  "giro": 218,
+  "cabeceo": -6.0,
+  "velocidad": 600.0,
+  "aire": false
+ },
+ {
+  "nombre": "pradera_este",
+  "x": 2152813,
+  "y": -191607,
+  "z": 11877,
+  "giro": 285,
+  "cabeceo": -6.0,
+  "velocidad": 600.0,
+  "aire": false
+ },
+ {
+  "nombre": "sabana",
+  "x": -964808,
+  "y": 1118424,
+  "z": 8118,
+  "giro": 352,
+  "cabeceo": -6.0,
+  "velocidad": 600.0,
+  "aire": false
+ },
+ {
+  "nombre": "taiga",
+  "x": 789248,
+  "y": -1372524,
+  "z": 35839,
+  "giro": 59,
+  "cabeceo": -6.0,
+  "velocidad": 600.0,
+  "aire": false
+ },
+ {
+  "nombre": "volcanico",
+  "x": -1178947,
+  "y": -758447,
+  "z": 143761,
+  "giro": 126,
+  "cabeceo": -6.0,
+  "velocidad": 600.0,
+  "aire": false
+ },
+ {
+  "nombre": "z_pagoda",
+  "x": 964676,
+  "y": -284974,
+  "z": 26200,
+  "giro": -90,
+  "cabeceo": 2.0,
+  "velocidad": 0.0,
+  "aire": false
+ },
+ {
+  "nombre": "z_inicio",
+  "x": -492437,
+  "y": 373024,
+  "z": 1724,
+  "giro": -28.5,
+  "cabeceo": -6.0,
+  "velocidad": 0.0,
+  "aire": false
+ },
+ {
+  "nombre": "z_limite",
+  "x": 900000,
+  "y": 49002,
+  "z": 2935,
+  "giro": -90,
+  "cabeceo": -6.0,
+  "velocidad": 600.0,
+  "aire": false
+ },
+ {
+  "nombre": "z_vuelo",
+  "x": 1300000,
+  "y": 800000,
+  "z": 26200,
+  "giro": 180,
+  "cabeceo": -15.0,
+  "velocidad": 6000.0,
+  "aire": true
+ }
+]

@@ -4,6 +4,7 @@
 #include "Engine/DataAsset.h"
 #include "DatosDispersion.generated.h"
 
+class UMaterialInterface;
 class UStaticMesh;
 
 /** Una planta o piedra que el dispersor coloca alrededor del jugador. */
@@ -15,6 +16,10 @@ struct FVariedadDispersa
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dispersion")
 	TObjectPtr<UStaticMesh> Malla;
 
+	/** Material propio en vez del de la malla (asi no se tocan los packs de Fab) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dispersion")
+	TObjectPtr<UMaterialInterface> Material;
+
 	/** Grupo 0 = cerca (cesped, flores), grupo 1 = lejos (piedras). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dispersion")
 	int32 Grupo = 0;
@@ -23,7 +28,7 @@ struct FVariedadDispersa
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dispersion")
 	float Densidad = 1.0f;
 
-	/** Cuanto le gusta cada capa del suelo (0..1): hierba, suelo de bosque, arena y roca. */
+	/** Cuanto le gusta cada capa del suelo (0..1): hierba, suelo de bosque, arena y roca. Primera negativa = da igual. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dispersion")
 	FVector4 Capas = FVector4(1.0, 0.0, 0.0, 0.0);
 
@@ -51,6 +56,38 @@ struct FVariedadDispersa
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dispersion")
 	bool bSombra = false;
+
+	// --- Naturaleza viva (solo si bNatural): pregunta al mapa de biomas (UMapaNaturaleza) ---
+
+	/** Respeta ciudades y caminos y usa los campos de abajo. Las variedades antiguas lo tienen apagado y no cambian. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Naturaleza")
+	bool bNatural = false;
+
+	/** Cuanto le gusta cada bioma (19 valores, orden de EBioma sin "Nada"). Vacio = todos. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Naturaleza")
+	TArray<float> Biomas;
+
+	/** Crece en corros: tamano del corro (cm, 0 = suelto por todas partes) y que parte del suelo ocupan (0..1). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Naturaleza")
+	float Corro = 0.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Naturaleza")
+	float Ocupa = 0.4f;
+
+	/** Cercania al agua que necesita (0 = da igual, 1 = en la misma orilla) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Naturaleza")
+	float Agua = 0.0f;
+
+	/** Altura del suelo sobre el mar (cm) entre la que crece. Minima negativa = dentro del agua. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Naturaleza")
+	FVector2D Altura = FVector2D(60.0, 1000000.0);
+
+	/** Centimetros sobre el suelo (insectos) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Naturaleza")
+	FVector2D Elevar = FVector2D::ZeroVector;
+
+	/** Solido de cerca (troncos, rocas) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Naturaleza")
+	bool bSolido = false;
 };
 
 /** Configuracion del dispersor de cesped y piedras (DA_SueloCercano, lo rellena Scripts/Python/dispersion_suelo.py). */
@@ -80,4 +117,8 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dispersion")
 	FVector2D Radio = FVector2D(5000.0, 15000.0);
+
+	/** El grupo 1 son piedras: solidas de cerca, y las pequenas se pueden empujar. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dispersion")
+	bool bPiedras = true;
 };

@@ -5,6 +5,8 @@
 #include "DispersorSuelo.generated.h"
 
 class UDatosDispersion;
+class UMapaNaturaleza;
+struct FVariedadDispersa;
 class UInstancedStaticMeshComponent;
 class UStaticMeshComponent;
 
@@ -17,7 +19,8 @@ class UStaticMeshComponent;
  * y con un tiempo maximo por fotograma.
  * Piedras (grupo 1): las cercanas tienen choques; las pequenas que estan al lado del jugador se cambian por
  * piedras con fisica (se pueden empujar; pesan segun su tamano).
- * Lo crea AHistoriaGameMode en L_GranContinente si existe DA_SueloCercano.
+ * Lo crea AHistoriaGameMode en L_GranContinente si existe DA_SueloCercano. Un segundo dispersor, con DA_Naturaleza,
+ * pone las plantas, troncos e insectos de cada bioma (variedades con bNatural, que respetan ciudades y caminos).
  */
 UCLASS()
 class ADispersorSuelo : public AActor
@@ -69,6 +72,8 @@ private:
 	/** Borra los trozos lejanos y devuelve el trozo que falta mas cercano (false si no falta ninguno). */
 	bool ActualizarGrupo(int32 Grupo, const FVector& Camara, FIntPoint& OutFalta, double& OutDist);
 	void ActualizarPiedras(const FVector& Jugador);
+	/** Corros de plantas: 0 fuera, 1 en el centro del corro. */
+	static float CorroEn(double X, double Y, const FVariedadDispersa& V, int32 Semilla);
 	void CrearTrozo(int32 Grupo, const FIntPoint& Celda);
 	void BorrarTrozo(FTrozo& Trozo);
 
@@ -90,4 +95,7 @@ private:
 	/** Piedras con fisica (sacadas de las instancias al acercarse el jugador). */
 	TArray<TObjectPtr<UStaticMeshComponent>> Sueltas;
 	float TiempoPiedras = 0.0f;
+	UPROPERTY(Transient)
+	TObjectPtr<UMapaNaturaleza> Naturaleza;
+	float DensidadPuesta = 1.0f;
 };
