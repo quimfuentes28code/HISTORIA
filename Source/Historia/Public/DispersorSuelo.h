@@ -95,6 +95,8 @@ private:
 	/** Piedras con fisica (sacadas de las instancias al acercarse el jugador). */
 	TArray<TObjectPtr<UStaticMeshComponent>> Sueltas;
 	float TiempoPiedras = 0.0f;
+	float TiempoAltura = 0.0f;
+	double AlturaCamara = 0.0;
 	UPROPERTY(Transient)
 	TObjectPtr<UMapaNaturaleza> Naturaleza;
 	float DensidadPuesta = 1.0f;

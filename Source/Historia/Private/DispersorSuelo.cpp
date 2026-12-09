@@ -156,14 +156,27 @@ void ADispersorSuelo::Tick(float DeltaSeconds)
 		}
 	}
 
+	// Altura de la camara sobre el suelo (cada 0,3 s): si vuela mas alto que el radio de un grupo, sus plantas
+	// no se verian, asi que no se crean trozos nuevos de ese grupo (ahorra mucho al planear o volar)
+	TiempoAltura -= DeltaSeconds;
+	if (TiempoAltura <= 0.0f)
+	{
+		TiempoAltura = 0.3f;
+		FHitResult Hit;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(DispersorAltura), false);
+		Q.AddIgnoredActor(Pc->GetPawn());
+		AlturaCamara = GetWorld()->LineTraceSingleByChannel(Hit, Camara, Camara - FVector(0, 0, 1000000.0), ECC_Visibility, Q)
+			? Camara.Z - Hit.ImpactPoint.Z : 0.0;
+	}
+
 	// Crear trozos (el que falte mas cercano de los dos grupos) hasta gastar el presupuesto del fotograma
 	const double Inicio = FPlatformTime::Seconds();
 	for (int32 Vuelta = 0; Vuelta < 64; ++Vuelta)
 	{
 		FIntPoint Falta[2];
 		double Dist[2] = {TNumericLimits<double>::Max(), TNumericLimits<double>::Max()};
-		const bool bFalta0 = ActualizarGrupo(0, Camara, Falta[0], Dist[0]);
-		const bool bFalta1 = ActualizarGrupo(1, Camara, Falta[1], Dist[1]);
+		const bool bFalta0 = ActualizarGrupo(0, Camara, Falta[0], Dist[0]) && AlturaCamara < Datos->Radio.X;
+		const bool bFalta1 = ActualizarGrupo(1, Camara, Falta[1], Dist[1]) && AlturaCamara < Datos->Radio.Y;
 		if (!bFalta0 && !bFalta1)
 		{
 			break;
@@ -435,6 +448,9 @@ void ADispersorSuelo::CrearTrozo(int32 Grupo, const FIntPoint& Celda)
 		{
 			Ism->bAffectDynamicIndirectLighting = false;
 			Ism->SetCanEverAffectNavigation(false);
+			// El viento solo se nota de cerca: lejos no se calcula. Y las sombras no se rehacen cada fotograma por el viento
+			Ism->SetWorldPositionOffsetDisableDistance(int32(FMath::Min(V.Distancia * 0.6f, 3500.f)));
+			Ism->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Rigid;
 		}
 		Ism->SetCullDistances(int32(V.Distancia * 0.75f), int32(V.Distancia));
 		Ism->SetCachedMaxDrawDistance(V.Distancia * 1.1f);
