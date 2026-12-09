@@ -5,12 +5,14 @@ Uso: powershell -File Tools/FotoJuego.ps1 [-Mapa /Game/GranContinente/Mapas/L_Gr
 Fotos en Saved/Capturas/juego_<n>.png (captura de la pantalla entera: no tapes la ventana del juego).
 Con -Puntos "x,y,z,giro,cabeceo[,volando];..." (cm y grados) el juego se dibuja sin ventana, coloca al personaje en
 cada punto, espera -Espera segundos y saca Saved/Capturas/juego_ir_<n>.png (lo hace HistoriaCharacter.cpp).
+-Extra: mas opciones para el juego, p. ej. "-dpcvars=r.MotionBlurQuality=0".
 #>
 param(
     [string]$Mapa = '/Game/GranContinente/Mapas/L_GranContinente',
     [string]$Esperas = '60,90',
     [string]$Puntos = '',
-    [int]$Espera = 25
+    [int]$Espera = 25,
+    [string]$Extra = ''
 )
 . "$PSScriptRoot\Comun.ps1"
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
@@ -22,8 +24,8 @@ $proyecto = Join-Path $RaizProyecto 'HISTORIA.uproject'
 $carpeta = Join-Path $RaizProyecto 'Saved\Capturas'
 New-Item -ItemType Directory -Force -Path $carpeta | Out-Null
 if ($Puntos) {
-    $argumentos = @("`"$proyecto`"", $Mapa, '-game', '-RenderOffScreen', '-ResX=1600', '-ResY=900', '-windowed',
-        "-HistoriaIr=`"$Puntos`"", "-HistoriaFoto=$Espera", '-unattended', '-nosound')
+    $argumentos = @("`"$proyecto`"", $Mapa, '-game', '-RenderOffScreen', '-ResX=1920', '-ResY=1080', '-ForceRes', '-windowed',
+        "-HistoriaIr=`"$Puntos`"", "-HistoriaFoto=$Espera", '-unattended', '-nosound', "$Extra ")
     Remove-Item (Join-Path $carpeta 'juego_ir_*.png') -ErrorAction SilentlyContinue
     $p = Start-Process -FilePath $exe -ArgumentList $argumentos -PassThru
     $limite = 120 + $Espera * ($Puntos.Split(';').Count + 2)

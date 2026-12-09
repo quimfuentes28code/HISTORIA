@@ -23,6 +23,16 @@ void ARioVivo::BeginPlay()
 		return;
 	}
 	Peces.SetNum(Cantidad);
+	// Grupitos: uno suelto, dos o tres
+	for (int32 I = 0; I < Cantidad;)
+	{
+		const float R = FMath::FRand();
+		const int32 Fin = FMath::Min(Cantidad, I + (R < 0.4f ? 1 : R < 0.75f ? 2 : 3));
+		for (const int32 Guia = I; I < Fin; ++I)
+		{
+			Peces[I].Guia = Guia;
+		}
+	}
 	for (int32 I = 0; I < Cantidad; ++I)
 	{
 		FPez& Pez = Peces[I];
@@ -150,6 +160,15 @@ bool ARioVivo::Colocar(FPez& Pez, const FVector& Centro, int32 TramoCentro, bool
 		{
 			continue;
 		}
+		// Los grupitos, separados entre si (en los ultimos intentos, donde se pueda)
+		const bool bJuntos = Intento < 6 && Peces.ContainsByPredicate([&P, &Pez](const FPez& Otro)
+		{
+			return &Otro != &Pez && Otro.bActivo && FVector::Dist2D(Otro.Pos, P) < 900.0;
+		});
+		if (bJuntos)
+		{
+			continue;
+		}
 		Pez.bEnEstanque = bEst;
 		Pez.Tramo = I;
 		Pez.Hondo = bEst ? FMath::FRandRange(25.0, 130.0) : FMath::FRandRange(22.0, 48.0);
@@ -166,13 +185,29 @@ bool ARioVivo::Colocar(FPez& Pez, const FVector& Centro, int32 TramoCentro, bool
 	return false;
 }
 
+void ARioVivo::ColocarJunto(FPez& Pez, const FPez& Guia)
+{
+	Pez.bEnEstanque = Guia.bEnEstanque;
+	Pez.Tramo = Guia.Tramo;
+	Pez.Hondo = Guia.Hondo + FMath::FRandRange(-8.0, 14.0);
+	Pez.Giro = Guia.Giro + FMath::FRandRange(-20.0, 20.0);
+	const double Rad = FMath::DegreesToRadians(Pez.Giro + (FMath::FRand() < 0.5f ? 115.0 : -115.0));
+	Pez.Pos = Guia.Pos + FVector(FMath::Cos(Rad), FMath::Sin(Rad), 0.0) * FMath::FRandRange(70.0, 130.0);
+	Pez.Velocidad = Pez.Crucero;
+	Pez.Destino = FVector2D(Pez.Pos);
+	Pez.SueloZ = -1.e9;
+	Pez.MirarSuelo = 0.f;
+	Pez.Pausa = 0.f;
+	Pez.Susto = 0.f;
+}
+
 void ARioVivo::ElegirDestino(FPez& Pez, int32 Indice, const FVector* HuirDe)
 {
 	const FVector2D P(Pez.Pos);
-	// Grupitos de cuatro: el primero manda y los demas suelen ir hacia donde va el
-	const FPez& Guia = Peces[(Indice / 4) * 4];
-	const bool bSeguir = !HuirDe && &Guia != &Pez && Guia.bActivo && Guia.bEnEstanque == Pez.bEnEstanque
-		&& FVector2D::Distance(P, FVector2D(Guia.Pos)) < 1200.0 && FMath::FRand() < 0.65f;
+	// En los grupitos el primero manda y los demas van hacia donde va el
+	const FPez& Guia = Peces[Pez.Guia];
+	const bool bSeguir = !HuirDe && Pez.Guia != Indice && Guia.bActivo && Guia.bEnEstanque == Pez.bEnEstanque
+		&& (FVector2D::Distance(P, FVector2D(Guia.Pos)) > 250.0 || FMath::FRand() < 0.85f);
 	if (Pez.bEnEstanque)
 	{
 		FVector2D D = bSeguir ? Guia.Destino + FVector2D(FMath::FRandRange(-120.0, 120.0), FMath::FRandRange(-120.0, 120.0)) : FVector2D::ZeroVector;
@@ -198,6 +233,13 @@ void ARioVivo::ElegirDestino(FPez& Pez, int32 Indice, const FVector* HuirDe)
 	if (bSeguir)
 	{
 		Salto = FMath::Clamp(SeguirTramo(Guia.Destino, Guia.Tramo) - Pez.Tramo, -4, 4);
+		if (FMath::Abs(Salto) < 4)
+		{
+			// Al lado del que manda, no en la otra orilla
+			Pez.Destino = Guia.Destino + FVector2D(FMath::FRandRange(-95.0, 95.0), FMath::FRandRange(-95.0, 95.0));
+			Pez.Hondo = Guia.Hondo + FMath::FRandRange(-8.0, 14.0);
+			return;
+		}
 	}
 	else if (HuirDe)
 	{
@@ -252,6 +294,10 @@ void ARioVivo::Mover(FPez& Pez, int32 Indice, const FVector& Jugador, float Dt)
 	// Giro suave hacia el destino. Quieto en el rio: de cara a la corriente
 	double GiroDeseado = FMath::RadiansToDegrees(FMath::Atan2(Falta.Y, Falta.X));
 	double Deseada = Pez.Susto > 0.f ? 260.0 : Pez.Crucero * FMath::Clamp(Dist / 120.0, 0.5, 1.0);
+	if (Pez.Guia != Indice && Pez.Susto <= 0.f && FVector2D::Distance(P, FVector2D(Peces[Pez.Guia].Pos)) > 280.0)
+	{
+		Deseada *= 1.7;  // se ha quedado atras: alcanza a su grupito
+	}
 	if (Pez.Pausa > 0.f)
 	{
 		Deseada = 5.0;
@@ -360,17 +406,28 @@ void ARioVivo::Tick(float DeltaSeconds)
 		}
 		// Al llegar (o tras un viaje rapido) aparecen todos de golpe, aun lejos; despues, solo en el borde
 		const bool bPrimera = Activos == 0;
-		for (FPez& Pez : Peces)
+		// Cada grupito aparece y desaparece junto: cuentan el sitio y la distancia del que manda
+		for (int32 I = 0; I < Peces.Num(); ++I)
 		{
-			if (Pez.bActivo && (!bCerca || FVector::Dist2D(Pez.Pos, Centro) > Alcance * 1.1))
+			FPez& Pez = Peces[I];
+			if (Pez.Guia != I)
 			{
-				Pez.bActivo = false;
-				Pez.Cuerpo->SetVisibility(false);
+				continue;
 			}
-			if (!Pez.bActivo && bCerca && Colocar(Pez, Centro, Tramo, !bPrimera))
+			bool bEsta = Pez.bActivo && bCerca && FVector::Dist2D(Pez.Pos, Centro) <= Alcance * 1.1;
+			const bool bNuevo = !bEsta && bCerca && Colocar(Pez, Centro, Tramo, !bPrimera);
+			bEsta |= bNuevo;
+			for (int32 J = I; J < Peces.Num() && Peces[J].Guia == I; ++J)
 			{
-				Pez.bActivo = true;
-				Pez.Cuerpo->SetVisibility(true);
+				if (bNuevo && J != I)
+				{
+					ColocarJunto(Peces[J], Pez);
+				}
+				if (Peces[J].bActivo != bEsta)
+				{
+					Peces[J].bActivo = bEsta;
+					Peces[J].Cuerpo->SetVisibility(bEsta);
+				}
 			}
 		}
 		EsperaReparto = bCerca ? 0.5f : 2.f;

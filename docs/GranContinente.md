@@ -161,26 +161,34 @@ Packs gratuitos de Fab por zona: `docs/PacksFab.md`.
 
 Fotos dentro del juego, sin ventana: `Tools/FotoJuego.ps1 -Puntos "x,y,z,giro,cabeceo,volando;..." -Espera 40` → `Saved/Capturas/juego_ir_N.png`.
 
-### Paso 9: Ciudad de la pagoda (2026-12-07, segunda versión)
+### Paso 9: Ciudad de la pagoda (2026-12-07, segunda versión; detalles y cerezos nuevos el 2026-12-08)
 
-Un pueblo japonés dentro de un bosque de cerezos gigantes. `Tools/PrepararCiudades.ps1` lo construye (editor cerrado, unos 20 minutos). Necesita el pack gratuito de Fab «Stylized Eastern Village» (texturas, vallas y matas). El pueblo no va en Git: cada PC lo construye y sale igual.
+Un pueblo japonés dentro de un bosque de cerezos gigantes. `Tools/PrepararCiudades.ps1` lo construye (editor cerrado, unos 45 minutos; la mitad son los cerezos). Necesita el pack gratuito de Fab «Stylized Eastern Village» (texturas, vallas y matas). El pueblo no va en Git: cada PC lo construye y sale igual.
 
 - **Relieve** (`Tools/pagoda_terreno.py`, sí va en Git): las montañas del este bajan poco a poco hacia el pueblo y la tundra. Talla el río, el estanque, la plaza y la colina de la pagoda. Parte de una copia `_sin_pagoda_` que no va en Git. Después, en Unreal: `copiar_alturas.py` con `{"json": "pagoda_terreno.json"}`.
 - **Modelos** (`Scripts/Python/pagoda_modelos.py` y `pagoda_cerezos.py`): casas, posada, templo, pagoda, torii, faroles, puentes, puestos y cerezos de 21 a 27 m, propios y hechos con código. Unreal no trae numpy: se calculan fuera con `--guardar` y `pagoda_edificios.py` los importa.
   - Cada teja, tabla, viga y piedra es una pieza aparte, con los cantos gastados (Nanite). El material `M_PagodaPieza` usa fotos de Poly Haven y añade tono distinto por pieza, pintura desconchada, barro y musgo.
   - El plano usa las medidas fijas de `SourceAssets/Pagoda/medidas_plano.json`: cambiar un modelo no mueve las calles.
   - Para rehacer solo algunos modelos o los materiales: `pagoda_edificios.py` con `{"solo": ["Puente"]}` o `{"materiales": true}`.
+- **Cerezos** (`pagoda_cerezos.py`): cada flor tiene cinco pétalos de verdad, de unos 5 cm. Las flores van en 5 ramitas de un metro y cada árbol monta unas 3.000 copias sobre su madera: árbol más grande = más flores, no flores más grandes. Es un ensamblado Nanite (plugin `NaniteAssemblyEditorUtils`) y de lejos pasa a volumen, así no se queda calvo.
+- **Pétalos que caen** (`material_petalo`): solo se ven bajo las ramas y con la cámara también por debajo de ellas: volando entre las copas o por encima no cae ninguno. Tampoco bajo un tejado. El plano pinta la altura de las ramas bajas y tejados en `T_PagodaCopas` y `T_PagodaTejados`; por eso va antes que `pagoda_edificios.py`.
+- **Casas abiertas** (`ABIERTAS` en `pagoda_modelos.py`): 98 casas con la puerta abierta y habitación por dentro (té, telas, sake, cerámica, comida y dos hogares), con luz propia (`ACiudadSector::AnadirLuces`, sin sombras y apagada a 90 m). Cortinas y farolillos no chocan (`SIN_CHOQUE`): si chocaran, no se podría entrar.
+- **Detalles** (`pagoda_objetos.py`): 25 objetos (barriles, carros, pozos, colada, guirnaldas, banderas, barcas…), unas 1.150 copias. Los reparte `detalles()` en el plano con su propio azar: tocarlos no mueve calles ni árboles.
+- **Celosías**: entre 12 y 35 m los listones se funden con su color medio; si no, de lejos parpadean.
 - **Plano** (`Tools/ciudad_pagoda_plano.py`): los caminos (`CAMINOS`) son curvas que vienen del bosque, y las casas se ponen a su vera. Juntas y con losas en el centro; sueltas y con caminos de tierra hacia fuera.
 - **Suelo**: losas, tierra y pétalos caídos van pintados en el material del terreno (`material_terreno.py`, máscara `T_PagodaSuelo`). Si cambia el plano: `material_terreno.py` con `{"solo_mascara": true}`. `Content/DatosJuego/suelo_pagoda.bin` le dice a `ADispersorSuelo` dónde no poner césped.
 - **Agua** (`ciudad_pagoda.py`): río y estanque con superficie propia; en el estanque se puede nadar (lago del plugin sin material, como la poza de la cascada).
-- **Peces** (C++ `ARioVivo`, lo coloca `ciudad_pagoda.py`): 64 peces a menos de 45 m del jugador, en el río y el estanque. Nadan a puntos al azar, descansan, van en grupitos y huyen si te acercas. El modelo es el pack gratuito «Arapaima Gigas» con colores de carpa koi; si falta el pack, el río queda sin peces.
+- **Peces** (C++ `ARioVivo`, lo coloca `ciudad_pagoda.py`): 13 peces a menos de 45 m del jugador, en el río y el estanque, sueltos o en grupos de 2 o 3. Nadan a puntos al azar, descansan y huyen si te acercas. El modelo es el pack gratuito «Arapaima Gigas» con colores de carpa koi; si falta el pack, el río queda sin peces.
 - **Vista bajo el agua** (C++ `UVistaBajoAgua`, material `M_BajoAgua` de `bajo_agua.py`): vale para todas las aguas del juego. `AguaSubsystem` apaga el efecto propio del plugin Water, porque sumado al nuestro el mar quedaba casi negro.
 - **Trampas resueltas**:
   - las plantas del pack flotaban y giraban: su viento usa el centro del objeto, que en las copias no es el de cada planta. Las plantas del pack van sin viento (`bViento` en `ACiudadSector::AnadirCopias`) y los cerezos llevan uno propio de pocos centímetros;
   - volver a asignar el material al terreno guarda todos sus trozos (170 MB) sin cambios reales: no subirlos (`git restore`);
   - un solo cristal transparente saca la casa entera de Nanite: todos los materiales son opacos o recortados.
+  - los materiales de los cerezos necesitan `used_with_voxels`; sin eso, en el juego salen grises;
+  - UE 5.8 calcula mal la velocidad del viento en los ensamblados Nanite y las flores salen borrosas, como peinadas. Los cerezos llevan `bWorldPositionOffsetWritesVelocity = false`;
+  - las ramas de una nube de flores no pueden nacer todas del mismo punto: desde abajo se ve una estrella;
   - un material de agua no se puede rehacer vaciando sus nodos (queda el del agua repetido y sale gris): se borra y se crea otra vez.
-- **Rendimiento** a 1080p, de pie en el suelo: unos 71 fps en la calle, 65 en la plaza, 70 ante la pagoda, 68 entre las casas de las afueras y de 54 a 59 junto al río. Los 86 fps de la versión anterior no sirven para comparar: aquel punto de medida puede caer dentro de una casa (hacer siempre una foto del punto).
+- **Rendimiento** a 1080p, de pie en el suelo: unos 71 fps en la calle, 67 en la plaza, 75 ante la pagoda, 70 entre las casas de las afueras y de 61 a 63 junto al río (medido el 2026-12-08, con los cerezos nuevos y todos los detalles). Los 86 fps de la versión anterior no sirven para comparar: aquel punto de medida puede caer dentro de una casa (hacer siempre una foto del punto).
 
 ### Paso 10: Cordillera volcánica entre el Oeste y el Norte (2026-12-07)
 

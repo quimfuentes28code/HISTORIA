@@ -5,6 +5,7 @@
 #include "CiudadSector.generated.h"
 
 class UInstancedStaticMeshComponent;
+class UPointLightComponent;
 class UStaticMesh;
 
 /**
@@ -28,6 +29,13 @@ public:
 	void AnadirCopias(UStaticMesh* Malla, const TArray<FTransform>& Transformaciones, float DistanciaFin, bool bColision,
 		bool bSombra, bool bViento);
 
+	/**
+	 * Luces calidas sin sombra (interior de las casas abiertas). Radio y DistanciaFin en cm; Intensidad en candelas.
+	 * Solo se encienden cerca, asi que cuestan muy poco.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Historia|Ciudad")
+	void AnadirLuces(const TArray<FVector>& Puntos, FLinearColor Color, float Intensidad, float Radio, float DistanciaFin);
+
 	/** Numero total de copias. */
 	UFUNCTION(BlueprintCallable, Category = "Historia|Ciudad")
 	int32 TotalCopias() const;
@@ -38,4 +46,7 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, Category = "Ciudad")
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Grupos;
+
+	UPROPERTY(VisibleAnywhere, Category = "Ciudad")
+	TArray<TObjectPtr<UPointLightComponent>> Luces;
 };

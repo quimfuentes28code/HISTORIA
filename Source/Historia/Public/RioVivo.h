@@ -12,9 +12,9 @@ class USkeletalMeshComponent;
 
 /**
  * Peces vivos de un rio y su estanque. Nadan al azar: eligen un sitio cercano, van hacia el curvando, a veces se quedan
- * quietos contra la corriente, van en grupitos y huyen si el jugador se acerca.
+ * quietos contra la corriente y huyen si el jugador se acerca. Son pocos: unos sueltos y otros en grupitos de dos o tres.
  * Solo existen alrededor del jugador: los que quedan lejos reaparecen mas adelante, siempre fuera de la vista cercana.
- * Asi un rio de kilometros esta lleno con unas pocas decenas de peces.
+ * Asi un rio de kilometros tiene vida con una docena de peces.
  * Lo rellena Scripts/Python/ciudad_pagoda.py con el recorrido del rio, el estanque y el modelo del pez.
  */
 UCLASS()
@@ -70,7 +70,7 @@ public:
 	FVector CentroMalla = FVector::ZeroVector;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Historia|Peces", meta = (ClampMin = "0", ClampMax = "120"))
-	int32 Cantidad = 64;
+	int32 Cantidad = 13;
 
 	/** Hasta donde hay peces alrededor del jugador (cm) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Historia|Peces")
@@ -91,6 +91,7 @@ private:
 		float Pausa = 0.f;
 		float Susto = 0.f;
 		float MirarSuelo = 0.f;
+		int32 Guia = 0;             // pez al que sigue (el mismo, si va suelto o manda el grupito)
 		int32 Tramo = 0;            // punto del recorrido mas cercano
 		bool bEnEstanque = false;
 		bool bActivo = false;
@@ -107,6 +108,7 @@ private:
 	int32 SeguirTramo(const FVector2D& P, int32 Desde) const;
 	bool TramoTranquilo(int32 I) const;
 	bool Colocar(FPez& Pez, const FVector& Centro, int32 TramoCentro, bool bLejos);
+	void ColocarJunto(FPez& Pez, const FPez& Guia);
 	void ElegirDestino(FPez& Pez, int32 Indice, const FVector* HuirDe);
 	void Mover(FPez& Pez, int32 Indice, const FVector& Jugador, float Dt);
 };

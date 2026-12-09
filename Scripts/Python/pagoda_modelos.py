@@ -7,7 +7,8 @@ Todo esta hecho de piezas sueltas, como de verdad: cada teja, tabla, viga y pied
 pelin torcida y con su propio trozo de textura (Nanite permite esa cantidad de detalle).
 Cada modelo es {material: (vertices, uv, triangulos, normales, uv1, uv2)}:
   uv  = metros; la segunda coordenada va a lo largo de la veta de la madera
-  uv1 = (numero al azar de la pieza, 0 o 1 en los cantos)     uv2 = (altura sobre el suelo, 0)
+  uv1 = (numero al azar de la pieza, 0 o 1 en los cantos)     uv2 = (altura sobre el suelo, cuanto la mueve el viento)
+  En los materiales con letras (LETRAS): uv = sitio en el dibujo T_PagodaLetras, uv1 = metros.
 El plano del pueblo usa las medidas de SourceAssets/Pagoda/medidas_plano.json: asi retocar un modelo no mueve las calles.
 """
 
@@ -22,6 +23,20 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 Z = np.array((0.0, 0.0, 1.0))
 # Canto gastado de cada material (m)
 CANTO = {"Piedra": 0.025, "PiedraMuro": 0.01, "Enlucido": 0.006, "Papel": 0.002, "Teja": 0.012, "Tablon": 0.014, "Oro": 0.008}
+
+
+# Dibujo de las letras: cuadricula de 8 x 4 (lo pinta pagoda_objetos.py). El ultimo hueco esta vacio
+LETRAS = "祭酒桜茶湯福御麺呉服陶器宿食処菓子薬花火寿司魚米油紙春風月山川"
+
+
+def casilla(letra):
+    i = LETRAS.index(letra) if letra else 31
+    return np.array((i % 8 / 8, i // 8 / 4))
+
+
+def derecha(f):
+    """Hacia la derecha de quien mira un cartel que da a f (en Unreal, mirando a +X la derecha es +Y)."""
+    return np.array((f[1], -f[0], 0.0))
 
 
 def uno(v):
@@ -74,10 +89,11 @@ P_ROCA, E_ROCA, T_ROCA = plantilla_roca()
 class Modelo:
     def __init__(self, semilla=1):
         self.p = {}
+        self.noren = ("Tela", None)                              # cortina de los vanos abiertos: tela y letras
         self.rng = np.random.default_rng(semilla)
 
     # --- Base ---------------------------------------------------------------------------------------------------
-    def mete(self, mat, v, uv, tri, nor, azar=None, canto=None):
+    def mete(self, mat, v, uv, tri, nor, azar=None, canto=None, peso=0.0):
         """Anade un trozo. El sentido de los triangulos se arregla solo con las normales."""
         v, uv, nor, tri = np.asarray(v, float), np.asarray(uv, float), uno(nor), np.asarray(tri, int)
         a, b, c = v[tri[:, 0]], v[tri[:, 1]], v[tri[:, 2]]
@@ -87,7 +103,7 @@ class Modelo:
         mal = np.einsum("ij,ij->i", n, nor[tri].sum(1)) > 0      # Unreal: triangulos al reves que cross(b-a, c-a)
         tri[mal] = tri[mal][:, [0, 2, 1]]
         azar = self.rng.random() if azar is None else azar
-        extra = np.stack([np.broadcast_to(azar, len(v)), np.broadcast_to(0.5 if canto is None else canto, len(v))], 1)
+        extra = np.stack([np.broadcast_to(azar, len(v)), np.broadcast_to(0.5 if canto is None else canto, len(v)), np.broadcast_to(peso, len(v))], 1)
         self.p.setdefault(mat, []).append((v, uv, tri, nor, extra))
 
     def cara(self, mat, pts, fuera):
@@ -246,7 +262,7 @@ class Modelo:
                 P = np.array([V[j][i] for j in range(8)])
                 self.mete(mat, P, np.array([sec[j][:2] for j in range(8)]) + v0, [(0, j, j + 1) for j in range(1, 7)], np.tile(d[i] * s, (8, 1)), az)
 
-    def lamina(self, mat, P, uv, fuera, azar=None):
+    def lamina(self, mat, P, uv, fuera, azar=None, canto=None, peso=0.0):
         """Superficie de una cuadricula de puntos (n, m, 3), con luz suave."""
         P = np.asarray(P, float)
         n, m = P.shape[:2]
@@ -254,14 +270,29 @@ class Modelo:
         N = uno(np.where((N @ np.asarray(fuera, float))[..., None] < 0, -N, N))
         T = [(i * m + j, i * m + j + 1, (i + 1) * m + j + 1) for i in range(n - 1) for j in range(m - 1)]
         T += [(i * m + j, (i + 1) * m + j + 1, (i + 1) * m + j) for i in range(n - 1) for j in range(m - 1)]
-        self.mete(mat, P.reshape(-1, 3), np.asarray(uv).reshape(-1, 2), T, N.reshape(-1, 3), azar)
+        self.mete(mat, P.reshape(-1, 3), np.asarray(uv).reshape(-1, 2), T, N.reshape(-1, 3), azar, canto, np.asarray(peso, float).reshape(-1) if np.ndim(peso) else peso)
 
-    def tela(self, mat, P, uv, fuera, azar=None):
-        """Lamina que se ve por los dos lados."""
+    def tela(self, mat, P, uv, fuera, azar=None, canto=None, peso=0.0, grueso=0.004):
+        """Lamina que se ve por los dos lados. peso = cuanto la mueve el viento (0 sujeta, 1 suelta)."""
         azar = self.rng.random() if azar is None else azar
         f = np.asarray(fuera, float)
-        self.lamina(mat, np.asarray(P) + f * 0.004, uv, f, azar)
-        self.lamina(mat, np.asarray(P) - f * 0.004, uv, -f, azar)
+        self.lamina(mat, np.asarray(P) + f * grueso, uv, f, azar, canto, peso)
+        self.lamina(mat, np.asarray(P) - f * grueso, uv, -f, azar, canto, peso)
+
+    def rotulo(self, mat, o, ancho, alto, letras, u, fuera, peso=None, filas=1):
+        """Cartel o tela con letras de arriba abajo. o = centro de arriba, u = hacia la derecha de quien lo lee."""
+        o, u, fuera = np.asarray(o, float), uno(u), uno(fuera)
+        n = len(letras)
+        for i, l in enumerate(letras):
+            a, t = np.linspace(-0.5, 0.5, 2 if peso is None else 5), np.linspace(0, 1, 2 if peso is None else 5)
+            P = o + u * (a * ancho)[None, :, None] - Z * ((i + t) / n * alto)[:, None, None]
+            # La letra guarda su proporcion: lo que sobra del hueco queda vacio
+            k = alto / n / ancho
+            du, dv = (a * max(1.0, 1 / k) if k < 1 else a), ((t - 0.5) * max(1.0, k) if k > 1 else t - 0.5)
+            uv = casilla(l) + (np.stack(np.broadcast_arrays(np.clip(du, -0.49, 0.49)[None], np.clip(dv, -0.49, 0.49)[:, None]), -1) + 0.5) / (8, 4)
+            met = np.broadcast_arrays((a * ancho)[None], ((i + t) / n * alto)[:, None])
+            w = 0.0 if peso is None else np.broadcast_to(peso(np.stack(np.broadcast_arrays(a[None], ((i + t) / n)[:, None]), -1)), (len(t), len(a)))
+            self.lamina(mat, P + fuera * 0.004, uv, fuera, met[0].reshape(-1), met[1].reshape(-1), w)
 
     # --- Tejados de teja japonesa -------------------------------------------------------------------------------
     def faldon(self, pto, medio, ancho=0.30, paso=0.27, grueso=0.22, viga="Viga", cabio=0.45, puntas=None, vuelo=0.45):
@@ -429,7 +460,7 @@ class Modelo:
             ini = np.cumsum([0] + [len(t[0]) for t in trozos])
             v = np.vstack([t[0] for t in trozos])
             r[mat] = (v, np.vstack([t[1] for t in trozos]), np.vstack([t[2] + k for t, k in zip(trozos, ini)]), np.vstack([t[3] for t in trozos]),
-                      np.vstack([t[4] for t in trozos]), np.stack([v[:, 2], 0 * v[:, 2]], 1))
+                      np.vstack([t[4][:, :2] for t in trozos]), np.stack([v[:, 2], np.concatenate([t[4][:, 2] for t in trozos])], 1))
         return r
 
 
@@ -478,35 +509,40 @@ def panel(m, tipo, eje, s, y0, y1, z0, z1, madera):
     def estera(a, b, za, zb, d):
         """Persiana de canas (sudare), a medio bajar, con el rollo debajo."""
         n = int((zb - za) / 0.022)
-        varias("Bambu", [(d + 0.004 * math.sin(i * 0.4), d + 0.011 + 0.004 * math.sin(i * 0.4), a, b, zb - 0.022 * (i + 1) + 0.003, zb - 0.022 * i) for i in range(n)], 0.003)
+        varias("Bambu", [(d + 0.004 * math.sin(i * 0.4), d + 0.011 + 0.004 * math.sin(i * 0.4), a, b, zb - 0.022 * (i + 1) + 0.001, zb - 0.022 * i) for i in range(n)], 0.003)
         varias("Tela", [(d + 0.012, d + 0.018, a + (b - a) * q - 0.006, a + (b - a) * q + 0.006, za, zb) for q in (0.15, 0.5, 0.85)])
         m.tubo("Bambu", punto(d + 0.02, a, za - 0.03), punto(d + 0.02, b, za - 0.03), 0.045, 0.045, 10)
 
-    if tipo == "shoji":                                        # papel con reticula: puertas y ventanas con luz
+    reja = "CelosiaRoja" if madera in ("MaderaRoja", "Bermellon") else "Celosia"
+    if tipo == "abierto":                                      # sin puerta: se ve (y se entra en) la habitacion
+        c(madera, -0.02, 0.06, y0, y1, z1 - 0.30, z1)
+        cortina(m, punto, normal, y0, y1, z1 - 0.24, 0.52, 0.24, *m.noren)
+    elif tipo == "shoji":                                      # papel con reticula: puertas y ventanas con luz
         zb = z0 + min(0.6, H * 0.25)
         tablas_v(z0, zb, 0.01, 0.3)
         c(madera, 0.0, 0.07, y0, y1, zb - 0.05, zb + 0.03)
         c("Papel", -0.02, 0.0, y0, y1, zb, z1)
         n = max(2, int(round(L / 0.3)))
-        f = []
+        f, marco = [], []
         for i in range(n + 1):
             a = y0 + L * i / n
-            g, d = (0.032, 0.055) if i in (0, n, n // 2) else (0.011, 0.028)
-            f.append((0.0, d, a - g, a + g, zb, z1))
+            g, d = (0.032, 0.055) if i in (0, n, n // 2) else (0.012, 0.016)
+            (marco if d > 0.05 else f).append((0.0, d, a - g, a + g, zb, z1))
         k = max(2, int(round((z1 - zb) / 0.27)))
         for i in range(k + 1):
             a, g = zb + (z1 - zb) * i / k, 0.03 if i in (0, k) else 0.010
-            f.append((0.0, 0.05 if i in (0, k) else 0.024, y0, y1, a - g, a + g))
-        varias(madera, f, 0.004)
+            (marco if i in (0, k) else f).append((0.0, 0.05 if i in (0, k) else 0.014, y0, y1, a - g, a + g))
+        varias(madera, marco, 0.004)
+        varias("Reja", f, 0.003)
         if z0 > 3 and L > 1.2 and rng.random() < 0.45:
             estera(y0 + 0.12, y1 - 0.12, z1 - H * rng.uniform(0.3, 0.6), z1 - 0.1, 0.11)
     elif tipo == "celosia":                                    # listones verticales delante del papel
         tablas_v(z0, z0 + 0.45, 0.03, 0.25)
-        c("Papel", -0.02, 0.0, y0, y1, z0 + 0.45, z1)
-        n = max(5, int(round(L / 0.105)))
+        c("PapelCelosia", -0.02, 0.0, y0, y1, z0 + 0.45, z1)
+        n = max(4, int(round(L / 0.155)))
         j = rng.normal(0, 0.0025, (n, 2))
-        varias(madera, [(0.045 + p, 0.105 + p, y0 + L * (i + 0.5) / n - 0.024 + q, y0 + L * (i + 0.5) / n + 0.024 + q, z0 + 0.4, z1) for i, (p, q) in enumerate(j)], 0.006)
-        varias(madera, [(0.02, 0.13, y0, y1, a - 0.035, a + 0.035) for a in (z0 + 0.45, z0 + 0.45 + (H - 0.45) * 0.62, z1 - 0.05)])
+        varias(reja, [(0.005 + p, 0.045 + p, y0 + L * (i + 0.5) / n - 0.030 + q, y0 + L * (i + 0.5) / n + 0.030 + q, z0 + 0.4, z1) for i, (p, q) in enumerate(j)], 0.006)
+        varias(madera, [(0.0, 0.075, y0, y1, a - 0.035, a + 0.035) for a in (z0 + 0.45, z0 + 0.45 + (H - 0.45) * 0.62, z1 - 0.05)])
     elif tipo == "tablas":
         tablas_v(z0, z1)
         varias(madera, [(0.04, 0.085, y0, y1, a - 0.045, a + 0.045) for a in (z0 + H * 0.2, z0 + H * 0.8)])
@@ -520,9 +556,9 @@ def panel(m, tipo, eje, s, y0, y1, z0, z1, madera):
     elif tipo == "ventana":                                    # enlucido con ventana de celosia
         c("Enlucido", -0.03, 0.0, y0, y1, z0, z1)
         a, b, za, zb = y0 + L * 0.16, y1 - L * 0.16, z0 + H * 0.3, z0 + H * 0.82
-        c("Papel", 0.0, 0.012, a, b, za, zb)
-        n = max(4, int((b - a) / 0.12))
-        varias(madera, [(0.03, 0.075, a + (b - a) * i / n - 0.02, a + (b - a) * i / n + 0.02, za, zb) for i in range(n + 1)], 0.006)
+        c("PapelCelosia", 0.0, 0.012, a, b, za, zb)
+        n = max(3, int((b - a) / 0.17))
+        varias(reja, [(0.012, 0.05, a + (b - a) * i / n - 0.02, a + (b - a) * i / n + 0.02, za, zb) for i in range(n + 1)], 0.006)
         varias(madera, [(0.0, 0.12, a - 0.1, b + 0.1, za - 0.07, za + 0.03), (0.0, 0.10, a - 0.1, b + 0.1, zb - 0.03, zb + 0.06),
                         (0.0, 0.10, a - 0.06, a, za, zb), (0.0, 0.10, b, b + 0.06, za, zb), (0.02, 0.06, a, b, (za + zb) / 2 - 0.02, (za + zb) / 2 + 0.02)])
         p, q = punto(0.0, (a + b) / 2, zb + 0.2), punto(0.42, (a + b) / 2, zb + 0.08)     # tejadillo de tablas
@@ -533,20 +569,74 @@ def panel(m, tipo, eje, s, y0, y1, z0, z1, madera):
     elif tipo == "puerta":                                     # puerta corredera con cortina de tela (noren)
         panel(m, "shoji", eje, s, y0, y1, z0, z1 - 0.35, madera)
         c(madera, -0.02, 0.08, y0, y1, z1 - 0.4, z1)
-        m.tubo("Bambu", punto(0.24, y0 - 0.02, z1 - 0.29), punto(0.24, y1 + 0.02, z1 - 0.29), 0.022, 0.022, 10)
-        az = rng.random()
-        for i in range(3):
-            a = np.linspace(y0 + L * i / 3 + 0.015, y0 + L * (i + 1) / 3 - 0.015, 15)
-            t = np.linspace(0, 1, 9)[:, None]
-            fase = rng.uniform(0, 6, 2)
-            onda = (0.012 + 0.03 * t) * np.sin(a[None] * 17 + fase[0]) + 0.05 * t * t * math.sin(fase[1])
-            zz = z1 - 0.29 - t * (0.82 + 0.012 * np.sin(a[None] * 9 + fase[0]))
-            m.tela("Tela", punto(0.24 + onda, a[None], zz), np.stack(np.broadcast_arrays(a[None], -zz), -1), normal, az)
+        cortina(m, punto, normal, y0, y1, z1 - 0.29, 0.82)
 
 
-def planta(m, hx, hy, z0, z1, frente, lados, detras, madera, poste=0.09, viga="Viga"):
-    """Las cuatro fachadas de un piso. frente = lista de vanos; lados y detras = tipos que se repiten."""
-    m.caja("Viga", -hx + 0.03, hx - 0.03, -hy + 0.03, hy - 0.03, z0, z1)
+def cortina(m, punto, normal, y0, y1, z, cae, d=0.24, mat="Tela", letras=None):
+    """Cortina corta de la entrada (noren), en tres panos colgados de una cana. letras = la de cada pano (None, vacio)."""
+    L, rng = y1 - y0, m.rng
+    m.tubo("Bambu", punto(d, y0 - 0.02, z), punto(d, y1 + 0.02, z), 0.022, 0.022, 10)
+    az = rng.random()
+    r = derecha(normal)
+    s = 1 if np.dot(punto(0, 1, 0) - punto(0, 0, 0), r) > 0 else -1
+    for i in range(3):
+        a = np.linspace(y0 + L * i / 3 + 0.015, y0 + L * (i + 1) / 3 - 0.015, 15)
+        t = np.linspace(0, 1, 9)[:, None]
+        fase = rng.uniform(0, 6, 2)
+        onda = (0.012 + 0.03 * t) * np.sin(a[None] * 17 + fase[0]) + 0.05 * t * t * math.sin(fase[1])
+        zz = z - t * (cae + 0.012 * np.sin(a[None] * 9 + fase[0]))
+        P = punto(d + onda, a[None], zz)
+        met = np.broadcast_arrays(a[None], -zz)
+        if letras is None:
+            m.tela(mat, P, np.stack(met, -1), normal, az)
+        else:
+            w = min(L / 3, cae)
+            uv = [np.clip(q, -0.49, 0.49) for q in (s * (a[None] - a.mean()) / w, (t - 0.5) * cae / w)]
+            l = letras[i if s > 0 else 2 - i]
+            m.tela(mat, P, casilla(l) + (np.stack(np.broadcast_arrays(*uv), -1) + 0.5) / (8, 4), normal, met[0].reshape(-1), met[1].reshape(-1))
+
+
+def cartel(m, c, letras, lado, fuera, mat="Rotulo", tumbado=True, marco=0.05, doble=False):
+    """Tabla con letras. c = centro, lado = tamano de cada letra."""
+    c, f = np.asarray(c, float), uno(fuera)
+    n = len(letras)
+    an, al = (lado * n, lado) if tumbado else (lado, lado * n)
+    m.piezas("Viga", [c], np.stack([f, derecha(f), Z]), (0.022, an / 2 + marco, al / 2 + marco), 0.012)
+    for g in ((f, -f) if doble else (f,)):
+        d = derecha(g)
+        if tumbado:
+            for i, l in enumerate(letras):
+                m.rotulo(mat, c + g * 0.022 + d * (lado * (i + 0.5) - an / 2) + Z * lado / 2, lado, lado, l, d, g)
+        else:
+            m.rotulo(mat, c + g * 0.022 + Z * al / 2, an, al, letras, d, g)
+
+
+def planta(m, hx, hy, z0, z1, frente, lados, detras, madera, poste=0.09, viga="Viga", fondo=3.4):
+    """Las cuatro fachadas de un piso. frente = lista de vanos; lados y detras = tipos que se repiten.
+    Con vanos "abierto" deja detras una habitacion hueca de 'fondo' metros; devuelve su caja (x0, x1, y0, y1)."""
+    X, Y, sala = hx - 0.03, hy - 0.03, None
+    ab = [i for i, t in enumerate(frente) if t == "abierto"]
+    if not ab:
+        m.caja("Viga", -X, X, -Y, Y, z0, z1)
+    else:
+        w = 2 * hy / len(frente)
+        x0, y0, y1 = hx - fondo, max(-hy + w * ab[0] - 0.5 * w, -hy + 0.2), min(-hy + w * (ab[-1] + 1) + 0.5 * w, hy - 0.2)
+        sala = (x0, hx, y0, y1)
+        m.caja("Viga", -X, x0, -Y, Y, z0, z1)
+        m.caja("Viga", x0, X, -Y, y0, z0, z1)
+        m.caja("Viga", x0, X, y1, Y, z0, z1)
+        e, zs, zt = 0.02, z0 + 0.10, z1 - 0.02
+        m.cara("Enlucido", [(x0 + e, y0, zs), (x0 + e, y1, zs), (x0 + e, y1, zt), (x0 + e, y0, zt)], (1, 0, 0))
+        for y, f in ((y0 + e, 1), (y1 - e, -1)):
+            m.cara("Enlucido", [(x0, y, zs), (hx - 0.03, y, zs), (hx - 0.03, y, zt), (x0, y, zt)], (0, f, 0))
+        n = int((y1 - y0) / 0.24)                              # suelo de tablas y techo con vigas
+        a = y0 + (np.arange(n) + 0.5) * (y1 - y0) / n
+        m.piezas("Tablon", np.column_stack([0 * a + (x0 + hx) / 2, a, 0 * a + zs - 0.03]), np.eye(3), (fondo / 2, (y1 - y0) / n / 2 - 0.002, 0.03), 0.004)
+        m.cara("Madera", [(x0, y0, zt), (hx, y0, zt), (hx, y1, zt), (x0, y1, zt)], (0, 0, -1))
+        for x in np.linspace(x0 + 0.3, hx - 0.5, 4):
+            m.caja("Viga", x - 0.06, x + 0.06, y0, y1, zt - 0.16, zt)
+        for y in (y0 + 0.05, y1 - 0.05):
+            m.caja("Viga", x0, x0 + 0.1, y - 0.05, y + 0.05, zs, zt)
 
     def tira(eje, s, medio, tipos):
         n = len(tipos)
@@ -563,18 +653,61 @@ def planta(m, hx, hy, z0, z1, frente, lados, detras, madera, poste=0.09, viga="V
     tira("x", -hx, hy, [detras] * max(2, round(hy * 2 / 2.2)))
     for s in (-1, 1):
         tira("y", s * hy, hx, [lados[i % len(lados)] for i in range(max(2, round(hx * 2 / 2.2)))])
+    return sala
 
 
-def farolillo(m, x, y, z, r=0.24, alto=0.62):
-    """Farolillo rojo de papel con sus aros, colgado en (x, y, z = enganche)."""
-    m.tubo("Viga", (x, y, z), (x, y, z - 0.18), 0.008, 0.008, 6, False)
-    z -= 0.25 + alto
-    t = np.linspace(0, 1, 23)
-    perfil = [((0.55 + 0.45 * math.sin(math.pi * q) ** 0.6) * r * (1 - 0.035 * (i % 2)), q * alto) for i, q in enumerate(t)]
-    m.torno("Farol", (x, y, z), perfil, 16)
-    for a in (-0.07, alto):
-        m.tubo("Viga", (x, y, z + a), (x, y, z + a + 0.07), r * 0.58, r * 0.58, 16)
-    m.tubo("Paja", (x, y, z - 0.07), (x, y, z - 0.26), 0.012, 0.03, 8)
+def farolillo(m, x, y, z, r=0.24, alto=0.62, letra="祭", mat="FarolRojo", giro=0.0):
+    """Farolillo de papel (chochin) colgado en (x, y, z = enganche): papel tensado sobre aros de bambu, bocas lacadas con su
+    aro dorado, asa de alambre, la letra pintada por delante y por detras, y una borla."""
+    c = np.array((x, y, z - 0.24 - alto))
+    n, aros = 24, max(9, int(alto / 0.045))
+    t = np.linspace(0, 1, 2 * aros + 1)
+    rr = r * (0.60 + 0.40 * np.sin(np.pi * t) ** 0.62) * np.where(np.arange(len(t)) % 2, 0.972, 1.0)
+    a = np.linspace(0, 2 * math.pi, n + 1)
+    d = np.stack([np.cos(a + giro), np.sin(a + giro), 0 * a], 1)
+    P = c + d[None] * rr[:, None, None] + Z * (t * alto)[:, None, None]
+    # La letra ocupa un tercio de vuelta, dos veces; el resto del papel cae en el margen vacio de su casilla
+    an = min(0.62 * alto, 1.5 * r)
+    s = ((a + math.pi / 2) % math.pi - math.pi / 2) * r
+    u = np.clip(-s / an, -0.49, 0.49)                            # hacia la derecha de quien la mira
+    v = np.clip((0.5 - t) * alto / an, -0.49, 0.49)
+    uv = casilla(letra) + (np.stack(np.broadcast_arrays(u[None], v[:, None]), -1) + 0.5) / (8, 4)
+    salto = np.nonzero(np.abs(np.diff(u)) > 0.5)[0]              # donde empieza la segunda cara no puede haber un triangulo que cruce la casilla
+    cortes = [0, *(int(i) for i in salto), n]
+    N = uno(d[None] - Z * (np.gradient(rr) / np.gradient(t * alto))[:, None, None])
+    m_ = len(a)
+    for i0, i1 in zip(cortes, cortes[1:]):
+        for j0, j1 in ((i0, i0 + 1), (i0 + 1, i1)) if i0 else ((i0, i1),):
+            q = slice(j0, j1 + 1)
+            k = j1 - j0 + 1
+            if k < 2:
+                continue
+            uq = uv[:, q].copy()
+            if j1 == j0 + 1 and i0:
+                uq[..., 0] = uv[:, j1:j1 + 1, 0]
+            T = [(e * k + f, e * k + f + 1, (e + 1) * k + f + 1) for e in range(len(t) - 1) for f in range(k - 1)]
+            T += [(e * k + f, (e + 1) * k + f + 1, (e + 1) * k + f) for e in range(len(t) - 1) for f in range(k - 1)]
+            met = np.broadcast_arrays((a[q] * r)[None], (t * alto)[:, None])
+            m.mete(mat, P[:, q].reshape(-1, 3), uq.reshape(-1, 2), T, N[:, q].reshape(-1, 3), met[0].reshape(-1), met[1].reshape(-1))
+    b = r * 0.62
+    for z0, s in ((alto, 1), (0.0, -1)):                         # bocas
+        o = c + Z * z0
+        m.torno("Laca", o, [(b * 0.80, 0), (b * 1.04, -0.012 * s), (b * 1.06, 0.035 * s), (b * 0.98, 0.065 * s), (b * 0.80, 0.065 * s), (b * 0.78, 0.0)][::s], 20)
+        m.torno("Oro", o + Z * 0.018 * s, [(b * 1.05, -0.007), (b * 1.085, 0), (b * 1.05, 0.007)], 20)
+    m.torno("Laca", c, [(0, -0.01), (b * 0.82, -0.01)], 12)
+    # Asa de alambre y cuerda
+    q = np.linspace(0, math.pi, 9)
+    e = np.array((-math.sin(giro), math.cos(giro), 0))
+    asa = c + Z * (alto + 0.05) + e * (np.cos(q) * b)[:, None] + Z * (np.sin(q) * 0.11)[:, None]
+    for i in range(8):
+        m.tubo("Laca", asa[i], asa[i + 1], 0.005, 0.005, 5, False)
+    m.tubo("Paja", c + Z * (alto + 0.16), (x, y, z), 0.007, 0.007, 6, False)
+    # Borla
+    o = c - Z * 0.06
+    m.tubo("Oro", o, o - Z * 0.05, 0.010, 0.016, 8)
+    for i in range(9):
+        w = np.array((math.cos(i * 0.698), math.sin(i * 0.698), 0)) * 0.016
+        m.tubo("TelaRoja", o - Z * 0.045 + w * 0.5, o - Z * (0.05 + 0.17 * alto / 0.62) + w * 1.5, 0.006, 0.004, 5)
 
 
 def tejadillo(m, x, hy, z, sale, alto):
@@ -669,15 +802,21 @@ def losa_entrada(m, x, y, z=0.0, ancho=1.5):
 
 
 # --- Edificios -----------------------------------------------------------------------------------------------------
-def machiya(ancho, fondo, bajo, alto, madera, balcon=False, pend=0.56, semilla=1):
-    """Casa de calle. bajo y alto = vanos de la fachada en cada piso, de izquierda a derecha (alto vacio = un solo piso)."""
+def machiya(ancho, fondo, bajo, alto, madera, balcon=False, pend=0.56, semilla=1, abierta=None):
+    """Casa de calle. bajo y alto = vanos de la fachada en cada piso, de izquierda a derecha (alto vacio = un solo piso).
+    abierta = una de ABIERTAS: los vanos "abierto" dan a una habitacion en la que se entra."""
     m = Modelo(semilla)
+    if abierta:
+        m.noren = (abierta["noren"], abierta["letras"])
     hx, hy = fondo / 2, ancho / 2
     zocalo(m, hx, hy)
     z = 0.32
-    planta(m, hx, hy, z, z + 2.75, bajo, ["muro", "ventana", "muro"], "muro", madera)
+    sala = planta(m, hx, hy, z, z + 2.75, bajo, ["muro", "ventana", "muro"], "muro", madera)
+    if sala:
+        from pagoda_objetos import surtido
+        surtido(m, abierta["tipo"], sala, z + 0.10)
     for i, t in enumerate(bajo):
-        if t == "puerta":
+        if t in ("puerta", "abierto"):
             losa_entrada(m, hx + 0.55, -hy + ancho * (i + 0.5) / len(bajo), 0.10)
     z += 2.75
     if alto:
@@ -686,6 +825,25 @@ def machiya(ancho, fondo, bajo, alto, madera, balcon=False, pend=0.56, semilla=1
             if t == "puerta":
                 for e in (0, 1):
                     farolillo(m, hx + 1.0, -hy + ancho * (i + e) / len(bajo), z - 0.22)
+        if sala and abierta.get("cartel"):
+            ab = [i for i, t in enumerate(bajo) if t == "abierto"]
+            a, b = (-hy + ancho * q / len(bajo) for q in (ab[0], ab[-1] + 1))
+            letra, farol = abierta["cartel"][0], abierta["farol"]
+            for y in (a, b):                                      # dos faroles grandes a los lados y otro, mas pequeno, en medio
+                farolillo(m, hx + 0.98, y, z - 0.22, 0.27, 0.74, letra, farol)
+            farolillo(m, hx + 0.98, (a + b) / 2, z - 0.22, 0.17, 0.42, letra, farol)
+            cx, cz = (1.08, 0.37) if balcon else (0.62, 0.64)     # con balcon, mas bajo y hacia la calle: si no, lo tapa
+            cartel(m, (hx + cx, (a + b) / 2, z + cz), abierta["cartel"], 0.58, uno((1, 0, 0)))
+            for y in (a + 0.5, b - 0.5):
+                m.palo("Viga", (hx + cx - 0.52, y, z + cz + 0.16), (hx + cx - 0.02, y, z + cz + 0.06), 0.05, 0.05)
+                m.caja("Viga", hx + cx - 0.04, hx + cx + 0.03, y - 0.035, y + 0.035, z + cz - 0.52 + (0.14 if balcon else 0), z + cz - 0.28)
+            y = b + 0.55 if b < -a else a - 0.55                  # y uno que cuelga, para quien viene por la calle
+            cartel(m, (hx + 0.62, y, z - 0.80), abierta["cartel"][:2], 0.34, (0, 1, 0), "RotuloClaro", False, 0.03, True)
+            for q in (-0.12, 0.12):
+                m.tubo("Cuerda", (hx + 0.62 + q, y, z - 0.45), (hx + 0.62 + q, y, z - 0.2), 0.006, 0.006, 5, False)
+            if abierta["tipo"] == "sake":                         # bola de cedro de las bodegas
+                m.rocas("Hoja", [(hx + 0.95, (a * 3 + b) / 4, z - 0.50)], np.eye(3), (0.24, 0.24, 0.24), 2, 0.05)
+                m.tubo("Cuerda", (hx + 0.95, (a * 3 + b) / 4, z - 0.3), (hx + 0.95, (a * 3 + b) / 4, z - 0.2), 0.01, 0.01, 6, False)
         z += 0.12
         planta(m, hx - 0.25, hy, z, z + 2.5, alto, ["ventana", "muro"], "muro", madera)
         if balcon:
@@ -1118,23 +1276,53 @@ def escalera(largo, sube, ancho=9.0):
 ESCALERA = (68.0, 18.0)
 
 
+S, C, P, B, V, A = "shoji", "celosia", "puerta", "tablas", "ventana", "abierto"
+# Casas de calle: (ancho, fondo, vanos de abajo, vanos de arriba, madera, otros datos)
+CASAS = {
+    "Machiya1": (7.6, 8.6, [C, P, C, C], [C, S, S, C], "Madera", dict(semilla=1)),
+    "Machiya2": (10.4, 9.4, [C, C, P, S, C], [S, S, S, S, S], "MaderaRoja", dict(balcon=True, semilla=2)),
+    "Machiya3": (6.4, 8.4, [P, C, C], [C, C, C], "MaderaRoja", dict(semilla=3)),
+    "Machiya4": (9.2, 8.8, [S, S, P, C, C], [V, C, C, V], "Madera", dict(semilla=4)),
+    "Machiya5": (12.2, 9.8, [C, C, P, P, C, C], [C, S, S, S, S, C], "Madera", dict(balcon=True, semilla=5)),
+    "Casita1": (8.6, 6.6, [B, P, S, C], [], "Madera", dict(pend=0.72, semilla=6)),
+    "Casita2": (10.6, 7.2, [V, S, P, S, B], [], "MaderaRoja", dict(pend=0.72, semilla=7)),
+    "Casita3": (6.8, 6.0, [P, C, B], [], "Madera", dict(pend=0.74, semilla=8)),
+}
+# Las mismas casas, abiertas: se entra y cada una es una cosa. Ocupan lo mismo, asi que el plano puede cambiar una por otra
+ABIERTAS = {
+    "Tienda1": dict(casa="Machiya1", bajo=[C, A, A, C], tipo="te", noren="NorenVerde", letras=(None, "茶", None), cartel="御茶処", farol="FarolBlanco"),
+    "Tienda2": dict(casa="Machiya2", bajo=[C, A, A, S, C], tipo="telas", noren="NorenAzul", letras=("呉", "桜", "服"), cartel="呉服", farol="FarolBlanco"),
+    "Tienda3": dict(casa="Machiya3", bajo=[A, A, C], tipo="sake", noren="NorenOcre", letras=(None, "酒", None), cartel="酒処", farol="FarolRojo"),
+    "Tienda4": dict(casa="Machiya4", bajo=[S, A, A, C, C], tipo="ceramica", noren="NorenClaro", letras=("陶", None, "器"), cartel="陶器", farol="FarolBlanco"),
+    "Tienda5": dict(casa="Machiya5", bajo=[C, C, A, A, C, C], tipo="comida", noren="NorenRojo", letras=("麺", None, "処"), cartel="御食処", farol="FarolRojo"),
+    "Hogar1": dict(casa="Casita1", bajo=[B, A, S, C], tipo="hogar", noren="NorenAzul", letras=(None, "花", None)),
+    "Hogar2": dict(casa="Casita2", bajo=[V, S, A, S, B], tipo="hogar", noren="NorenRojo", letras=(None, "福", None)),
+}
+
+
+def casa(nombre):
+    d = ABIERTAS.get(nombre)
+    ancho, fondo, bajo, alto, madera, mas = CASAS[d["casa"] if d else nombre]
+    return machiya(ancho, fondo, d["bajo"] if d else bajo, alto, madera, abierta=d, **mas)
+
+
+def vanos(nombre):
+    """(x de la fachada, [(tipo, y0, y1)]) de la planta baja: para poner cosas delante sin tapar la entrada."""
+    d = ABIERTAS.get(nombre)
+    ancho, fondo, bajo = CASAS[d["casa"] if d else nombre][:3]
+    bajo = d["bajo"] if d else bajo
+    w = ancho / len(bajo)
+    return fondo / 2, [(t, -ancho / 2 + w * i, -ancho / 2 + w * (i + 1)) for i, t in enumerate(bajo)]
+
+
 def todos(solo=None):
-    S, C, P, B, V = "shoji", "celosia", "puerta", "tablas", "ventana"
-    M, Q = "Madera", "MaderaRoja"
     modelos = {
-        "Machiya1": lambda: machiya(7.6, 8.6, [C, P, C, C], [C, S, S, C], M, semilla=1),
-        "Machiya2": lambda: machiya(10.4, 9.4, [C, C, P, S, C], [S, S, S, S, S], Q, balcon=True, semilla=2),
-        "Machiya3": lambda: machiya(6.4, 8.4, [P, C, C], [C, C, C], Q, semilla=3),
-        "Machiya4": lambda: machiya(9.2, 8.8, [S, S, P, C, C], [V, C, C, V], M, semilla=4),
-        "Machiya5": lambda: machiya(12.2, 9.8, [C, C, P, P, C, C], [C, S, S, S, S, C], M, balcon=True, semilla=5),
-        "Casita1": lambda: machiya(8.6, 6.6, [B, P, S, C], [], M, pend=0.72, semilla=6),
-        "Casita2": lambda: machiya(10.6, 7.2, [V, S, P, S, B], [], Q, pend=0.72, semilla=7),
-        "Casita3": lambda: machiya(6.8, 6.0, [P, C, B], [], M, pend=0.74, semilla=8),
         "Posada": posada, "Almacen": almacen, "Templo": templo, "Pagoda5": pagoda,
         "Torii": torii, "ToriiChico": lambda: torii(5.2), "FarolPiedra": farol_piedra, "Farola": farola, "FarolCalle": farol_calle,
         "Puesto1": lambda: puesto("TelaRoja"), "Puesto2": lambda: puesto("Tela"),
         "Puente": puente, "PuenteChico": lambda: puente(19.0, 3.2, 1.1, 22), "Escalera": lambda: escalera(*ESCALERA),
     }
+    modelos.update({n: lambda n=n: casa(n) for n in (*CASAS, *ABIERTAS)})
     return {n: f().datos() for n, f in modelos.items() if not solo or n in solo}
 
 
@@ -1142,6 +1330,7 @@ def main():
     """Con --guardar deja las formas para pagoda_edificios.py (Unreal no trae numpy) y las medidas para el plano.
     Nombres sueltos (Machiya1 Puente...) calculan solo esos modelos."""
     import pagoda_cerezos
+    import pagoda_objetos
     sal = os.path.join(RAIZ, "Saved", "Historia", "pagoda")
     solo = [a for a in sys.argv[1:] if not a.startswith("--")]
     with open(os.path.join(RAIZ, "SourceAssets", "Pagoda", "medidas_plano.json")) as f:
@@ -1149,14 +1338,19 @@ def main():
     indice, pos = {}, 0
     os.makedirs(sal, exist_ok=True)
     bruto = open(os.path.join(sal, "formas.bin"), "wb") if "--guardar" in sys.argv else None
-    for n, partes in dict(todos(solo), **({} if solo else pagoda_cerezos.todos())).items():
+    nodos = {}
+    for n, partes in dict(todos(solo), **pagoda_objetos.todos(solo), **{k: v for k, v in pagoda_cerezos.todos().items() if not solo or k in solo}).items():
+        if "nodos" in partes:                                    # cerezos: sitios de las ramitas
+            nodos[n] = partes.pop("nodos")
         v = np.vstack([p[0] for p in partes.values()])
         medidas.setdefault(n, dict(min=v.min(0).round(3).tolist(), max=v.max(0).round(3).tolist()))
         print("%-12s %8d tri  %s .. %s  %s" % (n, sum(len(p[2]) for p in partes.values()), v.min(0).round(1), v.max(0).round(1), list(partes)))
         indice[n] = {}
         for mat, p in partes.items():
             if len(p) == 4:                                      # cerezos y petalos: sin datos de pieza
-                p = (*p, np.full((len(p[0]), 2), 0.5), np.stack([p[0][:, 2], 0 * p[0][:, 2]], 1))
+                p = (*p, np.full((len(p[0]), 2), 0.5))
+            if len(p) == 5:
+                p = (*p, np.stack([p[0][:, 2], 0 * p[0][:, 2]], 1))
             q = []
             for a, tipo in zip(p, "ffifff"):                      # vertices, uv, triangulos, normales, uv1, uv2
                 b = np.asarray(a).astype("<f4" if tipo == "f" else "<i4").tobytes()
@@ -1167,7 +1361,7 @@ def main():
             indice[n][mat] = q
     if bruto:
         bruto.close()
-        for nombre, d in (("medidas.json", medidas), ("formas.json", indice)):
+        for nombre, d in (("medidas.json", medidas), ("formas.json", indice), ("ramitas.json", nodos)):
             with open(os.path.join(sal, nombre), "w") as f:
                 json.dump(d, f, separators=(",", ":"))
         print("Guardado: %.0f MB" % (pos / 1e6))

@@ -14,6 +14,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Script,
     [ValidateSet('Editor', 'Commandlet')][string]$Modo = 'Editor',
     [string]$Argumentos = '',
+    [int]$Minutos = 30,
     # Prepara las texturas antes de usarlas (sin esto, en capturas recien importadas se ven negras
     # porque el editor se cierra antes de terminar de prepararlas). Mas lento la primera vez.
     [switch]$TexturasCompletas
@@ -59,9 +60,9 @@ if ($Modo -eq 'Commandlet') {
     $argsEditor = @("`"$Uproject`"", $cmdPython, '-nosplash', '-nop4', '-log')
     if ($TexturasCompletas) { $argsEditor += '-dpcvars=Editor.AsyncTextureCompilation=0,r.Streaming.FullyLoadUsedTextures=1' }
     $p = Start-Process -FilePath $exe -ArgumentList $argsEditor -PassThru
-    # Seguridad: si en 30 minutos no se ha cerrado (script colgado), se cierra a la fuerza.
-    if (-not $p.WaitForExit(30 * 60 * 1000)) {
-        Write-Falta 'El editor no se cerro en 30 minutos; lo cierro a la fuerza.'
+    # Seguridad: si en -Minutos (30) no se ha cerrado (script colgado), se cierra a la fuerza.
+    if (-not $p.WaitForExit($Minutos * 60 * 1000)) {
+        Write-Falta "El editor no se cerro en $Minutos minutos; lo cierro a la fuerza."
         Stop-Process -Id $p.Id -Force
     }
     $codigo = $p.ExitCode

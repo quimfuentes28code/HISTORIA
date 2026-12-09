@@ -46,6 +46,13 @@
 			"Enabled": true
 		},
 		{
+			"Name": "NaniteAssemblyEditorUtils",
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
+		},
+		{
 			"Name": "Water",
 			"Enabled": true
 		}

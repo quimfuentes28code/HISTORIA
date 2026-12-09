@@ -70,7 +70,7 @@ function Test-AddonFab($a, [switch]$Completo) {
 $Script:FuentesConstruidas = @{
     'arboles' = @('Tools/arboles_mapa.py', 'Scripts/Python/colocar_arboles_mapa.py')
     'pagoda'  = @('Tools/ciudad_pagoda_plano.py', 'Scripts/Python/ciudad_pagoda.py', 'Scripts/Python/pagoda_edificios.py',
-        'Scripts/Python/pagoda_modelos.py', 'Scripts/Python/pagoda_cerezos.py', 'Tools/pagoda_terreno.py',
+        'Scripts/Python/pagoda_modelos.py', 'Scripts/Python/pagoda_cerezos.py', 'Scripts/Python/pagoda_objetos.py', 'Tools/pagoda_terreno.py',
         'SourceAssets/Pagoda/medidas_plano.json')
 }
 function Get-Huella([string]$que) {

@@ -125,7 +125,7 @@ if ($Preparar) {
         if ($LASTEXITCODE -ne 0) { throw 'Fallo PrepararArboles.ps1' }
     }
     if (-not (Test-Construido 'pagoda')) {
-        Write-Paso 'Ciudad de la pagoda (unos 10 minutos)'
+        Write-Paso 'Ciudad de la pagoda (unos 45 minutos)'
         & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/PrepararCiudades.ps1" -Todo
         if ($LASTEXITCODE -ne 0) { throw 'Fallo PrepararCiudades.ps1' }
     }

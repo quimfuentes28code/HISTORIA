@@ -1,7 +1,7 @@
 {
  "origen": "Propio",
  "licencia": "Propio",
- "nombre": "Flores y petalos de cerezo",
- "generado_con": "python Scripts/Python/pagoda_cerezos.py SourceAssets/Pagoda",
- "fecha": "2026-12-07"
+ "nombre": "Petalos de cerezo, letras y carpa de tela",
+ "generado_con": "python Scripts/Python/pagoda_cerezos.py SourceAssets/Pagoda (petalos); dibujos() de Scripts/Python/pagoda_objetos.py (letras y carpa)",
+ "fecha": "2026-12-08"
 }

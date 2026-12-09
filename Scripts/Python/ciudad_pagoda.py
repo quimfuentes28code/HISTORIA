@@ -35,7 +35,13 @@ MP = unreal.MaterialProperty
 ADORNOS = {"SM_flag": (350, False, True), "Puesto": (700, True, True), "SM_wooden_fence": (350, True, True),
            "SM_bench": (200, True, False), "SM_box": (200, True, False), "SM_bamboo_box": (200, True, False),
            "SM_flower_box": (200, True, False), "SM_bush": (260, False, False), "SM_tree_bush": (320, False, False),
-           "Farol": (450, True, True), "ROCA": (500, True, True)}
+           "Farol": (450, True, True), "ROCA": (500, True, True), "Sombrilla": (260, True, True), "Barriles": (220, True, True), "Tinajas": (130, True, False),
+           "Lena": (220, True, True), "Carro": (260, True, True), "Pozo": (400, True, True), "Colada": (260, False, True), "Carpas": (600, False, True),
+           "Bandera": (320, False, True), "Guirnalda": (420, True, True), "Jizo": (160, True, True), "Pila": (160, True, True), "Tiestos": (150, True, False),
+           "Cestas": (130, True, False), "Tablon": (300, True, True), "Barca": (500, True, True), "Fardos": (180, True, True), "Cubos": (200, True, True),
+           "Deseos": (250, True, True), "Aperos": (130, False, False), "Nenufar": (260, False, False)}
+# Lo que mueve el viento
+VIENTO = ("Cerezo", "Colada", "Carpas", "Bandera")
 
 
 def preparar_pack(mallas):
@@ -367,7 +373,9 @@ def main():
             tr = [unreal.Transform(unreal.Vector(cen.x + c[0] * 100, cen.y + c[1] * 100, c[2] * 100),
                                    unreal.Rotator(roll=0.0, pitch=0.0, yaw=c[3]), unreal.Vector(c[4] * f, c[4] * f, c[4] * f)) for c in lista]
             ver, choca, sombra = next((v for k, v in ADORNOS.items() if nombre.startswith(k)), (0, True, True))
-            act.anadir_copias(mallas[nombre], tr, ver * 100.0, choca, sombra, nombre.startswith("Cerezo"))
+            act.anadir_copias(mallas[nombre], tr, ver * 100.0, choca, sombra, nombre.startswith(VIENTO))
+        dentro = [unreal.Vector(cen.x + x * 100, cen.y + y * 100, z * 100) for x, y, z in d["luces"] if (math.floor(x / SECTOR), math.floor(y / SECTOR)) == (sx, sy)]
+        act.anadir_luces(dentro, unreal.LinearColor(1.0, 0.62, 0.30, 1.0), 22.0, 650.0, 9000.0)
         copias += act.total_copias()
     hc.informar("Pueblo: %d copias en %d sectores" % (copias, len(sectores)))
     agua(d, cen)

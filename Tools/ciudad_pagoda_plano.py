@@ -5,8 +5,11 @@ Los caminos del bosque mandan: entran curvos desde fuera, se juntan en la plaza 
   - alrededor: caminos de tierra, casas cada vez mas sueltas y pequenas, con huerto y valla;
   - bosque: llena todo el claro (1380 m) y se mezcla con el que ya habia. Las copas quedan por encima de los tejados.
 La calle principal apunta a las cumbres nevadas del norte. El relieve, el rio y el estanque son de Tools/pagoda_terreno.py.
-Salidas en SourceAssets/GranContinente/generado/ciudades/: pagoda.json (copias, agua) y T_PagodaSuelo.png (R losas,
-G tierra, B petalos caidos), que usa el material del terreno; y Content/DatosJuego/suelo_pagoda.bin (donde no crece cesped).
+  - al final, la vida (detalles): tiendas y casas abiertas, con luz, y objetos por todas partes. Va con su propio azar, asi que
+    anadir cosas no mueve ni calles ni arboles.
+Salidas en SourceAssets/GranContinente/generado/ciudades/: pagoda.json (copias, luces, agua), T_PagodaSuelo.png (R losas,
+G tierra, B petalos caidos), que usa el material del terreno; T_PagodaCopas.png y T_PagodaTejados.png (alturas, para que los
+petalos caigan solo bajo los arboles y nunca dentro de las casas); y Content/DatosJuego/suelo_pagoda.bin (donde no crece cesped).
 Necesita las medidas de los modelos (python Scripts/Python/pagoda_modelos.py --guardar).
 Uso: python Tools/ciudad_pagoda_plano.py
 """
@@ -26,7 +29,7 @@ sys.path.insert(0, os.path.join(RAIZ, "Tools", "generador_mapa"))
 sys.path.append(os.path.join(RAIZ, "Scripts", "Python"))     # al final: alli hay otro agua_mapa.py, el del editor
 import agua_mapa as A  # noqa: E402
 import parametros as PR  # noqa: E402
-from pagoda_modelos import ESCALERA  # noqa: E402
+from pagoda_modelos import ABIERTAS, CASAS, ESCALERA, vanos  # noqa: E402
 from pagoda_terreno import curva, suave  # noqa: E402
 
 SAL = os.path.join(A.GEN, "ciudades")
@@ -429,6 +432,221 @@ def bosque(c, lineas):
     return n, jovenes, matas, rocas, puestos
 
 
+def detalles(c, lineas, troncos):
+    """Llena de vida el pueblo ya trazado. Devuelve las luces de las casas abiertas: (x, y, z)."""
+    azar = np.random.default_rng(77)
+    cosas = np.zeros((MASC, MASC), np.uint8)                      # lo que se pone aqui (bajo los aleros cuenta como casa)
+    dentro = troncos[np.abs(troncos).max(1) < MEDIO - 5]
+    for x, y in dentro:
+        cv2.circle(cosas, tuple(int(q) for q in c.px(np.array([[x, y]]))[0]), int(1.5 * K), 1, -1)
+    for nombre in ("FarolPiedra", "Farola", "FarolCalle", "SM_bench_01", "SM_flower_box_01", "SM_box_04", "SM_bamboo_box_01", "SM_flag_banner_01", "Puesto1", "Puesto2", "CerezoJoven"):
+        for x, y, *_ in c.copias.get(nombre, []):
+            if max(abs(x), abs(y)) < MEDIO - 5:
+                cv2.circle(cosas, tuple(int(q) for q in c.px(np.array([[x, y]]))[0]), int((2.2 if "Puesto" in nombre else 0.7) * K), 1, -1)
+    cuenta = {}
+
+    def sitio(nombre, x, y, giro, margen=0.1, esc=1.0):
+        return c.caja(nombre, x, y, giro, esc, margen)
+
+    def pon(nombre, x, y, giro, mapas, z=None, hundir=0.03, esc=1.0, desnivel=0.5, margen=0.1):
+        p = sitio(nombre, x, y, giro, margen, esc)
+        if max(abs(x), abs(y)) > MEDIO - 12 or not c.libre(p, cosas, *mapas):
+            return False
+        h = [c.z(*q) for q in p] + [c.z(x, y)]
+        if z is None and max(h) - min(h) > desnivel:
+            return False
+        c.poner(nombre, x, y, giro, esc, (min(h) + h[-1]) / 2 if z is None else z, hundir)
+        cv2.fillConvexPoly(cosas, c.px(p), 1)
+        cuenta[nombre] = cuenta.get(nombre, 0) + 1
+        return True
+
+    def elige(tabla):
+        n = list(tabla)
+        p = np.array([tabla[k] for k in n], float)
+        return n[azar.choice(len(n), p=p / p.sum())]
+
+    # --- Casas abiertas: una de cada tres en el centro, alguna en las afueras
+    luces_ = []
+    por_casa = {d["casa"]: n for n, d in ABIERTAS.items()}
+    casas = [(n, v) for n in CASAS for v in c.copias.get(n, [])]
+    azar.shuffle(casas)
+    abiertas = []
+    for nombre, v in casas:
+        r = math.hypot(v[0], v[1])
+        if nombre in por_casa and azar.random() < (0.42 if r < 190 else 0.26 if r < 420 else 0.14):
+            if all(math.dist(v[:2], q[:2]) > (17 if n == nombre else 9) for n, q in abiertas):
+                abiertas.append((nombre, v))
+    marca = {id(v) for _, v in abiertas}
+    for nombre, v in abiertas:
+        c.copias[nombre] = [q for q in c.copias[nombre] if id(q) not in marca]
+        c.copias.setdefault(por_casa[nombre], []).append(v)
+    for nombre, v in casas:
+        ab = id(v) in marca
+        n = por_casa[nombre] if ab else nombre
+        x, y, z, g, _ = v
+        a, r = math.radians(g), math.hypot(x, y)
+        en = lambda u, w: (x + u * math.cos(a) - w * math.sin(a), y + u * math.sin(a) + w * math.cos(a))  # noqa: E731, B023
+        fx, huecos = vanos(n)
+        paso = [(p, q) for t, p, q in huecos if t in ("puerta", "abierto")]
+        p0, p1 = min(p for p, _ in paso), max(q for _, q in paso)
+        hy = huecos[-1][2]
+        if ab:                                                   # fuera los adornos del pack que tapen la entrada, y una luz dentro
+            for k in ("SM_bench_01", "SM_flower_box_01", "SM_box_04", "SM_bamboo_box_01"):
+                quedan = []
+                for q in c.copias.get(k, []):
+                    u = (q[0] - x) * math.cos(a) + (q[1] - y) * math.sin(a)
+                    w = -(q[0] - x) * math.sin(a) + (q[1] - y) * math.cos(a)
+                    if not (fx - 0.8 < u < fx + 2.6 and p0 - 1.0 < w < p1 + 1.0):
+                        quedan.append(q)
+                c.copias[k] = quedan
+            luces_.append([round(float(q), 3) for q in (*en(fx - 1.5, (p0 + p1) / 2), z + 2.35)])
+            tipo = ABIERTAS[n]["tipo"]
+            fuera = {"te": ("Sombrilla", "Bandera2"), "sake": ("Barriles", "Bandera1"), "ceramica": ("Tinajas", "Tinajas"), "telas": ("Tiestos", "Bandera4"),
+                     "comida": ("Cestas", "Bandera3"), "hogar": ("Tiestos", "Aperos")}[tipo]
+            for k, obj in enumerate(fuera):
+                m = c.med[obj]
+                an = max(m["max"][1], -m["min"][1])
+                for lado in ((1, -1) if k == 0 else (-1, 1)):
+                    w = (p1 + 0.35 + an) if lado > 0 else (p0 - 0.35 - an)
+                    u = fx + (1.75 if obj == "Sombrilla" else 1.65 if obj.startswith("Bandera") else 0.35 - m["min"][0])
+                    if abs(w) < hy + 1.2 and pon(obj, *en(u, w), g, (c.agua,), desnivel=0.8):
+                        break
+        # Contra la fachada, en los vanos sin puerta, y en los costados
+        for t, p, q in huecos:
+            if t in ("puerta", "abierto") or azar.random() > (0.40 if r < 200 else 0.34):
+                continue
+            obj = elige({"Tiestos": 3, "Cubos": 1.3 if r < 200 else 0.4, "Tinajas": 1.6, "Cestas": 1, "Aperos": 1.1, "Fardos": 1, "Lena": 0.4 if r < 200 else 1.6, "Barriles": 0.5 if r < 200 else 0})
+            u = fx + 0.22 - c.med[obj]["min"][0]
+            pon(obj, *en(u, (p + q) / 2), g, (c.agua,), desnivel=0.8)
+        for lado in (-1, 1):
+            if r > 170 and azar.random() < 0.55:
+                obj = elige({"Lena": 3, "Aperos": 1.5, "Tinajas": 1.5, "Fardos": 1.5, "Cubos": 0.5})
+                d = hy + 0.45 - c.med[obj]["min"][0]
+                pon(obj, *en(azar.uniform(-fx * 0.6, fx * 0.5), lado * d), g + 90 * lado, (c.agua, c.camino), desnivel=0.8)
+        if r > 150:                                              # patio: colada, carro, pozo o carpas de tela
+            for obj, pr in (("Colada", 0.30), ("Carro", 0.16), ("Pozo", 0.09), ("Carpas", 0.10)):
+                if azar.random() < pr:
+                    for _ in range(8):
+                        u, w = azar.uniform(-fx - 7, fx + 5), azar.choice((-1, 1)) * (hy + azar.uniform(2.0, 6.5))
+                        if pon(obj, *en(u, w), 25.0 + azar.normal(0, 8) if obj == "Carpas" else g + azar.uniform(-40, 40), (c.ocupado, c.camino, c.agua), desnivel=0.45, margen=0.4):
+                            break
+
+    # --- Calles: guirnaldas de farolillos de lado a lado, banderas y carros en el borde
+    for nombre, obj, ini, cada in (("norte", "Guirnalda", 54, 26), ("sur", "Guirnalda", 54, 26), ("oeste", "Guirnalda", 56, 30), ("pagoda", "Guirnalda", 50, 17),
+                                   ("calleja1", "GuirnaldaChica", 22, 30), ("calleja2", "GuirnaldaChica", 20, 30)):
+        p = lineas[nombre]
+        medio = {"Guirnalda": 4.65, "GuirnaldaChica": 2.75}[obj]
+        s = float(ini)
+        while s < min(len(p) * 2 - 12, 215):
+            i = int(s / 2)
+            t = p[i + 1] - p[i - 1]
+            g = math.atan2(t[1], t[0])
+            n = np.array((-math.sin(g), math.cos(g)))
+            pies = [p[i] + n * medio * e for e in (-1, 1)]
+            cuad = [np.array([q + w for w in ((-.25, -.25), (.25, -.25), (.25, .25), (-.25, .25))]) for q in pies]
+            h = [c.z(*q) for q in pies]
+            if all(c.libre(q, c.ocupado, cosas, c.agua) for q in cuad) and abs(h[0] - h[1]) < 0.5:
+                c.poner(obj, *p[i], math.degrees(g), 1.0, sum(h) / 2, 0.05)
+                cuenta[obj] = cuenta.get(obj, 0) + 1
+                for q in cuad:
+                    cv2.fillConvexPoly(cosas, c.px(q), 1)
+                s += cada * azar.uniform(0.85, 1.2)
+            else:
+                s += 2.0
+    for nombre in ("norte", "sur", "oeste", "calleja1", "calleja2", "rio"):
+        p, ancho = lineas[nombre], CAMINOS[nombre][1]
+        for s in np.arange(30, 300, 13.0):
+            i = int((s + azar.uniform(-5, 5)) / 2)
+            if i + 2 >= len(p) or not 47 < math.hypot(*p[i]) < 260:
+                continue
+            t = p[i + 1] - p[i - 1]
+            g, lado = math.atan2(t[1], t[0]), azar.choice((-1, 1))
+            obj = elige({"Bandera1": 2, "Bandera2": 1, "Bandera3": 1, "Bandera4": 1, "Carro": 0.8, "Sombrilla": 0.8})
+            fuera = ancho / 2 - (0.5 if obj.startswith("Bandera") else 1.2 if ancho > 6 else -0.6)
+            q = p[i] + np.array((-math.sin(g), math.cos(g))) * lado * fuera
+            pon(obj, q[0], q[1], math.degrees(g) + (90 * -lado if obj == "Sombrilla" else 0), (c.ocupado, c.agua))
+    # --- Plaza: banderas en corro, tarimas de te bajo el gran cerezo y tablon de anuncios
+    for k in range(16):
+        q = math.radians(22.5 * k + 6)
+        pon("Bandera%d" % (k % 4 + 1), 34.2 * math.cos(q), 34.2 * math.sin(q), 22.5 * k + 6, (c.ocupado,))
+    for a, d in ((35, 8.2), (100, 8.6), (165, 8.4), (290, 8.2)):
+        q = math.radians(a)
+        pon("Sombrilla", -19 + d * math.cos(q), -17 + d * math.sin(q), a, (c.ocupado,))
+    for x, y, g in ((24, -20, 140), (-30, 12, -20)):
+        pon("Tablon", x, y, g, (c.ocupado,))
+    # --- Santuario: pilas, tablillas de deseos, barriles de sake y estatuillas
+    hx, hy, hr, hz = c.t["colina"]
+    for obj, x, y, g in (("Pila", 12 - hr, 5, 0), ("Deseos", 6, 14, 180), ("Deseos", 6, 18.5, 180), ("Barriles", 4, 2.5, 200), ("Barriles", 6.8, 2.5, 200), ("Jizo", 14 - hr, -14, 45)):
+        for k in range(12):
+            if pon(obj, hx + x + azar.normal(0, 0.35 * k), hy + y + azar.normal(0, 0.35 * k), g, (c.ocupado,)):
+                break
+    # --- Sendas del bosque: estatuillas, tablones en las entradas y pilas
+    for nombre, (pts, ancho, _, _) in CAMINOS.items():
+        p = lineas[nombre]
+        for s in np.arange(250 if len(p) > 250 else 60, len(p) * 2 - 10, 85.0):
+            i = int((s + azar.uniform(-25, 25)) / 2)
+            if i + 2 >= len(p) or np.abs(p[i]).max() > MEDIO - 20 or math.hypot(*p[i]) < 230:
+                continue
+            t = p[i + 1] - p[i - 1]
+            g, lado = math.atan2(t[1], t[0]), azar.choice((-1, 1))
+            obj = elige({"Jizo": 4, "Pila": 1, "Sombrilla": 1.2, "Tablon": 0.7, "Carro": 0.8})
+            for d in (0.9, 1.4, 2.0):
+                q = p[i] + np.array((-math.sin(g), math.cos(g))) * lado * (ancho / 2 + d)
+                if pon(obj, q[0], q[1], math.degrees(g) - 90 * lado, (c.ocupado, c.agua)):
+                    break
+    # --- Estanque: barcas, nenufares cerca de la orilla y tarimas en el paseo
+    e = c.t["estanque"]
+    agua = [(0.10, 0.70, 35), (2.1, 0.80, 120), (3.9, 0.55, 250), (5.2, 0.82, 10)]
+    for a, f, g in agua:
+        c.poner("Barca", e["x"] + e["rx"] * f * math.cos(a), e["y"] + e["ry"] * f * math.sin(a), g, 1.0, e["nivel"], 0.0)
+    puestos = [(e["x"] + e["rx"] * f * math.cos(a), e["y"] + e["ry"] * f * math.sin(a), 4.5) for a, f, _ in agua]
+    for _ in range(600):
+        a, f = azar.uniform(0, 2 * math.pi), azar.uniform(0.66, 0.90)
+        if math.sin(3 * a + 1) < -0.1 or len(puestos) > 42:
+            continue
+        x, y = e["x"] + e["rx"] * f * math.cos(a), e["y"] + e["ry"] * f * math.sin(a)
+        if all(math.dist((x, y), q[:2]) > q[2] for q in puestos) and np.hypot(c.rio[:, 0] - x, c.rio[:, 1] - y).min() > 14 and c.z(x, y) < e["nivel"] - 0.15:
+            c.poner("Nenufar", x, y, azar.uniform(0, 360), azar.uniform(0.8, 1.25), e["nivel"], 0.0)
+            puestos.append((x, y, 2.9))
+    for a in np.arange(0.2, 6.2, 0.55):
+        x, y = e["x"] + (e["rx"] + 10.2) * math.cos(a), e["y"] + (e["ry"] + 10.2) * math.sin(a)
+        pon(elige({"Sombrilla": 3, "Jizo": 1, "Bandera1": 1}), x, y, math.degrees(math.atan2(e["y"] - y, e["x"] - x)), (c.ocupado, c.agua))
+    print("Abiertas: %d %s" % (len(abiertas), {por_casa[n]: sum(1 for m, _ in abiertas if m == n) for n in por_casa}))
+    print("Detalles: %d %s, nenufares %d" % (sum(cuenta.values()), cuenta, len(c.copias.get("Nenufar", []))))
+    return luces_
+
+
+def alturas_petalos(c):
+    """Parte baja de las copas (todo el bosque) y tejados (el pueblo) como alturas: 0 = nada; si no, metros - 195."""
+    n, lado = 2048, 1950.0
+    copa = np.zeros((n, n), np.float32)
+    forma = {"Cerezo1": (24.0, 11.5, 0.40), "Cerezo2": (27.0, 12.5, 0.43), "Cerezo3": (21.5, 10.0, 0.46), "Cerezo4": (25.5, 10.0, 0.48), "CerezoJoven": (10.5, 4.8, 0.3)}
+    k = n / (2 * lado)
+    for nombre, (alto, radio, limpio) in forma.items():
+        for x, y, z, g, e in c.copias.get(nombre, []):
+            r = radio * e
+            i0, i1, j0, j1 = (int((q + lado) * k) for q in (x - r, x + r, y - r, y + r))
+            i0, j0, i1, j1 = max(i0, 0), max(j0, 0), min(i1 + 1, n - 1), min(j1 + 1, n - 1)
+            if i0 >= i1 or j0 >= j1:
+                continue
+            u, v = (np.arange(i0, i1 + 1) + 0.5) / k - lado - x, (np.arange(j0, j1 + 1) + 0.5) / k - lado - y
+            d = np.hypot(u[None], v[:, None]) / r
+            h = np.full_like(d, z + e * alto * (limpio + (1 - limpio) * 0.10))
+            t = copa[j0:j1 + 1, i0:i1 + 1]
+            np.maximum(t, np.where(d < 1, h, 0), out=t)
+    m = 2048
+    tejado = np.zeros((m, m), np.float32)
+    km = m / (2 * MEDIO)
+    for nombre, sube in [(q, 0.75) for q in (*CASAS, *ABIERTAS, "Almacen", "Templo")] + [("Posada", 0.85), ("Pagoda5", 0.9), ("Puesto1", 0.85), ("Puesto2", 0.85)]:
+        base = ABIERTAS[nombre]["casa"] if nombre in ABIERTAS else nombre
+        for x, y, z, g, e in c.copias.get(nombre, []):
+            if max(abs(x), abs(y)) < MEDIO - 20:
+                q = np.round((c.caja(base, x, y, g, e) + MEDIO) * km).astype(np.int32)
+                cv2.fillConvexPoly(tejado, q, float(z + e * c.med[base]["max"][2] * sube))
+    for nombre, im in (("T_PagodaCopas", copa), ("T_PagodaTejados", tejado)):
+        cv2.imwrite(os.path.join(SAL, nombre + ".png"), np.where(im > 0, np.clip(im - 195, 1, 255), 0).round().astype(np.uint8))
+
+
 def main():
     ruta = os.path.join(VISTA, "medidas.json")
     if not os.path.exists(ruta):
@@ -469,9 +687,12 @@ def main():
     with open(os.path.join(RAIZ, "Content", "DatosJuego", "suelo_pagoda.bin"), "wb") as f:
         f.write(b"HSM1" + struct.pack("<iddd", MASC // 2, (c.cx - MEDIO) * 100, (c.cy - MEDIO) * 100, 2 * MEDIO * 100))
         f.write((quita * 255).round().astype(np.uint8).tobytes())
+    comprobar = [[x, y, round(c.z(x, y), 3)] for x, y in rng.uniform(-1200, 1200, (40, 2)).round(1).tolist()]
+    luz = detalles(c, lineas, troncos)
+    alturas_petalos(c)
     with open(os.path.join(SAL, "pagoda.json"), "w", encoding="utf-8") as f:
         json.dump(dict(centro_rel_cm=[c.cx * 100, c.cy * 100], medio=MEDIO, copias=c.copias, rio=t["rio"], estanque=t["estanque"],
-                       comprobar=[[x, y, round(c.z(x, y), 3)] for x, y in rng.uniform(-1200, 1200, (40, 2)).round(1).tolist()]), f, separators=(",", ":"))
+                       luces=luz, comprobar=comprobar), f, separators=(",", ":"))
     print("Casas: %d %s, posadas %d" % (sum(casas.values()), casas, len(c.copias.get("Posada", []))))
     print("Cerezos gigantes %d, jovenes %d, matas %d, rocas %d. Copias en total %d" % (n, jovenes, matas, rocas, sum(map(len, c.copias.values()))))
 

@@ -161,7 +161,8 @@ Notas sobre Fab:
 | 2026-12-07 | Rock Face 03 (piedra de zócalos y faroles de la Ciudad de la pagoda) | [Poly Haven](https://polyhaven.com/a/rock_face_03) | CC0 1.0 | Dario Barresi, Rico Cilliers | `SourceAssets/PolyHaven/rock_face_03/` (2k) | `/Game/Ciudades/Pagoda` | 11 MB |
 | 2026-12-07 | Japanese Stone Wall (muros de piedra de la Ciudad de la pagoda) | [Poly Haven](https://polyhaven.com/a/japanese_stone_wall) | CC0 1.0 | Rico Cilliers, Charlotte Baglioni, Dario Barresi | `SourceAssets/PolyHaven/japanese_stone_wall/` (2k) | `/Game/Ciudades/Pagoda` | 11 MB |
 | 2026-12-07 | Hessian 230 (telas y cuerda de la Ciudad de la pagoda) | [Poly Haven](https://polyhaven.com/a/hessian_230) | CC0 1.0 | colormass, Rico Cilliers | `SourceAssets/PolyHaven/hessian_230/` (2k) | `/Game/Ciudades/Pagoda` | 11 MB |
-| 2026-12-07 | Flores y pétalos de cerezo | Propio (`Scripts/Python/pagoda_cerezos.py`) | Propio | HISTORIA | `SourceAssets/Pagoda/` | `/Game/Ciudades/Pagoda`, `/Game/GranContinente/Texturas` | 3.4 MB |
+| 2026-12-07 | Pétalos de cerezo | Propio (`Scripts/Python/pagoda_cerezos.py`) | Propio | HISTORIA | `SourceAssets/Pagoda/` | `/Game/Ciudades/Pagoda`, `/Game/GranContinente/Texturas` | 0.3 MB |
+| 2026-12-08 | Letras y carpa de los carteles, farolillos y telas de la pagoda | Propio (`Scripts/Python/pagoda_objetos.py`; letras dibujadas con Yu Gothic, la fuente de Windows) | Propio | HISTORIA | `SourceAssets/Pagoda/` | `/Game/Ciudades/Pagoda` | 0.4 MB |
 
 ## Pendientes de añadir (aprobados, todavía no están en el proyecto)
 

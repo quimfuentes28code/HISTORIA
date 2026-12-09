@@ -33,7 +33,7 @@ Controles actuales:
 
 | Ruta | Qué es |
 |---|---|
-| `HISTORIA.uproject` | Proyecto UE 5.8. Plugins: EnhancedInput, PythonScriptPlugin, EditorScriptingUtilities, Water, ModelContextProtocol y AllToolsets (MCP de Epic) |
+| `HISTORIA.uproject` | Proyecto UE 5.8. Plugins: EnhancedInput, PythonScriptPlugin, EditorScriptingUtilities, Water, NaniteAssemblyEditorUtils (monta los cerezos), ModelContextProtocol y AllToolsets (MCP de Epic) |
 | `Source/Historia/` | Módulo C++ `Historia`: toda la lógica del juego |
 | `Source/Historia/Public|Private/HistoriaCharacter.*` | Personaje en tercera persona. Controles de Enhanced Input **creados en C++** (sin assets IA_/IMC_) |
 | `.../LugarDescubrible.*` | Actor "lugar": zona esférica, marcador que gira y rótulo. `bIsSpatiallyLoaded = false` |
@@ -41,7 +41,7 @@ Controles actuales:
 | `.../HistoriaHUD.*` | HUD dibujado en C++ (contador y aviso) |
 | `.../HistoriaGameMode.*` | Une personaje, HUD y GameState. Es el GameMode por defecto (`Config/DefaultEngine.ini`) |
 | `.../EfectosLava.*` | Al pisar la lava: fuego en los pies, chispas y luz. También las burbujas cercanas. Solo visual (aún no hay vida) |
-| `.../CiudadSector.*` | Trozo de ciudad: miles de casas y adornos como copias de pocas mallas. Lo rellena `ciudad_pagoda.py` |
+| `.../CiudadSector.*` | Trozo de ciudad: miles de casas y adornos como copias de pocas mallas, y las luces de las casas abiertas. Lo rellena `ciudad_pagoda.py` |
 | `.../RioVivo.*` | Peces vivos del río y el estanque de la pagoda. Lo coloca `ciudad_pagoda.py` |
 | `.../VistaBajoAgua.*` | Vista azulada y algo borrosa con la cámara bajo el agua, en todas las aguas. Material de `bajo_agua.py` |
 | `.../AguaSubsystem.*` | Arreglo del plugin Water: engancha cada trozo de agua a su zona (si no, en UE 5.8 a veces no se dibuja) |
