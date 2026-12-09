@@ -187,7 +187,7 @@ def mallas_aire(mat, mat2):
 def aire():
     m, s = aire_solido(), aire_suave()
     mallas_aire(m, s)
-    instancia("MI_Aire_Nieve", m, dict(Tam=2.6, Onda=40, Giro=0.4, Hoja=0, Caja=0.75, Brillo=0.05),
+    instancia("MI_Aire_Nieve", m, dict(Tam=3.4, Onda=40, Giro=0.4, Hoja=0, Caja=0.6, Brillo=0.2),
               dict(Color=(0.9, 0.93, 1), Color2=(0.85, 0.9, 1), Velocidad=(90, 50, -150), VelocidadAzar=(70, 70, 80)))
     instancia("MI_Aire_Hojas", m, dict(Tam=8, Onda=60, Giro=1.3, Hoja=1),
               dict(Color=(0.17, 0.20, 0.035), Color2=(0.42, 0.19, 0.03), Velocidad=(95, 60, -75), VelocidadAzar=(70, 70, 60)))
@@ -197,7 +197,7 @@ def aire():
               dict(Color=(0.95, 0.86, 0.55), Color2=(0.95, 0.93, 0.8), Velocidad=(10, 6, -2), VelocidadAzar=(16, 16, 10)))
     instancia("MI_Aire_Ceniza", m, dict(Tam=3, Onda=45, Giro=0.8, Hoja=0.6, Caja=0.85),
               dict(Color=(0.09, 0.085, 0.085), Color2=(0.26, 0.25, 0.25), Velocidad=(40, 25, -45), VelocidadAzar=(50, 50, 40)))
-    instancia("MI_Aire_Lluvia", s, dict(Tam=0.75, Onda=0, Largo=85, Raya=1, Opacidad=0.30, Caja=0.6),
+    instancia("MI_Aire_Lluvia", s, dict(Tam=0.5, Onda=0, Largo=85, Raya=1, Opacidad=0.17, Caja=0.6),
               dict(Color=(0.62, 0.69, 0.78), Velocidad=(180, 110, -1500), VelocidadAzar=(40, 40, 260)))
     instancia("MI_Aire_Polvo", s, dict(Tam=420, Onda=30, Largo=1, Raya=0, Opacidad=0.055, Caja=1.0),
               dict(Color=(0.62, 0.45, 0.28), Velocidad=(620, 400, 5), VelocidadAzar=(200, 200, 30)))

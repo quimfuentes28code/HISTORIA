@@ -126,6 +126,9 @@ private:
 	float QuedaRayo = 5.f;
 	float Destello = 0.f;
 	float Techo = 0.f;
+	float TiempoVer = 0.f;
+	float CoberturaBase = -0.2f;
+	float DensidadNubesBase = 0.008f;
 	float TiempoLento = 0.f;
 	float Racha = 0.f;
 	bool bFijo = false;

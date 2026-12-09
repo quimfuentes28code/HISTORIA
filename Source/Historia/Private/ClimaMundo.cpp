@@ -26,6 +26,7 @@
 static TAutoConsoleVariable<float> CVarHora(TEXT("historia.Hora"), -1.f, TEXT("Pone la hora del juego (0-24). -1 = no tocar"));
 static TAutoConsoleVariable<int32> CVarClima(TEXT("historia.Clima"), -1,
 	TEXT("Pone el tiempo: 0 despejado, 1 nublado, 2 lluvia, 3 aguacero, 4 tormenta, 5 niebla, 6 viento. -1 = automatico"));
+static TAutoConsoleVariable<int32> CVarVerClima(TEXT("historia.ClimaVer"), 0, TEXT("1 = escribe en el registro el estado del tiempo cada 5 s"));
 static TAutoConsoleVariable<float> CVarRitmo(TEXT("historia.Ritmo"), 1.f, TEXT("Velocidad del dia (0 = hora parada)"));
 static TAutoConsoleVariable<float> CVarParticulas(TEXT("historia.Particulas"), 1.f,
 	TEXT("Cantidad de lluvia, nieve, hojas y polen en el aire (0-1)"), ECVF_Scalability);
@@ -101,6 +102,14 @@ void AClimaMundo::BeginPlay()
 		QuedaClima = 1.e9f;
 	}
 	PonerSol(true);
+	int32 Soles = 0;
+	for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
+	{
+		++Soles;
+	}
+	UE_LOG(LogTemp, Display, TEXT("ClimaMundo: %d luces de sol (uso %s, %.2f), cielo %s, bruma %s, nubes %s (%s), coleccion %s"), Soles,
+		Sol ? *Sol->GetOwner()->GetName() : TEXT("ninguna"), SolBase, Cielo ? TEXT("si") : TEXT("no"), Bruma ? TEXT("si") : TEXT("no"),
+		Nubes ? TEXT("si") : TEXT("no"), MatNubes ? *MatNubes->Parent->GetName() : TEXT("-"), Coleccion ? TEXT("si") : TEXT("no"));
 }
 
 void AClimaMundo::BuscarCielo()
@@ -150,6 +159,9 @@ void AClimaMundo::BuscarCielo()
 	{
 		MatNubes = UMaterialInstanceDynamic::Create(Nubes->GetMaterial(), this);
 		Nubes->SetMaterial(MatNubes);
+		// Nubes del motor (m_SimpleVolumetricCloud): cobertura y densidad de partida
+		MatNubes->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Cloud_GlobalCoverage")), CoberturaBase);
+		MatNubes->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Cloud_GlobalDensity")), DensidadNubesBase);
 	}
 }
 
@@ -231,7 +243,13 @@ void AClimaMundo::PonerSol(bool bYa)
 	// Del sol a la luna sin salto: la luz se apaga a -9 grados (ya no ilumina) y la luna sube despues
 	const float Fuerza = bLuna ? 0.045f * Suave(-9.f, -14.f, AlturaSol) : Suave(-9.f, -6.f, AlturaSol);
 	const FLinearColor Color = bLuna ? FLinearColor(0.56f, 0.70f, 1.f) : ColorSol;
-	const float Luz = SolBase * Fuerza * FMath::Lerp(1.f, 0.16f, Cubierto) + Destello * 1.2f;
+	// Con el cielo tapado casi no llega sol directo: menos luz y sombras suaves y flojas
+	const float Luz = SolBase * Fuerza * FMath::Lerp(1.f, 0.07f, Cubierto * Cubierto) + Destello * 1.2f;
+	const float Sombra = FMath::Lerp(1.f, 0.3f, Cubierto);
+	if (FMath::Abs(Sombra - Sol->ShadowAmount) > 0.01f)
+	{
+		Sol->SetShadowAmount(Sombra);
+	}
 	if (FMath::Abs(Luz - Sol->Intensity) > 0.002f * SolBase)
 	{
 		Sol->SetIntensity(Luz);
@@ -513,14 +531,16 @@ void AClimaMundo::Tick(float Dt)
 	}
 	if (MatNubes)
 	{
-		MatNubes->SetScalarParameterValue(TEXT("Cubierto"), Cubierto);
+		MatNubes->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), CoberturaBase + 0.75f * Cubierto);
+		MatNubes->SetScalarParameterValue(TEXT("Cloud_GlobalDensity"), DensidadNubesBase * (1.f + 2.f * Cubierto));
+		MatNubes->SetScalarParameterValue(TEXT("StormClouds"), Clima == EClima::Tormenta || Clima == EClima::Aguacero ? Precipitacion : 0.f);
 	}
 	// Imagen: de noche, mas oscura, azulada y con menos color (los ojos ven asi); con mal tiempo, algo apagada
-	const float Gris = FMath::Max(Noche * 0.9f, Cubierto * 0.35f);
+	const float Gris = FMath::Max(Noche, Cubierto);
 	Imagen->BlendWeight = Gris > 0.01f ? 1.f : 0.f;
 	FPostProcessSettings& S = Imagen->Settings;
 	S.bOverride_AutoExposureBias = true;
-	S.AutoExposureBias = 0.3f - 1.7f * Noche - 0.25f * Cubierto * (1.f - Noche);
+	S.AutoExposureBias = 0.3f - 1.7f * Noche - 0.7f * Cubierto * (1.f - Noche);
 	S.bOverride_ColorSaturation = true;
 	S.ColorSaturation = FVector4(1.0, 1.0, 1.0, 1.05 - 0.30 * Noche - 0.14 * Cubierto);
 	S.bOverride_ColorGain = true;
@@ -528,4 +548,11 @@ void AClimaMundo::Tick(float Dt)
 
 	Aplicar(Camara);
 	bPrimera = false;
+	TiempoVer -= Dt;
+	if (CVarVerClima.GetValueOnGameThread() > 0 && TiempoVer <= 0.f)
+	{
+		TiempoVer = 5.f;
+		UE_LOG(LogTemp, Display, TEXT("Clima: hora %.2f sol %.1f grados luz %.2f, tiempo %d cubierto %.2f lluvia %.2f niebla %.2f viento %.2f frio %.2f seco %.2f mojado %.2f techo %.0f"),
+			Hora, AlturaSol, Sol ? Sol->Intensity : -1.f, int32(Clima), Cubierto, Precipitacion, Niebla, Viento, Frio, Seco, Mojado, Techo);
+	}
 }
