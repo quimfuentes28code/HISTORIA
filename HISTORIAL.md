@@ -3,6 +3,13 @@
 Cada vez que se sube un cambio a GitHub se añade aquí una versión nueva, arriba del todo, con lo que cambia para quien juega.
 La más reciente va primero. Entre paréntesis, el código del commit en GitHub.
 
+## Versión 0.24.1 · 10 de diciembre de 2026
+**Aldea E5 con el plano nuevo de Eric: calles más anchas y casas más grandes**
+- La aldea E5 se ha vuelto a construir con el plano actualizado (`SourceAssets/Planos/plano_E5.json`): 165 piezas y 115.375 copias (trigo, maíz, huerto y 1.430 tramos de camino).
+- Los caminos siguen siendo losas planas provisionales. La casa `Caja_E5_edi_9` queda algo hundida por un lado (pendiente de 3,4 m): falta aplanar ahí el terreno.
+- En este PC se han quitado otros 711 árboles que tapaban las calles y casas nuevas.
+- **En el otro PC** (Claude lo hace al actualizar): `python Tools/planos_sin_arboles.py` y después `Tools/EjecutarPython.ps1 -Script Scripts/Python/quitar_arboles_planos.py`.
+
 ## Versión 0.24 · 8 de diciembre de 2026
 **Aldea agrícola del bosque (E5), construida desde el plano de Eric (provisional, pendiente de revisar)**
 - La aldea E5 sale del plano dibujado en el Unreal Map Builder (`SourceAssets/Planos/plano_E5.json`, construido con `Scripts/Python/construir_plano.py`): 117 casas y edificios, 27 objetos (pozos, almiares…), 8 caminos y campos de trigo, maíz y huerto.
