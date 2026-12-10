@@ -3,6 +3,16 @@
 Cada vez que se sube un cambio a GitHub se añade aquí una versión nueva, arriba del todo, con lo que cambia para quien juega.
 La más reciente va primero. Entre paréntesis, el código del commit en GitHub.
 
+## Versión 0.25 · 10 de diciembre de 2026
+**La aldea agrícola del bosque (E5) con edificios de verdad, sin cajas blancas**
+- Casas de madera con tejado de paja (9 modelos que se van alternando), casas de granja, posada y herrería.
+- Granero rojo, 3 silos, 4 molinos con aspas, corrales (cabras, cerdos, gallinas y conejos), pozos de piedra y almiares de pacas.
+- Caminos de tierra y empedrados de verdad, árboles frutales, espantapájaros, y campos de trigo y maíz con huerto.
+- Cada edificio se copia pieza a pieza de los pueblos de muestra de los packs (`Scripts/Python/extraer_kits.py` → `SourceAssets/Planos/kits_granja.json`). `construir_plano.py` los coloca con el catálogo `SourceAssets/Planos/catalogo_granja.json`.
+- Para que la tarjeta gráfica no sufra, los cultivos solo se ven de cerca (90-220 m) y sin sombra. Todo va como copias de pocas mallas.
+- **Hace falta tener los 7 packs de la versión 0.24.2** (skill `instalar-addons`). Sin ellos, la aldea sale vacía.
+- Pendiente: un pack de cultivos para un trigal más tupido; pacas de paja con mejor color; la casa `edi_2` y la posada `edi_9` se hunden un poco porque están en cuesta.
+
 ## Versión 0.24.2 · 10 de diciembre de 2026
 **Packs de Fab para ambientar la aldea agrícola y ganadera (E5)**
 - Eric ha elegido 7 packs gratuitos y realistas para la aldea: Medieval Village Megascans Sample, Medieval Farm Barn, FREE Animal Enclosures, FREE Farm Paths and Stone Walls, Training Yard, Medieval Burlap Sack y Medieval Wooden Pottery Props.

@@ -1,0 +1,308 @@
+{
+ "formato": "unreal-map-builder/catalogo",
+ "nombre": "Granja realista (packs de Fab de la aldea E5)",
+ "nota": "Sustituye las cajas del plano E5 por piezas de los packs de docs/PacksFab.md. Los kits los saca Scripts/Python/extraer_kits.py.",
+ "kits_archivo": "SourceAssets/Planos/kits_granja.json",
+ "elementos": [
+  {
+   "id": "casa_pequena",
+   "nombre": "Casa pequeña",
+   "categoria": "edificio",
+   "medidas": [
+    9,
+    7,
+    7
+   ],
+   "color": "#c49a6c",
+   "malla": null,
+   "kits": [
+    "aldea_casa_02",
+    "aldea_casa_03",
+    "aldea_casa_04",
+    "aldea_casa_05",
+    "aldea_casa_06",
+    "aldea_casa_08",
+    "aldea_casa_09",
+    "aldea_casa_10",
+    "aldea_casa_11"
+   ],
+   "escala_min": 0.85,
+   "escala_max": 1.15
+  },
+  {
+   "id": "casa_granja",
+   "nombre": "Casa de la granja",
+   "categoria": "edificio",
+   "medidas": [
+    14,
+    10,
+    9
+   ],
+   "color": "#c8875a",
+   "malla": null,
+   "kits": [
+    "aldea_casa_07",
+    "aldea_herreria",
+    "aldea_casa_10",
+    "aldea_casa_04"
+   ],
+   "escala_min": 0.9,
+   "escala_max": 1.25
+  },
+  {
+   "id": "posada",
+   "nombre": "Posada",
+   "categoria": "edificio",
+   "medidas": [
+    22,
+    14,
+    12
+   ],
+   "color": "#b5651d",
+   "malla": null,
+   "kits": [
+    "aldea_casa_01"
+   ],
+   "escala_min": 1.0,
+   "escala_max": 1.3
+  },
+  {
+   "id": "granero",
+   "nombre": "Granero",
+   "categoria": "edificio",
+   "medidas": [
+    24,
+    14,
+    13
+   ],
+   "color": "#a0412d",
+   "malla": null,
+   "kits": [
+    "granja_granero"
+   ],
+   "escala_min": 1.0,
+   "escala_max": 1.4
+  },
+  {
+   "id": "molino",
+   "nombre": "Molino de viento",
+   "categoria": "edificio",
+   "medidas": [
+    9,
+    9,
+    18
+   ],
+   "color": "#d9c08c",
+   "malla": null,
+   "kits": [
+    "aldea_molino_b",
+    "aldea_molino_c",
+    "aldea_molino_a",
+    "granja_almacen"
+   ],
+   "escala_min": 0.9,
+   "escala_max": 1.1
+  },
+  {
+   "id": "silo",
+   "nombre": "Silo",
+   "categoria": "edificio",
+   "medidas": [
+    6,
+    6,
+    14
+   ],
+   "color": "#9aa0a6",
+   "malla": null,
+   "kits": [
+    "granja_silo"
+   ],
+   "escala_min": 0.6,
+   "escala_max": 0.8
+  },
+  {
+   "id": "cobertizo",
+   "nombre": "Cobertizo",
+   "categoria": "edificio",
+   "medidas": [
+    8,
+    6,
+    4
+   ],
+   "color": "#a67b5b",
+   "malla": null,
+   "kits": [
+    "corral_cabras",
+    "corral_cerdos"
+   ],
+   "escala_min": 0.8,
+   "escala_max": 1.0
+  },
+  {
+   "id": "gallinero",
+   "nombre": "Gallinero",
+   "categoria": "edificio",
+   "medidas": [
+    5,
+    4,
+    3
+   ],
+   "color": "#c9a26b",
+   "malla": null,
+   "kits": [
+    "corral_gallinas",
+    "corral_conejos"
+   ],
+   "escala_min": 0.9,
+   "escala_max": 1.2
+  },
+  {
+   "id": "pozo",
+   "nombre": "Pozo",
+   "categoria": "objeto",
+   "medidas": [
+    3,
+    3,
+    3
+   ],
+   "color": "#6d7b8d",
+   "malla": null,
+   "kits": [
+    "aldea_pozo"
+   ],
+   "escala_min": 0.8,
+   "escala_max": 1.0
+  },
+  {
+   "id": "almiar",
+   "nombre": "Almiar de heno",
+   "categoria": "objeto",
+   "medidas": [
+    5,
+    5,
+    4
+   ],
+   "color": "#e0c050",
+   "malla": null,
+   "kits": [
+    "granja_pajar"
+   ],
+   "escala_min": 0.9,
+   "escala_max": 1.1
+  },
+  {
+   "id": "espantapajaros",
+   "nombre": "Espantapájaros",
+   "categoria": "objeto",
+   "medidas": [
+    1,
+    1,
+    2.5
+   ],
+   "color": "#d2b48c",
+   "malla": "/Game/Meshes/Scarecrow/SKM_Scarecrow"
+  },
+  {
+   "id": "arbol_frutal",
+   "nombre": "Árbol frutal",
+   "categoria": "objeto",
+   "medidas": [
+    5,
+    5,
+    6
+   ],
+   "color": "#4f8a3c",
+   "malla": "/Game/Assets/PolyHaven/tree_small_02/tree_small_02_1k"
+  },
+  {
+   "id": "camino_tierra",
+   "nombre": "Camino de tierra",
+   "categoria": "linea",
+   "modo": "camino",
+   "ancho": 4,
+   "color": "#b89a6a",
+   "malla": "/Game/PK_Equestrian/Meshes/FarmPaths/SM_DirtPathStraight_01",
+   "medidas": [
+    4.0,
+    2.89,
+    0.17
+   ],
+   "hundir_cm": 10
+  },
+  {
+   "id": "camino_piedra",
+   "nombre": "Camino empedrado",
+   "categoria": "linea",
+   "modo": "camino",
+   "ancho": 3,
+   "color": "#9e9e9e",
+   "malla": "/Game/PK_Equestrian/Meshes/FarmPaths/SM_CobblePathStraight_01",
+   "medidas": [
+    4.0,
+    2.01,
+    0.1
+   ],
+   "hundir_cm": 5
+  },
+  {
+   "id": "planta_trigo",
+   "nombre": "Parche de trigo",
+   "categoria": "pieza",
+   "medidas": [
+    2.6,
+    2.6,
+    1.1
+   ],
+   "color": "#e3c35a",
+   "malla": "/Game/Megascans/3D_Plants/WheatGrassA/SM_WheatGrass00_V2",
+   "escala_malla": [
+    1.75,
+    1.75,
+    0.7
+   ],
+   "distancia_m": 180,
+   "sombra": false,
+   "colision": false
+  },
+  {
+   "id": "planta_maiz",
+   "nombre": "Parche de maíz",
+   "categoria": "pieza",
+   "medidas": [
+    2.2,
+    2.2,
+    2.2
+   ],
+   "color": "#c9b037",
+   "malla": "/Game/Megascans/3D_Plants/ThatchingGrass/SM_ThatchingGrass00_V10",
+   "escala_malla": [
+    3.0,
+    3.0,
+    2.2
+   ],
+   "distancia_m": 220,
+   "sombra": false,
+   "colision": false
+  },
+  {
+   "id": "planta_huerto",
+   "nombre": "Planta de huerto",
+   "categoria": "pieza",
+   "medidas": [
+    0.9,
+    0.9,
+    0.5
+   ],
+   "color": "#6fa84a",
+   "malla": "/Game/Megascans/3D_Plants/LeafyDandelions/SM_LeafyDandelions_00",
+   "escala_malla": [
+    2.0,
+    2.0,
+    2.0
+   ],
+   "distancia_m": 90,
+   "sombra": false,
+   "colision": false
+  }
+ ]
+}

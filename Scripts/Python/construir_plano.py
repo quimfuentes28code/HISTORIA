@@ -5,6 +5,8 @@ Uso: Tools/EjecutarPython.ps1 -Script Scripts/Python/construir_plano.py -Argumen
 Argumentos opcionales:
   "catalogo": "ruta/a/granja.json"  -> usa las mallas de ese catalogo en vez de las que lleva el plano dentro
   "solo_cajas": true                -> todo como cajas, aunque haya mallas (para revisar tamanos y sitios)
+El catalogo puede usar "kits": edificios ya montados pieza a pieza (los saca extraer_kits.py de los mapas de muestra
+de los packs). Su archivo va en "kits_archivo" del catalogo. Cada elemento usa uno de la lista, por turnos.
 
 Que hace:
   - edificios y objetos: un actor por elemento, apoyado en el punto mas bajo del terreno bajo su planta y hundido 20 cm;
@@ -40,7 +42,7 @@ EAL = unreal.EditorAssetLibrary
 
 
 class Constructor:
-    def __init__(self, plano, cat, solo_cajas):
+    def __init__(self, plano, cat, solo_cajas, kits=None):
         a = plano["asentamiento"]
         self.id = a["id"]
         self.etiqueta = "Plano_" + self.id
@@ -49,7 +51,9 @@ class Constructor:
         self.solo_cajas = solo_cajas
         self.mallas = {}
         self.limites = {}
-        self.copias = {}          # (ruta, colision, sombra, distancia_cm) -> [unreal.Transform]
+        self.copias = {}          # (ruta, colision, sombra, distancia_cm, materiales) -> [unreal.Transform]
+        self.kits = kits or {}
+        self.turno = {}           # ref -> cuantos elementos de ese tipo llevamos (para repartir los kits)
         self.actores = 0
         self.avisos = []
         tierra = [x for x in hc.actores().get_all_level_actors() if type(x) is unreal.Landscape]
@@ -124,7 +128,7 @@ class Constructor:
         ox, oy = cx * math.cos(a) - cy * math.sin(a), cx * math.sin(a) + cy * math.cos(a)
         return unreal.Vector(wx - ox, wy - oy, z_cm - bz * escala[2]), rot, unreal.Vector(*escala)
 
-    def copia(self, malla, transformacion, colision, sombra, distancia_cm):
+    def copia(self, malla, transformacion, colision, sombra, distancia_cm, materiales=()):
         pos, rot, esc = transformacion
         if isinstance(malla, unreal.SkeletalMesh):
             # Las mallas con esqueleto (animales) no admiten copias: un actor por animal
@@ -133,7 +137,7 @@ class Constructor:
                 a.set_actor_scale3d(esc)
                 self.actores += 1
             return
-        clave = (malla.get_path_name(), colision, sombra, distancia_cm)
+        clave = (malla.get_path_name(), colision, sombra, distancia_cm, tuple(materiales))
         self.copias.setdefault(clave, []).append(transformacion)
 
     # --- elementos --------------------------------------------------------------------------------------------
@@ -142,6 +146,9 @@ class Constructor:
         if not c:
             self.aviso("El catalogo no tiene '%s': me salto %s" % (e["ref"], e["id"]))
             return
+        if c.get("kits") and not self.solo_cajas:
+            if self.edificio_kit(e, c):
+                return
         esc = float(e.get("escala", 1.0))
         malla, caja = self.asset(c)
         w, d, h = [v * esc for v in c["medidas"]]
@@ -167,6 +174,71 @@ class Constructor:
             self.actores += 1
         if max(zs) - min(zs) > 250.0:
             self.aviso("%s esta en una pendiente de %.1f m: queda hundido por un lado (aplanar el terreno lo arreglaria)" % (nombre, (max(zs) - min(zs)) / 100.0))
+
+    def malla_ruta(self, ruta):
+        if ruta not in self.mallas:
+            self.mallas[ruta] = EAL.load_asset(ruta) if EAL.does_asset_exist(ruta) else None
+        return self.mallas[ruta]
+
+    def edificio_kit(self, e, c):
+        """Coloca un edificio montado pieza a pieza (kit). Las piezas van como copias en los sectores."""
+        n = self.turno.get(e["ref"], 0)
+        self.turno[e["ref"]] = n + 1
+        kid = c["kits"][n % len(c["kits"])]
+        kit = self.kits.get(kid)
+        if not kit:
+            self.aviso("Falta el kit %s (ejecuta extraer_kits.py): pongo una caja" % kid)
+            return False
+        esc = float(e.get("escala", 1.0))
+        w, d = c["medidas"][0] * esc, c["medidas"][1] * esc
+        kw, kd = kit["medidas"][0], kit["medidas"][1]
+        giro = float(e.get("giro", 0.0))
+        # El lado largo del kit va con el lado largo del plano; la mitad de las veces, dado la vuelta (variedad)
+        if (w >= d) != (kw >= kd):
+            giro += 90.0
+            kw, kd = kd, kw
+        if zlib.crc32(e["id"].encode("utf-8")) % 2:
+            giro += 180.0
+        s = c.get("escala_kit") or min(w / max(0.1, kw), d / max(0.1, kd))
+        s = max(c.get("escala_min", 0.8), min(c.get("escala_max", 1.3), s))
+        a = math.radians(giro)
+        zs = []
+        for fx, fy in ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5), (0.0, 0.0)):
+            lx, ly = fx * kw * s, fy * kd * s
+            z = self.suelo(e["x"] + lx * math.cos(a) - ly * math.sin(a), e["y"] + lx * math.sin(a) + ly * math.cos(a))
+            if z is not None:
+                zs.append(z)
+        if not zs:
+            self.aviso("Sin terreno debajo de %s: no se coloca" % e["id"])
+            return True
+        wx, wy = self.mundo(e["x"], e["y"])
+        base = unreal.Transform(unreal.Vector(wx, wy, min(zs) - c.get("hundir_m", 0.05) * 100.0),
+                                unreal.Rotator(roll=0.0, pitch=0.0, yaw=giro), unreal.Vector(s, s, s))
+        for ruta, p, r, sc, mats in kit["piezas"]:
+            m = self.malla_ruta(ruta)
+            if not m:
+                self.aviso("Falta la malla %s del kit %s (pack de Fab sin anadir?)" % (ruta, kid))
+                continue
+            t = unreal.MathLibrary.compose_transforms(
+                unreal.Transform(unreal.Vector(*p), unreal.Rotator(roll=r[0], pitch=r[1], yaw=r[2]), unreal.Vector(*sc)), base)
+            b = m.get_bounding_box()
+            tam = max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) * max(sc) * s / 100.0
+            # Piezas grandes: chocan y se ven siempre. Detalles pequenos: sin choque y solo de cerca
+            self.copia(m, (t.translation, t.rotation.rotator(), t.scale3d), tam > 1.0 and "Thatch" not in ruta, True,
+                       0 if tam > 0.6 else 15000, mats)
+        for clase, p, r, sc in kit.get("actores", []):
+            t = unreal.MathLibrary.compose_transforms(
+                unreal.Transform(unreal.Vector(*p), unreal.Rotator(roll=r[0], pitch=r[1], yaw=r[2]), unreal.Vector(*sc)), base)
+            cl = unreal.load_class(None, clase)
+            act = hc.crear_actor(cl, t.translation, t.rotation.rotator(), self.etiqueta, self.carpeta + "/Edificios",
+                                 "%s_%s_%s" % (self.id, e.get("nombre") or e["id"], clase.split(".")[-1])) if cl else None
+            if act:
+                act.set_actor_scale3d(t.scale3d)
+                self.actores += 1
+        self.kits_puestos = getattr(self, "kits_puestos", 0) + 1
+        if max(zs) - min(zs) > 250.0:
+            self.aviso("%s (%s) esta en una pendiente de %.1f m: queda hundido por un lado" % (e["id"], kid, (max(zs) - min(zs)) / 100.0))
+        return True
 
     def a_lo_largo(self, puntos, largo_pieza, medidas, malla, caja, medidas_malla, colision, sombra, distancia_cm, hundir_cm, ancho=None):
         """Reparte piezas a lo largo de una polilinea, estiradas para que cada tramo quede justo, siguiendo la pendiente.
@@ -209,7 +281,7 @@ class Constructor:
             med = c.get("medidas") or [TRAMO_CAMINO_M, ancho, 0.06]
             if caja:
                 med = [TRAMO_CAMINO_M, ancho, 0.06]
-            n = self.a_lo_largo(puntos, med[0], med, malla, caja, med, False, False, 0, 1.0, ancho)
+            n = self.a_lo_largo(puntos, med[0], med, malla, caja, med, False, False, 0, float(c.get("hundir_cm", 1.0)), ancho)
             if caja:
                 self.aviso("Los caminos sin malla salen como losas blancas planas (provisional)")
         else:
@@ -286,8 +358,10 @@ class Constructor:
                 continue
             k = rng.uniform(0.85, 1.15)
             giro = rng.uniform(0.0, 360.0)
-            escala = tuple(m * k for m in p["medidas"]) if caja else (k, k, k)
-            self.copia(malla, self.transformacion(malla, caja, x, y, z - 3.0, giro, 0.0, escala), colision, False if alto < 1.5 else True, distancia)
+            em = p.get("escala_malla", (1.0, 1.0, 1.0))
+            escala = tuple(m * k for m in p["medidas"]) if caja else (k * em[0], k * em[1], k * em[2])
+            self.copia(malla, self.transformacion(malla, caja, x, y, z - 3.0, giro, 0.0, escala), colision,
+                       bool(p.get("sombra", alto >= 1.5)), distancia)
             hechas += 1
         hc.informar("  %s (%s): %d copias de %s" % (e.get("nombre") or e["id"], c["nombre"], hechas, p["nombre"]))
 
@@ -309,9 +383,15 @@ class Constructor:
             act = hc.crear_actor(clase, unreal.Vector(self.cx + (sx + 0.5) * lado, self.cy + (sy + 0.5) * lado, z_cm), None,
                                  self.etiqueta, self.carpeta + "/Copias", "%s_Copias_%d_%d" % (self.id, sx, sy))
             act.set_editor_property("is_spatially_loaded", False)
-            for (ruta, colision, sombra, distancia), lista in sorted(grupos.items()):
+            for (ruta, colision, sombra, distancia, mats), lista in sorted(grupos.items()):
                 tr = [unreal.Transform(pos, rot, esc) for pos, rot, esc in lista]
                 act.anadir_copias(EAL.load_asset(ruta), tr, float(distancia), colision, sombra, False)
+                if any(mats):
+                    # Materiales cambiados por el autor del pack en esa pieza (la misma malla con otra madera, paja...)
+                    ism = act.get_editor_property("grupos")[-1]
+                    for i, mr in enumerate(mats):
+                        if mr:
+                            ism.set_material(i, EAL.load_asset(mr.split(".")[0]))
             total += act.total_copias()
             self.actores += 1
         return total
@@ -341,13 +421,22 @@ def main():
     if plano.get("formato") != FORMATO:
         raise RuntimeError("%s no es un plano de Unreal Map Builder" % args["plano"])
     cat = {c["id"]: c for c in plano["catalogo"]["elementos"]}
+    kits = {}
     if args.get("catalogo"):
         with open(ruta_absoluta(args["catalogo"]), encoding="utf-8") as f:
-            for c in json.load(f)["elementos"]:
-                cat[c["id"]] = c
+            extra = json.load(f)
+        for c in extra["elementos"]:
+            cat[c["id"]] = c
+        if extra.get("kits_archivo"):
+            ruta_kits = ruta_absoluta(extra["kits_archivo"])
+            if os.path.exists(ruta_kits):
+                with open(ruta_kits, encoding="utf-8") as f:
+                    kits = json.load(f)["kits"]
+            else:
+                hc.informar("AVISO: no existe %s: ejecuta antes extraer_kits.py" % extra["kits_archivo"])
     if not hc.abrir_mapa(RUTA_MAPA):
         return
-    b = Constructor(plano, cat, bool(args.get("solo_cajas")))
+    b = Constructor(plano, cat, bool(args.get("solo_cajas")), kits)
     hc.borrar_por_etiqueta(b.etiqueta)
     elementos = plano["elementos"]
     hc.informar("Plano de %s (%s): %d elementos" % (b.id, plano["asentamiento"]["nombre"], len(elementos)))
@@ -364,7 +453,8 @@ def main():
         if e["tipo"] in ("edificio", "objeto"):
             b.edificio(e)
     copias = b.crear_sectores(plano["asentamiento"].get("suelo_m", 0.0) * 100.0)
-    hc.informar("Hecho: %d actores y %d copias. Avisos: %d" % (b.actores, copias, len(b.avisos)))
+    hc.informar("Hecho: %d actores, %d edificios con kit y %d copias. Avisos: %d" % (
+        b.actores, getattr(b, "kits_puestos", 0), copias, len(b.avisos)))
     hc.guardar_todo()
 
 
