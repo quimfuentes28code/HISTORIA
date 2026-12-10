@@ -106,7 +106,7 @@ Para no pisarse, cada uno trabaja en "su" zona. Claude debe respetarlo y avisar 
 | Mapa: región sur | _(nombre)_ | | |
 | Enemigos e IA | _(nombre)_ | `Source/Historia/Enemigos/`, `Content/Enemigos/` | |
 | Interfaz (HUD, menús) | _(nombre)_ | `Source/Historia/*HUD*`, `Content/UI/` | |
-| Sonido y música | _(nombre)_ | `Content/Audio/` | |
+| Sonido y música | _(nombre)_ | `Content/Sonidos/` | `Content/Audio/` es del pack Medieval Village Megascans y Git la ignora |
 
 ## Convenciones de código y nombres
 
@@ -149,7 +149,7 @@ Prefijos de assets:
 Carpetas de contenido:
 - `/Game/Mapas`;
 - `/Game/Assets/<Origen>/<id>`, por ejemplo `/Game/Assets/PolyHaven/fern_02`;
-- `/Game/Personajes`, `/Game/Enemigos`, `/Game/UI`, `/Game/Audio`, `/Game/Materiales`.
+- `/Game/Personajes`, `/Game/Enemigos`, `/Game/UI`, `/Game/Sonidos`, `/Game/Materiales` (no uses `/Game/Audio`: es de un pack de Fab y no va en Git).
 
 Al añadir clases C++ nuevas, el editor debe estar **cerrado** al compilar. Live Coding (Ctrl+Alt+F11) solo sirve para cambios dentro de funciones.
 

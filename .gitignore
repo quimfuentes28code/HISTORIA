@@ -303,3 +303,11 @@ SourceAssets/GranContinente/generado/GranContinente_Alturas_sin_pagoda_*.png
 SourceAssets/GranContinente/generado/*_sin_cordillera_*.png
 *_sin_suelo_cordillera.png
 *_sin_suelo_cordillera.jpg
+# Medieval Village Megascans Sample (aldea E5). Los sonidos del juego van en Content/Naturaleza/Sonidos
+/Content/Audio/
+/Content/Environment/
+/Content/PhysMat/
+/Content/ThirdParty/
+# Sacos y ceramica medievales (aldea E5)
+Content/Burlap_Sacks/
+Content/Wooden_Pottery_Pack/

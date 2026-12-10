@@ -16,3 +16,5 @@ Autores que **hay que nombrar** porque su licencia (CC-BY) lo exige. El registro
 | [Modular Fantasy Castle](https://www.fab.com/listings/6c8fd8d8-9295-4844-8466-0a9096e8872c) | Forge of Fantasy | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Ninguno |
 | [Smuggler's Cove Asset Pack](https://www.fab.com/listings/a0935013-5959-47c2-97d9-75478ded0e6b) | Poly Haven | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Ninguno |
 | [Yun Seon-do Garden: Seyeonjeong](https://www.fab.com/listings/1b218798-b574-4353-82a7-0ae8bc253ff9) | kcisa | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Ninguno |
+| [Medieval Burlap Sack Pack](https://www.fab.com/listings/9cbc5e08-eb36-4c0c-b96c-90b03e46a73a) | Animaster Studio | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Ninguno |
+| [Medieval Wooden Pottery Props Pack](https://www.fab.com/listings/072f3d98-e7aa-4aaf-a206-bb7b0802150a) | Animaster Studio | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Ninguno |

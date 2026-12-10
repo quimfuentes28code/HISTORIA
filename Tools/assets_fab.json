@@ -341,7 +341,7 @@
       "enlace": "https://www.fab.com/listings/3d4cf892-0971-49a8-b910-20b08e080816",
       "carpeta": "Content/BarnHouse",
       "obligatorio": false,
-      "uso": "Aun no se usa en el mapa (granero, molino y silo; licencia Personal: granja del lago y aldea agricola). Se queda donde lo deja Fab (no se mueve)",
+      "uso": "Aun no se usa en el mapa (granero, molino y silo; licencia Personal: aldea agricola del bosque (E5) y granja del lago). Version 5.5 de Fab, se abre en 5.8. Se queda donde lo deja Fab (no se mueve)",
       "instalar": true,
       "via": "fab",
       "mb": 2030,
@@ -440,7 +440,7 @@
       "enlace": "https://www.fab.com/listings/3380ef1b-0b55-41b4-adf5-59c771e82d90",
       "carpeta": "Content/EnclosKit",
       "obligatorio": false,
-      "uso": "Aun no se usa en el mapa (corrales: granja del lago). Se queda donde lo deja Fab (no se mueve)",
+      "uso": "Aun no se usa en el mapa (gallinero, establo de cabras, conejera y pocilga: aldea agricola del bosque (E5) y granja del lago). Se queda donde lo deja Fab (no se mueve)",
       "instalar": true,
       "via": "fab",
       "mb": 507,
@@ -449,13 +449,14 @@
     {
       "nombre": "FREE Farm Paths and Stone Walls Kit",
       "enlace": "https://www.fab.com/listings/ccd7c525-fa69-4585-8799-74e6f4785c87",
-      "carpeta": "Content/PK_Equestrian",
+      "carpeta": "Content/PK_Equestrian/Meshes/FarmPaths",
       "obligatorio": false,
-      "uso": "Aun no se usa en el mapa (caminos y muros de piedra: aldea agricola del bosque). Se queda donde lo deja Fab (no se mueve)",
+      "uso": "Aun no se usa en el mapa (caminos de tierra y piedra y muros: aldea agricola del bosque (E5)). Comparte la carpeta PK_Equestrian con Training Yard Pack: si -PasarProyecto avisa de M_PK_Ground y M_PK_Master repetidos, se deja la version que ya hay. Se queda donde lo deja Fab (no se mueve)",
       "instalar": true,
       "via": "proyecto",
-      "mb": 185,
-      "autor": "Lauraa"
+      "mb": 19,
+      "autor": "Lauraa",
+      "descarga_mb": 185
     },
     {
       "nombre": "Low Poly Cow",
@@ -767,6 +768,56 @@
       "via": "fab",
       "mb": 3862,
       "autor": "kcisa"
+    },
+    {
+      "nombre": "Medieval Village Megascans Sample",
+      "enlace": "https://www.fab.com/listings/2e11a225-a6ea-4781-a3e1-fe975b461894",
+      "carpeta": "Content/Meshes",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (aldea medieval realista: aldea agricola del bosque (E5)). Proyecto completo; comparte rocas y plantas de /Game/Megascans con Goddess Temple: si -PasarProyecto avisa de archivos repetidos, se deja la version que ya hay. Se queda donde lo deja Fab (no se mueve)",
+      "instalar": true,
+      "via": "proyecto",
+      "mb": 5378,
+      "descarga_mb": 21600,
+      "autor": "Quixel Megascans"
+    },
+    {
+      "nombre": "Training Yard Pack",
+      "enlace": "https://www.fab.com/listings/6a383a88-5acd-4ffa-b92e-790307fc4dd3",
+      "carpeta": "Content/PK_Equestrian/Meshes/RoundPen",
+      "carpetas_extra": [
+        "Content/PK_Equestrian/Meshes/PaddockSand",
+        "Content/PK_Equestrian/Meshes/ManureArea"
+      ],
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (picadero de caballos, cercados de arena y estercolero: aldea agricola del bosque (E5)). Se queda donde lo deja Fab (no se mueve)",
+      "instalar": true,
+      "via": "fab",
+      "mb": 1,
+      "descarga_mb": 100,
+      "autor": "Lauraa"
+    },
+    {
+      "nombre": "Medieval Burlap Sack Pack",
+      "enlace": "https://www.fab.com/listings/9cbc5e08-eb36-4c0c-b96c-90b03e46a73a",
+      "carpeta": "Content/Burlap_Sacks",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (sacos de grano: aldea agricola del bosque (E5)). Licencia CC-BY: autor en CREDITOS.md. Se queda donde lo deja Fab (no se mueve)",
+      "instalar": true,
+      "via": "fab",
+      "mb": 289,
+      "autor": "Animaster Studio"
+    },
+    {
+      "nombre": "Medieval Wooden Pottery Props Pack",
+      "enlace": "https://www.fab.com/listings/072f3d98-e7aa-4aaf-a206-bb7b0802150a",
+      "carpeta": "Content/Wooden_Pottery_Pack",
+      "obligatorio": false,
+      "uso": "Aun no se usa en el mapa (cuencos, cantaros y mantequera: aldea agricola del bosque (E5)). Licencia CC-BY: autor en CREDITOS.md. Se queda donde lo deja Fab (no se mueve)",
+      "instalar": true,
+      "via": "fab",
+      "mb": 199,
+      "autor": "Animaster Studio"
     }
   ]
 }

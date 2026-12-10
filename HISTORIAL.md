@@ -3,6 +3,12 @@
 Cada vez que se sube un cambio a GitHub se añade aquí una versión nueva, arriba del todo, con lo que cambia para quien juega.
 La más reciente va primero. Entre paréntesis, el código del commit en GitHub.
 
+## Versión 0.24.2 · 10 de diciembre de 2026
+**Packs de Fab para ambientar la aldea agrícola y ganadera (E5)**
+- Eric ha elegido 7 packs gratuitos y realistas para la aldea: Medieval Village Megascans Sample, Medieval Farm Barn, FREE Animal Enclosures, FREE Farm Paths and Stone Walls, Training Yard, Medieval Burlap Sack y Medieval Wooden Pottery Props.
+- Aún no se ven en el mapa: de momento solo están apuntados para instalarlos en cada PC (`Tools/assets_fab.json`, `docs/PacksFab.md`, `ASSETS.md` y `CREDITOS.md`). Git ignora sus carpetas.
+- **En el otro PC** (Claude lo hace con la skill `instalar-addons`): Medieval Village Megascans y Farm Paths se bajan como proyecto desde el Launcher. Si avisan de archivos repetidos (rocas de Goddess Temple o los materiales `M_PK_*`), se deja la versión que ya hay. Medieval Village Megascans ocupa unos 16 GB.
+
 ## Versión 0.24.1 · 10 de diciembre de 2026
 **Aldea E5 con el plano nuevo de Eric: calles más anchas y casas más grandes**
 - La aldea E5 se ha vuelto a construir con el plano actualizado (`SourceAssets/Planos/plano_E5.json`): 165 piezas y 115.375 copias (trigo, maíz, huerto y 1.430 tramos de camino).
