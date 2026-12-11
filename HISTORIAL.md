@@ -3,6 +3,13 @@
 Cada vez que se sube un cambio a GitHub se añade aquí una versión nueva, arriba del todo, con lo que cambia para quien juega.
 La más reciente va primero. Entre paréntesis, el código del commit en GitHub.
 
+## Versión 0.25.1 · 11 de diciembre de 2026
+**Aldea E5 con el plano nuevo de Eric: más casas, pasto con vacas, establo y huerto de frutales**
+- Plano nuevo de Unreal Map Builder (243 elementos): 130 casas pequeñas, 9 casas de granja, establo, abrevadero, pasto vallado, muro de piedra y un huerto de frutales en filas.
+- Vallas de madera de Medieval Village, muro de piedra de Farm Paths, establo con el modelo del granero rojo y abrevadero de madera (añadidos a `catalogo_granja.json`).
+- Las vacas aún son cajas blancas: falta un pack de vacas realistas.
+- Se quitan 368 árboles del bosque que caían encima de lo nuevo. Los árboles no van en Git: en el otro PC se quitan al actualizar.
+
 ## Versión 0.25 · 10 de diciembre de 2026
 **La aldea agrícola del bosque (E5) con edificios de verdad, sin cajas blancas**
 - Casas de madera con tejado de paja (9 modelos que se van alternando), casas de granja, posada y herrería.

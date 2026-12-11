@@ -303,6 +303,59 @@
    "distancia_m": 90,
    "sombra": false,
    "colision": false
+  },
+  {
+   "id": "valla_tramo",
+   "nombre": "Tramo de valla",
+   "categoria": "pieza",
+   "medidas": [
+    2.77,
+    0.31,
+    1.32
+   ],
+   "color": "#7b5b3a",
+   "malla": "/Game/Meshes/Fences/Fence01/SM_Fenc01_P1"
+  },
+  {
+   "id": "muro_tramo",
+   "nombre": "Tramo de muro",
+   "categoria": "pieza",
+   "medidas": [
+    3.2,
+    0.73,
+    1.06
+   ],
+   "color": "#8a8a8a",
+   "malla": "/Game/PK_Equestrian/Meshes/FarmPaths/SM_StoneWall_01"
+  },
+  {
+   "id": "establo",
+   "nombre": "Establo",
+   "categoria": "edificio",
+   "medidas": [
+    20,
+    10,
+    7
+   ],
+   "color": "#8b5a2b",
+   "malla": null,
+   "kits": [
+    "granja_granero"
+   ],
+   "escala_min": 0.9,
+   "escala_max": 1.2
+  },
+  {
+   "id": "abrevadero",
+   "nombre": "Abrevadero",
+   "categoria": "objeto",
+   "medidas": [
+    4,
+    1.5,
+    1
+   ],
+   "color": "#5d8aa8",
+   "malla": "/Game/Megascans/3D_Assets/OldWoodenTrough/SM_OldWoodenTrough"
   }
  ]
 }
