@@ -3,6 +3,16 @@
 Cada vez que se sube un cambio a GitHub se añade aquí una versión nueva, arriba del todo, con lo que cambia para quien juega.
 La más reciente va primero. Entre paréntesis, el código del commit en GitHub.
 
+## Versión 0.26 · 15 de diciembre de 2026
+**Aldea E5 rehecha: casas a tamaño de persona, en terreno llano, con caminos pintados en el suelo y mucha más vida**
+- La aldea se ha movido a una llanura cercana (unos 800 m al oeste y 1,6 km al sur): antes estaba en una cuesta y varias casas quedaban enterradas. El suelo se allana debajo de cada edificio (`Tools/terreno_plano.py`).
+- Todo es un 25 % más grande, con calles y separaciones también más anchas, y se conserva la forma del plano (`Tools/adaptar_plano.py`, `SourceAssets/Planos/adaptar_E5.json`). Las puertas miden unos 2,5 m.
+- Las calles empedradas, los caminos de tierra y la tierra pisada de patios y alrededores de las casas van pintados en el propio suelo, con bordes irregulares y sin hierba encima. Ya no son losas puestas encima.
+- Ambiente: 92 farolas, barriles, cajas, sacos, bancos, carretillas, cubos y flores junto a las casas, paja y herramientas junto a la granja, humo en algunas chimeneas y cerdos animados junto a las pocilgas.
+- Las pacas de paja tienen color de paja (antes parecían cajas blancas): `Scripts/Python/materiales_granja.py`.
+- Ya no queda ninguna caja blanca. Las vacas no salen hasta instalar el pack gratuito "Low Poly Cow" de Fab; entonces aparecen solas, con su animación, al reconstruir la aldea.
+- **En el otro PC**: al actualizar se replantan solos los árboles de la zona (vuelve el bosque donde estaba la aldea y se quitan los que caen en la nueva). Hay que compilar (cambia el césped de C++).
+
 ## Versión 0.25.1 · 11 de diciembre de 2026
 **Aldea E5 con el plano nuevo de Eric: más casas, pasto con vacas, establo y huerto de frutales**
 - Plano nuevo de Unreal Map Builder (243 elementos): 130 casas pequeñas, 9 casas de granja, establo, abrevadero, pasto vallado, muro de piedra y un huerto de frutales en filas.

@@ -3,6 +3,7 @@
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "GameFramework/Pawn.h"
+#include "HAL/FileManager.h"
 #include "HAL/PlatformTime.h"
 #include "DatosDispersion.h"
 #include "Engine/StaticMesh.h"
@@ -68,40 +69,52 @@ bool ADispersorSuelo::CargarCapas()
 
 void ADispersorSuelo::CargarMascara()
 {
-	// "HSM1", lado (int32), x, y y tamano en cm desde la esquina del mapa (double), y un byte por celda
-	TArray<uint8> Bytes;
-	const FString Ruta = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("DatosJuego/suelo_pagoda.bin"));
-	if (!FFileHelper::LoadFileToArray(Bytes, *Ruta, FILEREAD_Silent) || Bytes.Num() < 32 || FMemory::Memcmp(Bytes.GetData(), "HSM1", 4) != 0)
+	// Cada archivo: "HSM1", lado (int32), x, y y tamano en cm desde la esquina del mapa (double), y un byte por celda
+	const FString Carpeta = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("DatosJuego"));
+	TArray<FString> Archivos;
+	IFileManager::Get().FindFiles(Archivos, *FPaths::Combine(Carpeta, TEXT("suelo_*.bin")), true, false);
+	Archivos.Sort();
+	for (const FString& Nombre : Archivos)
 	{
-		return;
+		if (Nombre.Equals(TEXT("suelo_capas.bin"), ESearchCase::IgnoreCase))
+		{
+			continue;   // son los pesos de las capas, no una mascara
+		}
+		TArray<uint8> Bytes;
+		if (!FFileHelper::LoadFileToArray(Bytes, *FPaths::Combine(Carpeta, Nombre), FILEREAD_Silent) || Bytes.Num() < 32 ||
+			FMemory::Memcmp(Bytes.GetData(), "HSM1", 4) != 0)
+		{
+			continue;
+		}
+		int32 Lado = 0;
+		double Caja[3];
+		FMemory::Memcpy(&Lado, Bytes.GetData() + 4, 4);
+		FMemory::Memcpy(Caja, Bytes.GetData() + 8, 24);
+		if (Lado <= 0 || Lado > 16384 || Caja[2] <= 0.0 || int64(Bytes.Num()) < 32 + int64(Lado) * Lado)
+		{
+			continue;
+		}
+		FMascaraSuelo& M = Mascaras.AddDefaulted_GetRef();
+		M.Datos.Append(Bytes.GetData() + 32, Lado * Lado);
+		M.Lado = Lado;
+		M.Origen = FVector2D(Datos->Esquina.X + Caja[0], Datos->Esquina.Y + Caja[1]);
+		M.Tamano = Caja[2];
 	}
-	int32 Lado = 0;
-	double Caja[3];
-	FMemory::Memcpy(&Lado, Bytes.GetData() + 4, 4);
-	FMemory::Memcpy(Caja, Bytes.GetData() + 8, 24);
-	if (Lado <= 0 || Lado > 16384 || Caja[2] <= 0.0 || int64(Bytes.Num()) < 32 + int64(Lado) * Lado)
-	{
-		return;
-	}
-	Mascara.Append(Bytes.GetData() + 32, Lado * Lado);
-	LadoMascara = Lado;
-	OrigenMascara = FVector2D(Datos->Esquina.X + Caja[0], Datos->Esquina.Y + Caja[1]);
-	TamanoMascara = Caja[2];
 }
 
 float ADispersorSuelo::MascaraEn(double X, double Y) const
 {
-	if (LadoMascara <= 0)
+	float Valor = 1.0f;
+	for (const FMascaraSuelo& M : Mascaras)
 	{
-		return 1.0f;
+		const int32 I = FMath::FloorToInt32((X - M.Origen.X) / M.Tamano * M.Lado);
+		const int32 J = FMath::FloorToInt32((Y - M.Origen.Y) / M.Tamano * M.Lado);
+		if (I >= 0 && J >= 0 && I < M.Lado && J < M.Lado)
+		{
+			Valor = FMath::Min(Valor, M.Datos[J * M.Lado + I] / 255.0f);
+		}
 	}
-	const int32 I = FMath::FloorToInt32((X - OrigenMascara.X) / TamanoMascara * LadoMascara);
-	const int32 J = FMath::FloorToInt32((Y - OrigenMascara.Y) / TamanoMascara * LadoMascara);
-	if (I < 0 || J < 0 || I >= LadoMascara || J >= LadoMascara)
-	{
-		return 1.0f;
-	}
-	return Mascara[J * LadoMascara + I] / 255.0f;
+	return Valor;
 }
 
 FVector4 ADispersorSuelo::PesosEn(double X, double Y) const

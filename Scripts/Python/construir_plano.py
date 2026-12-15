@@ -30,6 +30,7 @@ import unreal
 RAIZ = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 sys.path.append(os.path.join(RAIZ, "Scripts", "Python"))
 import historia_comun as hc  # noqa: E402
+import plano_comun as PC  # noqa: E402
 
 RUTA_MAPA = "/Game/GranContinente/Mapas/L_GranContinente"
 CUBO = "/Engine/BasicShapes/Cube"
@@ -56,6 +57,13 @@ class Constructor:
         self.turno = {}           # ref -> cuantos elementos de ese tipo llevamos (para repartir los kits)
         self.actores = 0
         self.avisos = []
+        self.huellas = []         # (x, y, ancho, fondo, giro, ref) de cada edificio puesto (para el ambiente)
+        self.chimeneas = []       # punta de cada chimenea (unreal.Vector), para el humo
+        self.materiales = {}      # ruta de malla -> [material por hueco] (sustituye al del pack)
+        self.busquedas = {}       # carpeta de pack -> malla encontrada (catalogo "buscar_en")
+        self.animaciones = {}     # malla con esqueleto -> animaciones en bucle
+        self.sin_malla = set()
+        self.azar = random.Random(11)
         tierra = [x for x in hc.actores().get_all_level_actors() if type(x) is unreal.Landscape]
         if not tierra:
             raise RuntimeError("No hay Landscape en el mapa")
@@ -89,6 +97,13 @@ class Constructor:
     def asset(self, entrada):
         """(malla, es_caja) de una entrada del catalogo."""
         ruta = None if self.solo_cajas else entrada.get("malla")
+        if not ruta and entrada.get("buscar_en") and not self.solo_cajas:
+            ruta = self.buscar_malla(entrada)
+            if not ruta and entrada.get("sin_caja"):
+                if entrada["id"] not in self.sin_malla:
+                    self.sin_malla.add(entrada["id"])
+                    self.aviso("Falta el pack de %s (%s, Fab): no se ponen (ni cajas)" % (entrada["nombre"], entrada["buscar_en"]))
+                return None, False
         if ruta:
             if ruta not in self.mallas:
                 m = EAL.load_asset(ruta) if EAL.does_asset_exist(ruta) else None
@@ -100,6 +115,47 @@ class Constructor:
         if CUBO not in self.mallas:
             self.mallas[CUBO] = EAL.load_asset(CUBO)
         return self.mallas[CUBO], True
+
+    def buscar_malla(self, entrada):
+        """Primera malla (mejor con esqueleto) de la carpeta del pack, con sus animaciones de estar quieto o comer.
+        Deja en la entrada la escala que la lleva a la altura del catalogo (medidas[2], en m)."""
+        carpeta = entrada["buscar_en"]
+        if carpeta in self.busquedas:
+            return self.busquedas[carpeta]
+        ruta = None
+        if EAL.does_directory_exist(carpeta):
+            datos = [EAL.find_asset_data(r) for r in EAL.list_assets(carpeta, recursive=True, include_folder=False)]
+            clase = lambda d: str(d.asset_class_path.asset_name)
+            esq = sorted(str(d.package_name) for d in datos if clase(d) == "SkeletalMesh")
+            est = sorted(str(d.package_name) for d in datos if clase(d) == "StaticMesh")
+            ruta = (esq or est or [None])[0]
+            if ruta:
+                m = EAL.load_asset(ruta)
+                b = m.get_bounding_box() if isinstance(m, unreal.StaticMesh) else m.get_bounds().box_extent
+                alto = (b.max.z - b.min.z) if isinstance(m, unreal.StaticMesh) else b.z * 2.0
+                entrada["_k"] = entrada["medidas"][2] * 100.0 / max(1.0, alto)
+                if isinstance(m, unreal.SkeletalMesh):
+                    anims = [str(d.package_name) for d in datos if clase(d) == "AnimSequence"]
+                    buenas = [a for a in anims if any(w in a.lower() for w in ("idle", "eat", "graz", "chew", "stand"))]
+                    self.animaciones[ruta] = [EAL.load_asset(a) for a in (buenas or anims)]
+                hc.informar("  %s: malla %s (escala %.2f, %d animaciones)" % (entrada["nombre"], ruta, entrada["_k"],
+                                                                          len(self.animaciones.get(ruta, []))))
+        self.busquedas[carpeta] = ruta
+        return ruta
+
+    def animar(self, act, malla):
+        anims = [a for a in self.animaciones.get(malla.get_path_name().split(".")[0], []) if a]
+        if not anims:
+            return
+        comp = act.get_editor_property("skeletal_mesh_component")
+        comp.set_editor_property("animation_mode", unreal.AnimationMode.ANIMATION_SINGLE_NODE)
+        datos = unreal.SingleAnimationPlayData()
+        datos.set_editor_property("anim_to_play", self.azar.choice(anims))
+        datos.set_editor_property("saved_looping", True)
+        datos.set_editor_property("saved_playing", True)
+        datos.set_editor_property("saved_position", self.azar.uniform(0.0, 3.0))
+        comp.set_editor_property("animation_data", datos)
+        comp.set_editor_property("ld_max_draw_distance", 15000.0)
 
     def caja_de(self, malla):
         """(centro_x, centro_y, base_z) en cm de la caja que envuelve la malla (sin escalar)."""
@@ -135,8 +191,14 @@ class Constructor:
             a = hc.crear_actor(malla, pos, rot, self.etiqueta, self.carpeta + "/Animales")
             if a:
                 a.set_actor_scale3d(esc)
+                self.animar(a, malla)
                 self.actores += 1
             return
+        # Materiales retocados por mallas (catalogo -> "ambiente" -> "materiales"), donde la pieza no trae los suyos
+        cambio = self.materiales.get(malla.get_path_name().split(".")[0])
+        if cambio:
+            mats = list(materiales) + [""] * max(0, len(cambio) - len(materiales))
+            materiales = [m or c for m, c in zip(mats, cambio + [""] * len(mats))]
         clave = (malla.get_path_name(), colision, sombra, distancia_cm, tuple(materiales))
         self.copias.setdefault(clave, []).append(transformacion)
 
@@ -151,7 +213,10 @@ class Constructor:
                 return
         esc = float(e.get("escala", 1.0))
         malla, caja = self.asset(c)
+        if malla is None:
+            return
         w, d, h = [v * esc for v in c["medidas"]]
+        esc *= float(c.get("_k", 1.0))
         giro = float(e.get("giro", 0.0))
         a = math.radians(giro)
         zs = []
@@ -168,9 +233,13 @@ class Constructor:
         nombre = "%s_%s" % (self.id, e.get("nombre") or e["id"])
         if caja:
             nombre = "Caja_" + nombre
+        if c["categoria"] == "edificio" or max(w, d) > 2.0:
+            self.huellas.append((e["x"], e["y"], w, d, giro, e["ref"]))
         act = hc.crear_actor(malla, pos, rot, self.etiqueta, self.carpeta + ("/Edificios" if c["categoria"] == "edificio" else "/Objetos"), nombre)
         if act:
             act.set_actor_scale3d(escala)
+            if isinstance(malla, unreal.SkeletalMesh):
+                self.animar(act, malla)
             self.actores += 1
         if max(zs) - min(zs) > 250.0:
             self.aviso("%s esta en una pendiente de %.1f m: queda hundido por un lado (aplanar el terreno lo arreglaria)" % (nombre, (max(zs) - min(zs)) / 100.0))
@@ -189,28 +258,18 @@ class Constructor:
         if not kit:
             self.aviso("Falta el kit %s (ejecuta extraer_kits.py): pongo una caja" % kid)
             return False
-        esc = float(e.get("escala", 1.0))
-        w, d = c["medidas"][0] * esc, c["medidas"][1] * esc
-        kw, kd = kit["medidas"][0], kit["medidas"][1]
-        giro = float(e.get("giro", 0.0))
-        # El lado largo del kit va con el lado largo del plano; la mitad de las veces, dado la vuelta (variedad)
-        if (w >= d) != (kw >= kd):
-            giro += 90.0
-            kw, kd = kd, kw
-        if zlib.crc32(e["id"].encode("utf-8")) % 2:
-            giro += 180.0
-        s = c.get("escala_kit") or min(w / max(0.1, kw), d / max(0.1, kd))
-        s = max(c.get("escala_min", 0.8), min(c.get("escala_max", 1.3), s))
-        a = math.radians(giro)
+        # El lado largo del kit va con el lado largo del plano; la mitad de las veces, dado la vuelta (variedad).
+        # Mismo calculo que Tools/terreno_plano.py, que aplana el terreno debajo (plano_comun.py)
+        giro, s, ancho, fondo = PC.colocacion_kit(e, c, kit)
         zs = []
-        for fx, fy in ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5), (0.0, 0.0)):
-            lx, ly = fx * kw * s, fy * kd * s
-            z = self.suelo(e["x"] + lx * math.cos(a) - ly * math.sin(a), e["y"] + lx * math.sin(a) + ly * math.cos(a))
+        for px, py in PC.esquinas(e["x"], e["y"], ancho, fondo, giro) + [(e["x"], e["y"])]:
+            z = self.suelo(px, py)
             if z is not None:
                 zs.append(z)
         if not zs:
             self.aviso("Sin terreno debajo de %s: no se coloca" % e["id"])
             return True
+        self.huellas.append((e["x"], e["y"], ancho, fondo, giro, e["ref"]))
         wx, wy = self.mundo(e["x"], e["y"])
         base = unreal.Transform(unreal.Vector(wx, wy, min(zs) - c.get("hundir_m", 0.05) * 100.0),
                                 unreal.Rotator(roll=0.0, pitch=0.0, yaw=giro), unreal.Vector(s, s, s))
@@ -223,6 +282,9 @@ class Constructor:
                 unreal.Transform(unreal.Vector(*p), unreal.Rotator(roll=r[0], pitch=r[1], yaw=r[2]), unreal.Vector(*sc)), base)
             b = m.get_bounding_box()
             tam = max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) * max(sc) * s / 100.0
+            if "Chimney" in ruta:
+                self.chimeneas.append(unreal.MathLibrary.transform_location(
+                    t, unreal.Vector((b.min.x + b.max.x) / 2.0, (b.min.y + b.max.y) / 2.0, b.max.z)))
             # Piezas grandes: chocan y se ven siempre. Detalles pequenos: sin choque y solo de cerca
             self.copia(m, (t.translation, t.rotation.rotator(), t.scale3d), tam > 1.0 and "Thatch" not in ruta, True,
                        0 if tam > 0.6 else 15000, mats)
@@ -236,8 +298,9 @@ class Constructor:
                 act.set_actor_scale3d(t.scale3d)
                 self.actores += 1
         self.kits_puestos = getattr(self, "kits_puestos", 0) + 1
-        if max(zs) - min(zs) > 250.0:
-            self.aviso("%s (%s) esta en una pendiente de %.1f m: queda hundido por un lado" % (e["id"], kid, (max(zs) - min(zs)) / 100.0))
+        if max(zs) - min(zs) > 60.0:
+            self.aviso("%s (%s) esta en una pendiente de %.1f m: queda hundido por un lado (repite Tools/terreno_plano.py)" % (
+                e["id"], kid, (max(zs) - min(zs)) / 100.0))
         return True
 
     def a_lo_largo(self, puntos, largo_pieza, medidas, malla, caja, medidas_malla, colision, sombra, distancia_cm, hundir_cm, ancho=None):
@@ -276,6 +339,9 @@ class Constructor:
         if e.get("cerrada"):
             puntos.append(puntos[0])
         if c.get("modo") == "camino":
+            if c.get("pintado"):
+                # Pintado en el propio terreno (Tools/terreno_plano.py + material_terreno.py): sin piezas encima
+                return
             ancho = float(e.get("ancho") or c.get("ancho") or 3.0)
             malla, caja = self.asset(c)
             med = c.get("medidas") or [TRAMO_CAMINO_M, ancho, 0.06]
@@ -304,6 +370,8 @@ class Constructor:
             self.aviso("La zona '%s' usa '%s', que no esta en el catalogo" % (c["id"], rel["ref"]))
             return
         malla, caja = self.asset(p)
+        if malla is None:
+            return
         pol = [tuple(q) for q in e["puntos"]]
         rng = random.Random(zlib.crc32(e["id"].encode("utf-8")))
         puntos = []
@@ -358,12 +426,187 @@ class Constructor:
                 continue
             k = rng.uniform(0.85, 1.15)
             giro = rng.uniform(0.0, 360.0)
-            em = p.get("escala_malla", (1.0, 1.0, 1.0))
+            em = [v * float(p.get("_k", 1.0)) for v in p.get("escala_malla", (1.0, 1.0, 1.0))]
             escala = tuple(m * k for m in p["medidas"]) if caja else (k * em[0], k * em[1], k * em[2])
             self.copia(malla, self.transformacion(malla, caja, x, y, z - 3.0, giro, 0.0, escala), colision,
                        bool(p.get("sombra", alto >= 1.5)), distancia)
             hechas += 1
         hc.informar("  %s (%s): %d copias de %s" % (e.get("nombre") or e["id"], c["nombre"], hechas, p["nombre"]))
+
+    # --- ambiente: farolas, objetos junto a las casas y la granja, flores, humo y animales ----------------------
+    def poner(self, ruta, x, y, giro, escala=(1.0, 1.0, 1.0), roll=0.0, pitch=0.0, z_extra=0.0, z=None, colision=None, distancia=None):
+        """Pone una copia de la malla con su centro en (x, y) (m del plano) y apoyada en el suelo (o a la altura z en cm).
+        Devuelve la altura de su parte de arriba (cm) o None."""
+        m = self.malla_ruta(ruta)
+        if not m:
+            self.aviso("Falta la malla %s (ambiente): pack de Fab sin anadir?" % ruta)
+            return None
+        if z is None:
+            z = self.suelo(x, y)
+            if z is None:
+                return None
+        rot = unreal.Rotator(roll=roll, pitch=pitch, yaw=giro)
+        b = m.get_bounding_box()
+        pts = [unreal.MathLibrary.greater_greater_vector_rotator(unreal.Vector(px * escala[0], py * escala[1], pz * escala[2]), rot)
+               for px in (b.min.x, b.max.x) for py in (b.min.y, b.max.y) for pz in (b.min.z, b.max.z)]
+        x0, x1 = min(q.x for q in pts), max(q.x for q in pts)
+        y0, y1 = min(q.y for q in pts), max(q.y for q in pts)
+        z0, z1 = min(q.z for q in pts), max(q.z for q in pts)
+        wx, wy = self.mundo(x, y)
+        pos = unreal.Vector(wx - (x0 + x1) / 2.0, wy - (y0 + y1) / 2.0, z - z0 + z_extra)
+        tam = max(x1 - x0, y1 - y0, z1 - z0) / 100.0
+        if colision is None:
+            colision = tam > 0.6
+        if distancia is None:
+            distancia = 0 if tam > 2.5 else (12000 if tam > 0.8 else 7000)
+        self.copia(m, (pos, rot, unreal.Vector(*escala)), colision, tam > 0.3, distancia)
+        return pos.z + z1
+
+    def libre(self, x, y, radio, calles_tambien=True):
+        """True si el punto (m del plano) no cae en un edificio ni (si se pide) en una calle o camino."""
+        for (hx, hy, a, f, g, _) in self.huellas:
+            if abs(hx - x) > 30 or abs(hy - y) > 30:
+                continue
+            ga = math.radians(g)
+            lx = (x - hx) * math.cos(ga) + (y - hy) * math.sin(ga)
+            ly = -(x - hx) * math.sin(ga) + (y - hy) * math.cos(ga)
+            if abs(lx) < a / 2.0 + radio and abs(ly) < f / 2.0 + radio:
+                return False
+        if calles_tambien:
+            for (_, w, pts) in self.calles:
+                if distancia_linea(x, y, pts) < w / 2.0 + radio + 0.4:
+                    return False
+        return True
+
+    def ambientar(self, amb):
+        rng = random.Random(amb.get("semilla", 5))
+        n0 = sum(len(v) for v in self.copias.values())
+        # Farolas a lo largo de las calles empedradas, a un lado y al otro
+        fa = amb.get("farolas")
+        farolas = 0
+        if fa:
+            for (ref, w, pts) in self.calles:
+                if ref not in fa["calles"]:
+                    continue
+                lado = 1
+                for (ax, ay), (bx, by) in zip(pts[:-1], pts[1:]):
+                    largo = math.hypot(bx - ax, by - ay)
+                    if largo < 1.0:
+                        continue
+                    ux, uy = (bx - ax) / largo, (by - ay) / largo
+                    t = fa["cada_m"] / 2.0
+                    while t < largo - 3.0:
+                        lado = -lado
+                        off = w / 2.0 + fa["lado_m"]
+                        x, y = ax + ux * t - uy * off * lado, ay + uy * t + ux * off * lado
+                        t += fa["cada_m"]
+                        if not self.libre(x, y, 0.8, calles_tambien=False) or any(
+                                distancia_linea(x, y, p) < w2 / 2.0 + 0.5 for (_, w2, p) in self.calles):
+                            continue
+                        giro_brazo = math.degrees(math.atan2(-ux * lado, uy * lado))          # el brazo mira hacia la calle
+                        alto = fa["alto_m"] * 100.0
+                        # Poste: la viga del pack (tumbada a lo largo de Y) puesta de pie
+                        larga = self.malla_ruta(fa["poste"]).get_bounding_box()
+                        k = alto / max(1.0, larga.max.y - larga.min.y)
+                        top = self.poner(fa["poste"], x, y, rng.uniform(0, 360), (1.4, k, 1.4), roll=90.0, colision=True, distancia=20000)
+                        if top is None:
+                            continue
+                        bx_, by_ = x + math.cos(math.radians(giro_brazo)) * 0.45, y + math.sin(math.radians(giro_brazo)) * 0.45
+                        kb = 95.0 / max(1.0, larga.max.y - larga.min.y)
+                        self.poner(fa["poste"], bx_, by_, giro_brazo + 90.0, (0.9, kb, 0.9), z=top - 14.0, colision=False, distancia=15000)
+                        lx, ly = x + math.cos(math.radians(giro_brazo)) * 0.85, y + math.sin(math.radians(giro_brazo)) * 0.85
+                        lb = self.malla_ruta(fa["farol"]).get_bounding_box()
+                        self.poner(fa["farol"], lx, ly, giro_brazo, (1.5, 1.5, 1.5), z=top - 14.0 - (lb.max.z - lb.min.z) * 1.5 - 4.0,
+                                   colision=False, distancia=15000)
+                        farolas += 1
+        # Objetos junto a las paredes: casas (barriles, cajas, sacos, lena, bancos, flores...) y granja (aperos, paja...)
+        grupos = 0
+        for clave in ("junto_casas", "granja"):
+            cfg = amb.get(clave)
+            if not cfg:
+                continue
+            objetos = cfg["objetos"]
+            pesos = [o.get("peso", 1.0) for o in objetos]
+            for (hx, hy, a, f, g, ref) in list(self.huellas):
+                if ref not in cfg["tipos"]:
+                    continue
+                for _ in range(rng.randint(*cfg["por_edificio"])):
+                    o = rng.choices(objetos, pesos)[0]
+                    ga = math.radians(g)
+                    lado = rng.randrange(4)
+                    sep = rng.uniform(*cfg.get("separacion_m", (0.5, 1.5)))
+                    if lado < 2:
+                        lx, ly = rng.uniform(-0.42, 0.42) * a, (f / 2.0 + sep) * (1 if lado == 0 else -1)
+                        pared = g + (0 if lado == 0 else 180)
+                    else:
+                        lx, ly = (a / 2.0 + sep) * (1 if lado == 2 else -1), rng.uniform(-0.42, 0.42) * f
+                        pared = g + (90 if lado == 2 else -90)
+                    cx, cy = hx + lx * math.cos(ga) - ly * math.sin(ga), hy + lx * math.sin(ga) + ly * math.cos(ga)
+                    n = rng.randint(*o.get("grupo", (1, 1)))
+                    for k in range(n):
+                        x, y = cx + rng.uniform(-0.6, 0.6) * (n > 1), cy + rng.uniform(-0.6, 0.6) * (n > 1)
+                        if not self.libre(x, y, o.get("radio_m", 0.4)):
+                            continue
+                        esc = rng.uniform(*o.get("escala", (0.9, 1.1)))
+                        giro = pared + (rng.uniform(-12, 12) if o.get("alinear") else rng.uniform(0, 360))
+                        self.poner(rng.choice(o["mallas"]), x, y, giro, (esc, esc, esc), roll=o.get("roll", 0.0))
+                    grupos += 1
+        # Humo en algunas chimeneas
+        humo = amb.get("humo")
+        humos = 0
+        if humo and self.chimeneas:
+            sistema = EAL.load_asset(humo["sistema"]) if EAL.does_asset_exist(humo["sistema"]) else None
+            for p in self.chimeneas:
+                if sistema and rng.random() < humo["fraccion"]:
+                    act = hc.crear_actor(sistema, p, None, self.etiqueta, self.carpeta + "/Humo", "%s_Humo_%d" % (self.id, humos))
+                    if act:
+                        act.set_actor_scale3d(unreal.Vector(*humo.get("escala", (1.0, 1.0, 1.0))))
+                        self.actores += 1
+                        humos += 1
+        # Animales sueltos alrededor de sus corrales (con su animacion en bucle)
+        animales = 0
+        for an in amb.get("animales", []):
+            malla = EAL.load_asset(an["malla"]) if EAL.does_asset_exist(an["malla"]) else None
+            anims = [EAL.load_asset(r) for r in an["animaciones"] if EAL.does_asset_exist(r)]
+            if not malla or not anims:
+                self.aviso("Faltan la malla o las animaciones de %s (pack de Fab sin anadir?)" % an["malla"])
+                continue
+            for (hx, hy, a, f, g, ref) in self.huellas:
+                if ref not in an["tipos"]:
+                    continue
+                for _ in range(rng.randint(*an["por_edificio"])):
+                    for _intento in range(12):
+                        r = 0.5 * math.hypot(a, f) + rng.uniform(1.5, an.get("lejos_m", 8.0))
+                        ang = rng.uniform(0, 2 * math.pi)
+                        x, y = hx + r * math.cos(ang), hy + r * math.sin(ang)
+                        if self.libre(x, y, 1.0):
+                            break
+                    else:
+                        continue
+                    z = self.suelo(x, y)
+                    if z is None:
+                        continue
+                    wx, wy = self.mundo(x, y)
+                    act = hc.crear_actor(malla, unreal.Vector(wx, wy, z + an.get("alto_cm", 0.0)),
+                                         unreal.Rotator(roll=0.0, pitch=0.0, yaw=rng.uniform(0, 360)), self.etiqueta, self.carpeta + "/Animales")
+                    if not act:
+                        continue
+                    k = rng.uniform(*an.get("escala", (0.9, 1.1)))
+                    act.set_actor_scale3d(unreal.Vector(k, k, k))
+                    comp = act.get_editor_property("skeletal_mesh_component")
+                    comp.set_editor_property("animation_mode", unreal.AnimationMode.ANIMATION_SINGLE_NODE)
+                    datos = unreal.SingleAnimationPlayData()
+                    datos.set_editor_property("anim_to_play", rng.choice(anims))
+                    datos.set_editor_property("saved_looping", True)
+                    datos.set_editor_property("saved_playing", True)
+                    datos.set_editor_property("saved_position", rng.uniform(0.0, 3.0))
+                    comp.set_editor_property("animation_data", datos)
+                    comp.set_editor_property("cast_shadow", True)
+                    comp.set_editor_property("ld_max_draw_distance", an.get("distancia_m", 120) * 100.0)
+                    self.actores += 1
+                    animales += 1
+        hc.informar("  Ambiente: %d farolas, %d grupos de objetos, %d copias, %d humos, %d animales" % (
+            farolas, grupos, sum(len(v) for v in self.copias.values()) - n0, humos, animales))
 
     # --- copias en sectores -----------------------------------------------------------------------------------
     def crear_sectores(self, z_cm):
@@ -397,6 +640,16 @@ class Constructor:
         return total
 
 
+def distancia_linea(x, y, pts):
+    d = 1e9
+    for (ax, ay), (bx, by) in zip(pts[:-1], pts[1:]):
+        dx, dy = bx - ax, by - ay
+        L = dx * dx + dy * dy
+        t = 0.0 if L == 0 else max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / L))
+        d = min(d, math.hypot(x - ax - t * dx, y - ay - t * dy))
+    return d
+
+
 def dentro(q, pol):
     d = False
     j = len(pol) - 1
@@ -416,17 +669,20 @@ def main():
     args = hc.argumentos()
     if "plano" not in args:
         raise RuntimeError('Falta el argumento "plano", por ejemplo {"plano": "SourceAssets/Planos/plano_O6.json"}')
-    with open(ruta_absoluta(args["plano"]), encoding="utf-8") as f:
+    # Si hay version adaptada al juego (Tools/adaptar_plano.py: agrandada o movida), se usa esa
+    with open(PC.ruta_plano(args["plano"]), encoding="utf-8") as f:
         plano = json.load(f)
     if plano.get("formato") != FORMATO:
         raise RuntimeError("%s no es un plano de Unreal Map Builder" % args["plano"])
     cat = {c["id"]: c for c in plano["catalogo"]["elementos"]}
     kits = {}
+    ambiente = None
     if args.get("catalogo"):
         with open(ruta_absoluta(args["catalogo"]), encoding="utf-8") as f:
             extra = json.load(f)
         for c in extra["elementos"]:
             cat[c["id"]] = c
+        ambiente = extra.get("ambiente")
         if extra.get("kits_archivo"):
             ruta_kits = ruta_absoluta(extra["kits_archivo"])
             if os.path.exists(ruta_kits):
@@ -437,6 +693,14 @@ def main():
     if not hc.abrir_mapa(RUTA_MAPA):
         return
     b = Constructor(plano, cat, bool(args.get("solo_cajas")), kits)
+    b.calles = []
+    if ambiente:
+        b.materiales = {k: [m for m in v] for k, v in ambiente.get("materiales", {}).items()
+                        if all(EAL.does_asset_exist(m) for m in v if m)}
+    for e in plano["elementos"]:
+        c = cat.get(e["ref"], {})
+        if e["tipo"] == "linea" and c.get("modo") == "camino" and len(e.get("puntos", [])) >= 2:
+            b.calles.append((e["ref"], float(e.get("ancho") or c.get("ancho") or 3.0), [tuple(p) for p in e["puntos"]]))
     hc.borrar_por_etiqueta(b.etiqueta)
     elementos = plano["elementos"]
     hc.informar("Plano de %s (%s): %d elementos" % (b.id, plano["asentamiento"]["nombre"], len(elementos)))
@@ -452,6 +716,8 @@ def main():
     for e in elementos:
         if e["tipo"] in ("edificio", "objeto"):
             b.edificio(e)
+    if ambiente and not b.solo_cajas:
+        b.ambientar(ambiente)
     copias = b.crear_sectores(plano["asentamiento"].get("suelo_m", 0.0) * 100.0)
     hc.informar("Hecho: %d actores, %d edificios con kit y %d copias. Avisos: %d" % (
         b.actores, getattr(b, "kits_puestos", 0), copias, len(b.avisos)))

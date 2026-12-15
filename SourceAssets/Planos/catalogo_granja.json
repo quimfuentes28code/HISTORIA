@@ -26,8 +26,10 @@
     "aldea_casa_10",
     "aldea_casa_11"
    ],
-   "escala_min": 0.85,
-   "escala_max": 1.15
+   "escala_kit": [
+    1.2,
+    1.3
+   ]
   },
   {
    "id": "casa_granja",
@@ -46,8 +48,10 @@
     "aldea_casa_10",
     "aldea_casa_04"
    ],
-   "escala_min": 0.9,
-   "escala_max": 1.25
+   "escala_kit": [
+    1.25,
+    1.35
+   ]
   },
   {
    "id": "posada",
@@ -63,8 +67,7 @@
    "kits": [
     "aldea_casa_01"
    ],
-   "escala_min": 1.0,
-   "escala_max": 1.3
+   "escala_kit": 1.3
   },
   {
    "id": "granero",
@@ -80,8 +83,7 @@
    "kits": [
     "granja_granero"
    ],
-   "escala_min": 1.0,
-   "escala_max": 1.4
+   "escala_kit": 1.25
   },
   {
    "id": "molino",
@@ -100,8 +102,10 @@
     "aldea_molino_a",
     "granja_almacen"
    ],
-   "escala_min": 0.9,
-   "escala_max": 1.1
+   "escala_kit": [
+    1.2,
+    1.25
+   ]
   },
   {
    "id": "silo",
@@ -135,8 +139,10 @@
     "corral_cabras",
     "corral_cerdos"
    ],
-   "escala_min": 0.8,
-   "escala_max": 1.0
+   "escala_kit": [
+    1.25,
+    1.3
+   ]
   },
   {
    "id": "gallinero",
@@ -153,8 +159,10 @@
     "corral_gallinas",
     "corral_conejos"
    ],
-   "escala_min": 0.9,
-   "escala_max": 1.2
+   "escala_kit": [
+    1.25,
+    1.3
+   ]
   },
   {
    "id": "pozo",
@@ -170,8 +178,7 @@
    "kits": [
     "aldea_pozo"
    ],
-   "escala_min": 0.8,
-   "escala_max": 1.0
+   "escala_kit": 1.15
   },
   {
    "id": "almiar",
@@ -227,7 +234,8 @@
     2.89,
     0.17
    ],
-   "hundir_cm": 10
+   "hundir_cm": 10,
+   "pintado": true
   },
   {
    "id": "camino_piedra",
@@ -242,7 +250,8 @@
     2.01,
     0.1
    ],
-   "hundir_cm": 5
+   "hundir_cm": 5,
+   "pintado": true
   },
   {
    "id": "planta_trigo",
@@ -342,8 +351,7 @@
    "kits": [
     "granja_granero"
    ],
-   "escala_min": 0.9,
-   "escala_max": 1.2
+   "escala_kit": 1.1
   },
   {
    "id": "abrevadero",
@@ -356,6 +364,294 @@
    ],
    "color": "#5d8aa8",
    "malla": "/Game/Megascans/3D_Assets/OldWoodenTrough/SM_OldWoodenTrough"
+  },
+  {
+   "id": "vaca",
+   "nombre": "Vaca",
+   "categoria": "objeto",
+   "medidas": [
+    2.4,
+    0.9,
+    1.45
+   ],
+   "color": "#f2f2f2",
+   "malla": null,
+   "buscar_en": "/Game/Realistic_Cow",
+   "sin_caja": true,
+   "colision": true,
+   "sombra": true,
+   "distancia_m": 250
   }
- ]
+ ],
+ "ambiente": {
+  "semilla": 5,
+  "farolas": {
+   "calles": [
+    "camino_piedra"
+   ],
+   "cada_m": 24.0,
+   "lado_m": 1.1,
+   "alto_m": 3.3,
+   "poste": "/Game/Megascans/3D_Assets/OldWoodenPole/SM_OldWoodenPole",
+   "farol": "/Game/Meshes/Lantern/SM_ManMade_Lantern_01"
+  },
+  "junto_casas": {
+   "tipos": [
+    "casa_pequena",
+    "casa_granja",
+    "posada"
+   ],
+   "por_edificio": [
+    3,
+    6
+   ],
+   "separacion_m": [
+    0.4,
+    1.3
+   ],
+   "objetos": [
+    {
+     "mallas": [
+      "/Game/Megascans/3D_Assets/WoodenBarrelA/SM_WoodenBarrelA",
+      "/Game/Megascans/3D_Assets/WoodenBarrelB/SM_WoodenBarrelB",
+      "/Game/Megascans/3D_Assets/BarrelOnStand/SM_BarrelOnStand"
+     ],
+     "peso": 3,
+     "grupo": [
+      1,
+      3
+     ],
+     "escala": [
+      0.95,
+      1.1
+     ]
+    },
+    {
+     "mallas": [
+      "/Game/Megascans/3D_Assets/WoodenBox/SM_WoodenBox",
+      "/Game/Megascans/3D_Assets/OldWoodenChest/SM_OldWoodenChest",
+      "/Game/Megascans/3D_Assets/WoodenContainer/SM_WoodenContainer"
+     ],
+     "peso": 2,
+     "grupo": [
+      1,
+      3
+     ]
+    },
+    {
+     "mallas": [
+      "/Game/Burlap_Sacks/Static_Meshes/SM_Sack_01/Mesh/SM_Sack_01",
+      "/Game/Burlap_Sacks/Static_Meshes/SM_Sack_02/Mesh/SM_Sack_02",
+      "/Game/Burlap_Sacks/Static_Meshes/SM_Sack_03/Mesh/SM_Sack_03"
+     ],
+     "peso": 2,
+     "grupo": [
+      1,
+      4
+     ]
+    },
+    {
+     "mallas": [
+      "/Game/Megascans/3D_Assets/OldWoodenBench/SM_OldWoodenBench"
+     ],
+     "peso": 1.5,
+     "alinear": true,
+     "radio_m": 0.9
+    },
+    {
+     "mallas": [
+      "/Game/Megascans/3D_Assets/OldWoodenBucketA/SM_OldWoodenBucketA",
+      "/Game/Megascans/3D_Assets/MedievalButterChurn/SM_MedievalButterChurn"
+     ],
+     "peso": 1.5,
+     "grupo": [
+      1,
+      2
+     ]
+    },
+    {
+     "mallas": [
+      "/Game/Megascans/3D_Assets/WoodenWheelbarrow/SM_WoodenWheelbarrow"
+     ],
+     "peso": 0.8,
+     "radio_m": 0.9
+    },
+    {
+     "mallas": [
+      "/Game/Megascans/3D_Assets/WoodStump/SM_WoodStump"
+     ],
+     "peso": 1,
+     "grupo": [
+      1,
+      2
+     ]
+    },
+    {
+     "mallas": [
+      "/Game/Megascans/3D_Assets/OldWoodenTable/SM_OldWoodenTable"
+     ],
+     "peso": 0.5,
+     "alinear": true,
+     "radio_m": 1.0
+    },
+    {
+     "mallas": [
+      "/Game/Wooden_Pottery_Pack/Mesh/SM_Mug_Set_SM_Barrel",
+      "/Game/Wooden_Pottery_Pack/Mesh/SM_Mug_Set_SM_Vessel"
+     ],
+     "peso": 0.8,
+     "grupo": [
+      1,
+      3
+     ]
+    },
+    {
+     "mallas": [
+      "/Game/Megascans/3D_Plants/WhiteEverlasting/SM_WhiteEverlasting_00",
+      "/Game/Megascans/3D_Plants/WhiteEverlasting/SM_WhiteEverlasting_01",
+      "/Game/Megascans/3D_Plants/Crownbeard/SM_Crownbeard_00",
+      "/Game/Megascans/3D_Plants/Crownbeard/SM_Crownbeard_01",
+      "/Game/Megascans/3D_Plants/LilyOfTheValley/SM_LilyOfTheValley_01",
+      "/Game/Megascans/3D_Plants/LilyOfTheValley/SM_LilyOfTheValley_02"
+     ],
+     "peso": 4,
+     "grupo": [
+      2,
+      5
+     ],
+     "escala": [
+      0.8,
+      1.2
+     ]
+    }
+   ]
+  },
+  "granja": {
+   "tipos": [
+    "granero",
+    "establo",
+    "cobertizo",
+    "gallinero",
+    "molino",
+    "silo",
+    "almiar"
+   ],
+   "por_edificio": [
+    4,
+    9
+   ],
+   "separacion_m": [
+    0.6,
+    3.0
+   ],
+   "objetos": [
+    {
+     "mallas": [
+      "/Game/EnclosKit/Meshes/SM_Chevrerie_HayBale_Out",
+      "/Game/EnclosKit/Meshes/SM_Porcherie_HayBale_Out",
+      "/Game/EnclosKit/Meshes/SM_Poulailler_StrawBale"
+     ],
+     "peso": 3,
+     "grupo": [
+      2,
+      5
+     ],
+     "escala": [
+      1.6,
+      2.0
+     ]
+    },
+    {
+     "mallas": [
+      "/Game/EnclosKit/Meshes/SM_Chevrerie_Pitchfork",
+      "/Game/EnclosKit/Meshes/SM_Chevrerie_Rake",
+      "/Game/EnclosKit/Meshes/SM_Chevrerie_Shovel"
+     ],
+     "peso": 1
+    },
+    {
+     "mallas": [
+      "/Game/EnclosKit/Meshes/SM_Chevrerie_Bucket",
+      "/Game/EnclosKit/Meshes/SM_Porcherie_Bucket",
+      "/Game/EnclosKit/Meshes/SM_Chevrerie_Barrel"
+     ],
+     "peso": 1.5,
+     "grupo": [
+      1,
+      3
+     ]
+    },
+    {
+     "mallas": [
+      "/Game/Megascans/3D_Assets/WoodenWheelbarrow/SM_WoodenWheelbarrow",
+      "/Game/Megascans/3D_Assets/OldWoodenTrough/SM_OldWoodenTrough"
+     ],
+     "peso": 1,
+     "radio_m": 1.2
+    },
+    {
+     "mallas": [
+      "/Game/Burlap_Sacks/Static_Meshes/SM_Sack_01/Mesh/SM_Sack_01",
+      "/Game/Burlap_Sacks/Static_Meshes/SM_Sack_02/Mesh/SM_Sack_02",
+      "/Game/Burlap_Sacks/Static_Meshes/SM_Sack_03/Mesh/SM_Sack_03"
+     ],
+     "peso": 2,
+     "grupo": [
+      2,
+      5
+     ]
+    },
+    {
+     "mallas": [
+      "/Game/Megascans/3D_Assets/WoodenBarrelB/SM_WoodenBarrelB"
+     ],
+     "peso": 1,
+     "grupo": [
+      1,
+      3
+     ]
+    }
+   ]
+  },
+  "humo": {
+   "sistema": "/Game/Effects/NS_Smoke",
+   "fraccion": 0.3
+  },
+  "animales": [
+   {
+    "malla": "/Game/AnimalVarietyPack/Pig/Meshes/SK_Pig",
+    "tipos": [
+     "cobertizo"
+    ],
+    "por_edificio": [
+     3,
+     5
+    ],
+    "lejos_m": 7.0,
+    "animaciones": [
+     "/Game/AnimalVarietyPack/Pig/Animations/ANIM_Pig_IdleBreathe",
+     "/Game/AnimalVarietyPack/Pig/Animations/ANIM_Pig_SniffleforFood",
+     "/Game/AnimalVarietyPack/Pig/Animations/ANIM_Pig_Chew",
+     "/Game/AnimalVarietyPack/Pig/Animations/ANIM_Pig_IdleLookAround"
+    ],
+    "distancia_m": 150
+   }
+  ],
+  "materiales": {
+   "/Game/EnclosKit/Meshes/SM_Chevrerie_HayBale_Out": [
+    "/Game/GranContinente/Materiales/Granja/MI_Paja_Chevrerie",
+    "/Game/GranContinente/Materiales/Granja/MI_Paja_Chevrerie",
+    "/Game/GranContinente/Materiales/Granja/MI_Paja_Chevrerie"
+   ],
+   "/Game/EnclosKit/Meshes/SM_Porcherie_HayBale_Out": [
+    "/Game/GranContinente/Materiales/Granja/MI_Paja_Porcherie",
+    "/Game/GranContinente/Materiales/Granja/MI_Paja_Porcherie",
+    "/Game/GranContinente/Materiales/Granja/MI_Paja_Porcherie"
+   ],
+   "/Game/EnclosKit/Meshes/SM_Poulailler_StrawBale": [
+    "/Game/GranContinente/Materiales/Granja/MI_Paja_Poulailler",
+    "/Game/GranContinente/Materiales/Granja/MI_Paja_Poulailler"
+   ]
+  }
+ }
 }

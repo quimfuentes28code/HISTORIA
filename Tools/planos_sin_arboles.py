@@ -109,7 +109,12 @@ class Mascara:
 
 
 def mascaras():
-    return [Mascara(r) for r in sorted(glob.glob(os.path.join(PLANOS, "plano_*.json")))]
+    # Si el plano tiene version adaptada al juego (Tools/adaptar_plano.py: agrandado o movido), se usa esa
+    rutas = []
+    for r in sorted(glob.glob(os.path.join(PLANOS, "plano_*.json"))):
+        a = os.path.join(PLANOS, "adaptados", os.path.basename(r))
+        rutas.append(a if os.path.exists(a) else r)
+    return [Mascara(r) for r in rutas]
 
 
 def filtrar_celdas(celdas, lista=None):

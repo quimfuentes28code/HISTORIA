@@ -1,0 +1,14 @@
+{
+ "plano": "plano_E5.json",
+ "escala": 1.25,
+ "centro_m": [
+  1205.4,
+  -981.6
+ ],
+ "mover_m": [
+  -800.0,
+  1600.0
+ ],
+ "motivo": "Casas del tamano del personaje (puertas de 2,5 m): todo un 25% mas separado. Movida 1,8 km al suroeste, a la llanura: el sitio del plano estaba en la ladera de una hondonada (35 m de desnivel entre casas).",
+ "catalogo": "SourceAssets/Planos/catalogo_granja.json"
+}

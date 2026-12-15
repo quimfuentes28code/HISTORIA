@@ -12,12 +12,15 @@
   (hierba seca en la sabana, agujas de pino en el pinar...). Cuanto, lo dicen T_Capas_D/E/F.png.
 - Ciudad de la pagoda (E1): losas, caminos de tierra y petalos caidos pintados en el propio terreno, segun la mascara
   generado/ciudades/T_PagodaSuelo.png (Tools/ciudad_pagoda_plano.py). {"solo_mascara": true} solo reimporta esa mascara.
+- Asentamientos de los planos (aldea E5...): calles empedradas, caminos de tierra y patios pintados en el terreno, segun
+  generado/ciudades/T_SueloPlano_<ID>.png (Tools/terreno_plano.py).
 - Instancia MI_TerrenoCapas con la esquina real del landscape, asignada al landscape si hay uno abierto.
 
 Argumentos (JSON, opcionales): {"asignar": false} no toca el landscape; {"reimportar": true} vuelve a importar las texturas.
 Uso: Tools/EjecutarPython.ps1 -Script Scripts/Python/material_terreno.py
 """
 
+import glob
 import json
 import os
 import sys
@@ -381,6 +384,9 @@ c = lerp(c, lerp(dot(L, 0.333), L, 0.7) * 0.78, W.x);
 return lerp(c, P * P * 0.9, W.z);
 """, 3, F=(final, ""), T=(t_c, "RGB"), L=(l_c, "RGB"), P=(t_p, "RGB"), W=(pesos_p, ""))
         normal = g.codigo("float3 n = lerp(N, T, W.y); return lerp(n, L, W.x);", 3, N=(normal, ""), T=(t_n, "RGB"), L=(l_n, "RGB"), W=(pesos_p, ""))
+    # Asentamientos de los planos (Tools/terreno_plano.py): calles empedradas, caminos de tierra y patios pintados
+    for sp in suelos_planos():
+        final, normal, rugosidad = pintar_plano(g, sp, pos_xy, esq, t_ruido, final, normal, rugosidad)
     MEL.connect_material_property(final, "", unreal.MaterialProperty.MP_BASE_COLOR)
 
     # Flores y piedras: flores en la hierba; piedras donde la textura tiene roca (hierba rocosa, roca, roca roja)
@@ -524,6 +530,74 @@ def suelo_pueblo():
     r["tierra"] = tuple(EAL.load_asset(CARPETA_SUELOS + "/T_coast_sand_01_" + s) for s in ("diff", "nor"))
     r["petalos"] = importar(os.path.join(RAIZ, "SourceAssets", "Pagoda", "T_PetalosSuelo.png"), carpeta, "T_PetalosSuelo", True)
     return r
+
+
+def suelos_planos():
+    """Suelo de los asentamientos hechos con planos (Tools/terreno_plano.py): mascara y texturas de cada uno.
+    El empedrado es el del puente de las ciudades gemelas (va en Git) y la tierra, la del suelo del mapa."""
+    res = []
+    for ruta in sorted(glob.glob(os.path.join(GEN, "ciudades", "suelo_plano_*.json"))):
+        with open(ruta, encoding="utf-8") as f:
+            d = json.load(f)
+        nombre = "T_SueloPlano_%s" % d["plano"]
+        png = os.path.join(GEN, "ciudades", nombre + ".png")
+        if os.path.exists(png):
+            masc = importar(png, BASE + "/Texturas", nombre, False, clamp=True, forzar=True)
+        else:
+            masc = EAL.load_asset(BASE + "/Texturas/" + nombre) if EAL.does_asset_exist(BASE + "/Texturas/" + nombre) else None
+        texturas = [EAL.load_asset(r) for r in ("/Game/GranContinente/Puente/T_cobblestone_floor_08_diff",
+                                                "/Game/GranContinente/Puente/T_cobblestone_floor_08_nor_gl",
+                                                CARPETA_SUELOS + "/T_dry_ground_rocks_diff", CARPETA_SUELOS + "/T_dry_ground_rocks_nor",
+                                                CARPETA_SUELOS + "/T_brown_mud_leaves_01_diff", CARPETA_SUELOS + "/T_brown_mud_leaves_01_nor")]
+        if not masc or not all(texturas):
+            hc.informar("Aviso: sin suelo pintado del plano %s (falta la mascara o alguna textura)" % d["plano"])
+            continue
+        res.append(dict(mascara=masc, esquina_cm=d["esquina_cm"], lado_cm=d["lado_cm"], texturas=texturas))
+    return res
+
+
+def pintar_plano(g, sp, pos_xy, esq, t_ruido, final, normal, rugosidad):
+    """Mezcla en el suelo el empedrado (R de la mascara), la tierra de los caminos (G) y la tierra pisada (B).
+    Los bordes se rompen con ruido para que no queden rectos, y las piedras asoman por los bordes del empedrado."""
+    COLOR = unreal.MaterialSamplerType.SAMPLERTYPE_COLOR
+    LINEAL = unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR
+    NORMAL = unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL
+    uv = g.div(g.resta(pos_xy, g.suma(esq, g.constante2(sp["esquina_cm"]))), g.constante(sp["lado_cm"]))
+    m = g.textura(sp["mascara"], uv, LINEAL)
+    m.set_editor_property("sampler_source", unreal.SamplerSourceMode.SSM_CLAMP_WORLD_GROUP_SETTINGS)
+    p_c, p_n, t_c, t_n, b_c, b_n = sp["texturas"]
+    uv_p, uv_t, uv_b = g.div(pos_xy, g.constante(220.0)), g.div(pos_xy, g.constante(450.0)), g.div(pos_xy, g.constante(300.0))
+    c_p, n_p = g.textura(p_c, uv_p, COLOR), g.textura(p_n, uv_p, NORMAL)
+    c_t, n_t = g.textura(t_c, uv_t, COLOR), g.textura(t_n, uv_t, NORMAL)
+    c_b, n_b = g.textura(b_c, uv_b, COLOR), g.textura(b_n, uv_b, NORMAL)
+    r1 = g.textura(t_ruido, g.div(pos_xy, g.constante(700.0)), COLOR)     # manchas de unos 7 m
+    r2 = g.textura(t_ruido, g.div(pos_xy, g.constante(180.0)), COLOR)     # y de unos 2 m
+    w = g.codigo("""
+// La textura de ruido es la roca del mapa leida como color: su verde va de ~0.04 a ~0.24 (media 0.11).
+// Se lleva a -0.5..0.5 para que el ruido no se coma la mascara.
+float n1 = saturate((R1.g - 0.04) / 0.20) - 0.5, n2 = saturate((R2.g - 0.04) / 0.20) - 0.5;
+float lp = dot(P, 0.333);
+float piedra = smoothstep(0.40, 0.60, M.r + n2 * 0.30 + (lp - 0.15) * 0.8);
+float tierra = smoothstep(0.25, 0.65, M.g + n1 * 0.35 + n2 * 0.25);
+float pisada = smoothstep(0.10, 0.80, M.b + n1 * 0.7 + n2 * 0.3) * 0.9;
+return float3(piedra, tierra, pisada);
+""", 3, M=(m, "RGB"), P=(c_p, "RGB"), R1=(r1, "RGB"), R2=(r2, "RGB"))
+    final = g.codigo("""
+// Tierra: mezcla de las dos tierras del mapa, parda y poco saturada
+float n1 = saturate((R1.g - 0.04) / 0.20);
+float3 tierra = lerp(T, B, 0.35 + 0.3 * n1) * float3(0.92, 0.84, 0.74);
+float3 c = lerp(F, B * float3(0.90, 0.84, 0.76), W.z);
+c = lerp(c, tierra, W.y);
+// Empedrado gastado: piedras de tono desigual y tierra metida entre ellas
+float lp = dot(P, 0.333);
+float3 p = P * lerp(0.72, 1.0, n1) * float3(0.97, 0.95, 0.92);
+p = lerp(p, tierra * 0.8, saturate((0.12 - lp) * 6.0) * 0.55);
+return lerp(c, p, W.x);
+""", 3, F=(final, ""), B=(c_b, "RGB"), T=(c_t, "RGB"), P=(c_p, "RGB"), W=(w, ""), R1=(r1, "RGB"))
+    normal = g.codigo("float3 n = lerp(N, B, W.z); n = lerp(n, T, W.y); return lerp(n, P, W.x);", 3,
+                      N=(normal, ""), B=(n_b, "RGB"), T=(n_t, "RGB"), P=(n_p, "RGB"), W=(w, ""))
+    rugosidad = g.codigo("float r = lerp(R, 0.92, max(W.y, W.z)); return lerp(r, 0.78, W.x);", 1, R=(rugosidad, ""), W=(w, ""))
+    return final, normal, rugosidad
 
 
 def g_val(nombre, v):

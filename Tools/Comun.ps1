@@ -68,7 +68,9 @@ function Test-AddonFab($a, [switch]$Completo) {
 
 # --- Que version de los arboles y de la ciudad hay construida en este PC (no van en Git) ---
 $Script:FuentesConstruidas = @{
-    'arboles' = @('Tools/arboles_mapa.py', 'Scripts/Python/colocar_arboles_mapa.py')
+    # Los planos de los asentamientos quitan arboles (Tools/planos_sin_arboles.py): si cambian, se replantan
+    'arboles' = @('Tools/arboles_mapa.py', 'Scripts/Python/colocar_arboles_mapa.py', 'Tools/planos_sin_arboles.py',
+        'SourceAssets/Planos/adaptados/plano_E5.json')
     'pagoda'  = @('Tools/ciudad_pagoda_plano.py', 'Scripts/Python/ciudad_pagoda.py', 'Scripts/Python/pagoda_edificios.py',
         'Scripts/Python/pagoda_modelos.py', 'Scripts/Python/pagoda_cerezos.py', 'Tools/pagoda_terreno.py',
         'SourceAssets/Pagoda/medidas_plano.json')
